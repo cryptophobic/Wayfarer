@@ -1,0 +1,151 @@
+"""The rulebook: behaviours, obstacles, items, recipes.
+
+One table drives everything:
+  * an ITEM emits messages (a torch emits FIRE and LIGHT),
+  * an OBSTACLE is made of behaviours, each handling messages (Burnable handles FIRE),
+  * using an item on an obstacle = sending its messages; any handled one clears it.
+The generator asks "which items could clear this?" and the checker simulates
+"what can the player clear now?" using exactly the same data, so they can't
+disagree, and unintended solutions are seen by both.
+
+Design rule: tools are never used up, and sources are unlimited
+(a bucket refills at any water), so the player can't softlock.
+"""
+from dataclasses import dataclass, field
+
+
+# --- Behaviours -------------------------------------------------------------
+class Behaviour:
+    handles: frozenset = frozenset()
+
+
+class Choppable(Behaviour):
+    handles = frozenset({"CHOP"})
+
+
+class Burnable(Behaviour):
+    handles = frozenset({"FIRE"})
+
+
+class Cuttable(Behaviour):
+    handles = frozenset({"CUT"})
+
+
+class Dark(Behaviour):
+    handles = frozenset({"LIGHT"})
+
+
+class Douseable(Behaviour):
+    handles = frozenset({"WATER"})
+
+
+class Hungry(Behaviour):
+    handles = frozenset({"FOOD"})
+
+
+class Diggable(Behaviour):
+    handles = frozenset({"DIG"})
+
+
+class Climbable(Behaviour):
+    handles = frozenset({"CLIMB"})
+
+
+class Sleepy(Behaviour):
+    handles = frozenset({"MUSIC"})
+
+
+class Bribable(Behaviour):
+    handles = frozenset({"GOLD"})
+
+
+# --- Obstacles --------------------------------------------------------------
+@dataclass(frozen=True)
+class ObstacleType:
+    name: str
+    behaviours: tuple
+    biomes: frozenset | None = None   # where it fits; None = anywhere
+    weight: float = 1.0
+
+    @property
+    def handles(self):
+        return frozenset().union(*(b.handles for b in self.behaviours))
+
+
+@dataclass(frozen=True)
+class Obstacle:
+    """A placed obstacle. Locked gates get a per-world unique message (UNLOCK_n)."""
+    type: ObstacleType
+    extra_handles: frozenset = frozenset()
+
+    @property
+    def name(self):
+        return self.type.name
+
+    @property
+    def handles(self):
+        return self.type.handles | self.extra_handles
+
+
+OBSTACLES = [
+    ObstacleType("fallen tree", (Choppable,), frozenset({"forest", "meadow"})),
+    ObstacleType("bramble thicket", (Burnable, Cuttable), frozenset({"forest", "meadow", "hills"})),
+    ObstacleType("giant cobweb", (Burnable,), frozenset({"ruins", "forest", "swamp", "tower"})),
+    ObstacleType("dark tunnel", (Dark,), frozenset({"hills", "ruins", "tower"})),
+    ObstacleType("roaring bonfire", (Douseable,)),
+    ObstacleType("hungry troll", (Hungry,)),
+    ObstacleType("rockfall", (Diggable,), frozenset({"hills", "ruins"})),
+    ObstacleType("sheer cliff", (Climbable,), frozenset({"hills"})),
+    ObstacleType("sleeping giant", (Sleepy,), frozenset({"meadow", "hills", "forest"})),
+    ObstacleType("greedy guard", (Bribable,), frozenset({"village", "ruins", "meadow", "tower"})),
+]
+GATE = ObstacleType("locked gate", ())
+
+
+# --- Items & recipes ----------------------------------------------------------
+@dataclass(frozen=True)
+class Recipe:
+    ingredients: tuple
+    station: str | None = None   # where it's made (see STATIONS); None = anywhere
+    always: bool = False         # True: never lying around, must be made
+
+
+@dataclass(frozen=True)
+class ItemType:
+    name: str
+    emits: frozenset = field(default_factory=frozenset)
+    recipe: Recipe | None = None
+
+
+def _item(name, *emits, recipe=None):
+    return name, ItemType(name, frozenset(emits), recipe)
+
+
+ITEMS = dict([
+    _item("axe", "CHOP", "HIT"),
+    _item("sword", "CUT", "HIT"),
+    _item("torch", "FIRE", "LIGHT", recipe=Recipe(("stick", "rag"))),
+    _item("lantern", "LIGHT"),
+    _item("bucket of water", "WATER", recipe=Recipe(("bucket",), "water", always=True)),
+    _item("bread", "FOOD", recipe=Recipe(("flour",), "oven")),
+    _item("apple", "FOOD"),
+    _item("shovel", "DIG"),
+    _item("rope", "CLIMB"),
+    _item("flute", "MUSIC"),
+    _item("purse of gold", "GOLD"),
+    # ingredients
+    _item("stick", "HIT"),
+    _item("rag"),
+    _item("bucket"),
+    _item("flour"),
+])
+
+# Station -> biomes that offer it (any region of that biome works, unlimited).
+STATIONS = {
+    "water": frozenset({"lake", "swamp"}),
+    "oven": frozenset({"village"}),
+}
+
+
+def key_item(n):
+    return ItemType(f"key {n}", frozenset({f"UNLOCK_{n}"}))

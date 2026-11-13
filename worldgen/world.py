@@ -1,0 +1,110 @@
+"""World data model."""
+from collections import deque
+from dataclasses import dataclass, field
+
+from .rules import ITEMS, Obstacle
+
+
+@dataclass
+class Edge:
+    """Two regions that touch through a wall. Only 'tree' and 'shortcut' edges get a door."""
+    id: int
+    a: int
+    b: int
+    candidates: list            # [(cell, 'h'|'v', score)] wall cells you could punch a door through
+    kind: str = "closed"        # 'tree' | 'shortcut' | 'closed'
+    door: int | None = None     # the chosen wall cell
+    obstacle: Obstacle | None = None
+    opens_from: int | None = None   # shortcuts open only from this (later) side
+
+    def other(self, r):
+        return self.b if r == self.a else self.a
+
+
+@dataclass
+class Fact:
+    kind: str     # 'obstacle' | 'item' | 'recipe'
+    text: str     # plain template sentence (an LLM may rephrase it later)
+    data: dict = field(default_factory=dict)
+
+
+@dataclass
+class Npc:
+    region: int
+    cell: int
+    kind: str
+    name: str
+    facts: list
+
+
+@dataclass
+class World:
+    seed: int
+    width: int                  # in cells (one cell = 2x2 tiles in the game)
+    height: int
+    owner: list                 # cell -> region index or WALL
+    regions: list               # region -> [cells]
+    edges: list
+    start: int = 0
+    finish: int = 0
+    biomes: list = field(default_factory=list)
+    names: list = field(default_factory=list)
+    item_types: dict = field(default_factory=lambda: dict(ITEMS))
+    items: dict = field(default_factory=dict)      # item name -> (region, cell)
+    crafted: dict = field(default_factory=dict)    # item name -> recipe it is made by
+    npcs: list = field(default_factory=list)
+    lock_order: list = field(default_factory=list)  # edge ids in insertion order
+    critical_path: list = field(default_factory=list)  # edge ids start -> finish
+    # tile map (terrain.py): tw x th tiles, tiles[t] = material id, t = y * tw + x
+    tw: int = 0
+    th: int = 0
+    tiles: list = field(default_factory=list)
+    door_tiles: dict = field(default_factory=dict)  # edge id -> its 4 tiles
+    goal: int = 0                                   # tower entrance tile
+
+    # --- graph helpers --------------------------------------------------------
+    def adjacency(self, kinds=("tree",)):
+        adj = [[] for _ in self.regions]
+        for e in self.edges:
+            if e.kind in kinds:
+                adj[e.a].append((e.b, e))
+                adj[e.b].append((e.a, e))
+        return adj
+
+    def tree_path(self, src, dst):
+        """Edges along the (unique) tree path src -> dst."""
+        adj, prev = self.adjacency(), {src: None}
+        q = deque([src])
+        while q:
+            r = q.popleft()
+            for n, e in adj[r]:
+                if n not in prev:
+                    prev[n] = (r, e)
+                    q.append(n)
+        path, r = [], dst
+        while prev[r] is not None:
+            r, e = prev[r]
+            path.append(e)
+        return path[::-1]
+
+    def hops_from(self, src, kinds=("tree",)):
+        adj, dist = self.adjacency(kinds), {src: 0}
+        q = deque([src])
+        while q:
+            r = q.popleft()
+            for n, _ in adj[r]:
+                if n not in dist:
+                    dist[n] = dist[r] + 1
+                    q.append(n)
+        return dist
+
+    def centroid(self, r):
+        cells = self.regions[r]
+        return (sum(c % self.width for c in cells) / len(cells),
+                sum(c // self.width for c in cells) / len(cells))
+
+    def interior_cells(self, r):
+        """Cells of region r not touching any wall: good spots for items and people."""
+        w, own = self.width, self.owner
+        return [c for c in self.regions[r]
+                if own[c - 1] == r and own[c + 1] == r and own[c - w] == r and own[c + w] == r]
