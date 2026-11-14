@@ -94,13 +94,40 @@ class Text:
         return "You lift the bar. The gate swings open."
 
     def greeting(self, npc):
-        return f"{self.npc(npc)}: Hello, traveller!"
-
-    def says(self, npc, line):
-        return f"{npc.name}: {line}"
+        return "Hello, traveller! What can I do for you?"
 
     def fact(self, fact):
         return fact.text            # filled in by the generator (puzzle.fact_text)
+
+    # --- talking: topics and answers ---------------------------------------------------
+    COMPASS = ["east", "north-east", "north", "north-west", "west", "south-west", "south", "south-east"]
+
+    def topic_who(self):
+        return "Who are you?"
+
+    def topic_way(self):
+        return "Where should I go?"
+
+    def topic_bye(self):
+        return "Goodbye."
+
+    def topic_fact(self, fact):
+        d = fact.data
+        if fact.kind == "obstacle":
+            return f"About the {self.w.edges[d['edge']].obstacle.name}"
+        if fact.kind == "item":
+            return f"Where is {_a(d['item'])}?"
+        return f"How do I make {_a(d['item'])}?"
+
+    def who(self, npc):
+        return f"I'm {_a(npc.kind)}. I live here in {self.region(npc.region)}."
+
+    def way(self, npc, compass, hops, next_region):
+        if next_region is None:
+            return f"You're already in the {self.region(self.w.finish)}!"
+        far = "not far" if hops <= 2 else "far" if hops >= 6 else "some way"
+        return (f"The {self.region(self.w.finish)} lies {far} to the {self.COMPASS[compass]}. "
+                f"From here, the road goes through {self.region(next_region)}.")
 
 
 # --- Ukrainian ---------------------------------------------------------------------
@@ -229,7 +256,7 @@ class Ukrainian(Text):
 
     def item(self, name, case=0):
         if name.startswith("key "):
-            return ("ключ", "ключ", "ключа")[case] + " №" + name[4:]
+            return ("ключ", "ключ", "ключа")[case] + " " + name[4:]      # the font has no "№"
         return UK_ITEMS[name][case]
 
     def obstacle(self, obstacle, case=0):
@@ -284,10 +311,7 @@ class Ukrainian(Text):
         return "Ви відсуваєте засув. Брама відчиняється."
 
     def greeting(self, npc):
-        return f"{self.npc(npc)}: Добридень! Чим можу допомогти?"
-
-    def says(self, npc, line):
-        return f"{UK_NAMES[npc.name][0]}: {line}"
+        return "Добридень! Чим можу допомогти?"
 
     def fact(self, fact):
         d = fact.data
@@ -303,6 +327,39 @@ class Ukrainian(Text):
         parts = and_([self.item(i, 2) for i in r.ingredients])
         where = f" {UK_STATIONS[r.station]}" if r.station else ""
         return f"{cap(self.item(d['item']))} можна зробити {z(parts)}{where}."
+
+
+    # --- talking ---------------------------------------------------------------------------
+    COMPASS = ["на сході", "на північному сході", "на півночі", "на північному заході",
+               "на заході", "на південному заході", "на півдні", "на південному сході"]
+
+    def topic_who(self):
+        return "Хто ти?"
+
+    def topic_way(self):
+        return "Куди мені йти?"
+
+    def topic_bye(self):
+        return "Бувай."
+
+    def topic_fact(self, fact):
+        d = fact.data
+        if fact.kind == "obstacle":
+            return f"Про {self.obstacle(self.w.edges[d['edge']].obstacle, 1)}"
+        if fact.kind == "item":
+            return f"Де знайти {self.item(d['item'], 1)}?"
+        return f"Як зробити {self.item(d['item'], 1)}?"
+
+    def who(self, npc):
+        name, woman = UK_NAMES[npc.name]
+        return f"Я {UK_KINDS[npc.kind][woman]}, живу тут, у {self.region(npc.region, 'loc')}."
+
+    def way(self, npc, compass, hops, next_region):
+        if next_region is None:
+            return f"Ти вже тут — це {self.region(self.w.finish)}!"
+        far = "зовсім недалеко" if hops <= 2 else "далеко" if hops >= 6 else "не так і далеко"
+        return (f"{cap(self.region(self.w.finish))} — {far}, {self.COMPASS[compass]} звідси. "
+                f"Дорога туди веде до {self.region(next_region, 'gen')}.")
 
 
 LANGUAGES = {"en": Text, "uk": Ukrainian}

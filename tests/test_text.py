@@ -13,6 +13,40 @@ def _no_english(line):
     assert words <= ALLOWED_LATIN, (line, words - ALLOWED_LATIN)
 
 
+def _talk_through(g, npc):
+    """Ask every topic until no new ones appear; return all labels and answers."""
+    lines, done = [], set()
+    while True:
+        new = [t for t in g.topics(npc) if t.key not in done]
+        if not new:
+            return lines
+        for topic in new:
+            done.add(topic.key)
+            lines += [topic.label] + g.ask(npc, topic.key)
+
+
+def test_talking_reaches_every_fact(worlds):
+    """Every fact an NPC knows can be asked about, in both languages."""
+    for w in worlds:
+        for lang in ("uk", "en"):
+            g = GameState(w, lang)
+            for npc in w.npcs:
+                _talk_through(g, npc)
+                i = w.npcs.index(npc)
+                assert {(i, ("fact", k)) for k in range(len(npc.facts))} <= g.asked, (w.seed, npc.name)
+                assert all(t.asked for t in g.topics(npc)), (w.seed, npc.name)
+
+
+def test_directions_point_the_right_way(worlds):
+    """'Where should I go?' names a neighbour one step closer to the finish."""
+    for w in worlds:
+        g = GameState(w)
+        hops = w.hops_from(w.finish)
+        for npc in w.npcs:
+            compass, n, nxt = g.way(npc.region)
+            assert n == hops[npc.region] and hops[nxt] == n - 1, w.seed
+
+
 def test_every_line_of_every_world_has_ukrainian_words(worlds):
     for w in worlds:
         t = Ukrainian(w)
@@ -20,8 +54,9 @@ def test_every_line_of_every_world_has_ukrainian_words(worlds):
         assert len(set(names)) == len(names), (w.seed, names)        # still unique
         lines = names + [t.region(r, c) for r in range(len(w.regions)) for c in ("gen", "loc")]
         lines += [t.intro(), t.won()]
+        g = GameState(w)
         for npc in w.npcs:
-            lines += GameState(w).talk(npc)
+            lines += [t.npc(npc), t.greeting(npc)] + _talk_through(g, npc)
         for name in w.item_types:
             lines += [t.item(name), t.found(name)]
         for name, recipe in w.crafted.items():

@@ -1,12 +1,13 @@
 """Wayfarer, playable.   .venv/bin/python -m game [seed]
 
   arrows / WASD  walk              Space / Z  talk, use the selected item, open a gate
+  (talking)      Up/Down pick a topic, Space ask, Esc leave
   Q / E, 1-9     pick an item      C          craft (some things need water or the oven)
   M              world map         Esc        quit         Enter (after winning) new world
 
 The game speaks Ukrainian by default; --lang en for English (see game/text.py).
 
-Headless screenshot:  .venv/bin/python -m game 42 --shot out.png [--at-lock]
+Headless screenshot:  .venv/bin/python -m game 42 --shot out.png [--at-lock | --at-npc] [--keys space,down,space]
 """
 import os
 import random
@@ -50,6 +51,7 @@ class Game:
         self.cam = self.target_cam()
         self.selected = 0
         self.dialog = []                 # lines waiting for Space
+        self.talking, self.menu = None, 0   # the NPC you're talking to, the highlighted topic
         self.toast, self.toast_t = "", 0.0
         self.region, self.banner_t = w.start, 2.5
         self.bumped = None
@@ -96,6 +98,9 @@ class Game:
             if k in (pygame.K_SPACE, pygame.K_z, pygame.K_RETURN):
                 self.dialog.pop(0)
             return
+        if self.talking:
+            self.talk_key(k)
+            return
         inv = self.state.inventory
         if k in (pygame.K_SPACE, pygame.K_z):
             self.interact()
@@ -119,7 +124,7 @@ class Game:
         t = self.tile_at(cx + fx * (HIT_W / 2 + 6), cy + fy * (HIT_H / 2 + 6))
         st = self.state
         if t in st.npc_at:
-            self.dialog = st.talk(st.npc_at[t])
+            self.talking, self.menu = st.npc_at[t], 0
             return
         e = st.door_at.get(t)
         if e is None or not st.barred(e):
@@ -135,6 +140,33 @@ class Game:
             x, y = self.door_px(e)
             self.poofs.append([x + TILE, y + TILE, 0.5])
         self.say(text)
+
+    def talk_key(self, k):
+        topics = self.state.topics(self.talking)
+        if k in (pygame.K_UP, pygame.K_w):
+            self.menu = (self.menu - 1) % len(topics)
+        elif k in (pygame.K_DOWN, pygame.K_s):
+            self.menu = (self.menu + 1) % len(topics)
+        elif k == pygame.K_ESCAPE:
+            self.talking = None
+        elif k in (pygame.K_SPACE, pygame.K_z, pygame.K_RETURN):
+            topic = topics[self.menu % len(topics)]
+            self.dialog = self.state.ask(self.talking, topic.key)
+            if not self.dialog:                       # goodbye
+                self.talking = None
+
+    def warp_to_npc(self):
+        """Debug: stand next to the NPC who knows about the first puzzle, facing them."""
+        w, st, tw = self.world, self.state, self.world.tw
+        first = w.lock_order[-1]
+        npc = next(n for n in w.npcs if any(f.data.get("edge") == first for f in n.facts))
+        t = st.cell_tile(npc.cell)
+        for n, f in ((t + tw, (0, -1)), (t - tw, (0, 1)), (t - 1, (1, 0)), (t + 1, (-1, 0))):
+            if not st.solid(n):
+                self.pos.update(n % tw * TILE + (TILE - HIT_W) / 2, n // tw * TILE + (TILE - HIT_H) / 2)
+                self.facing, self.region = f, npc.region
+                self.cam = self.target_cam()
+                return
 
     def warp_to_first_lock(self):
         """Debug: stand in front of the first puzzle, facing it."""
@@ -159,7 +191,7 @@ class Game:
         self.toast_t -= dt
         self.banner_t -= dt
         self.poofs = [[x, y, t - dt] for x, y, t in self.poofs if t > dt]
-        if self.dialog or self.state.won or self.show_map:
+        if self.dialog or self.talking or self.state.won or self.show_map:
             return
         dx = (keys[pygame.K_RIGHT] or keys[pygame.K_d]) - (keys[pygame.K_LEFT] or keys[pygame.K_a])
         dy = (keys[pygame.K_DOWN] or keys[pygame.K_s]) - (keys[pygame.K_UP] or keys[pygame.K_w])
@@ -282,6 +314,9 @@ class Game:
             _text(screen, small, tx.item(sel), (W - 12, H - 40), right=True, color=YELLOW)
         else:
             _text(screen, small, tx.controls, (W - 12, H - 40), right=True, color=GREY)
+        if self.talking:
+            self.draw_talk(screen, fonts)
+            return
         # message box: a dialogue line (waits for Space) or a short toast
         text = self.dialog[0] if self.dialog else self.toast if self.toast_t > 0 else ""
         if self.state.won:
@@ -294,6 +329,31 @@ class Game:
                 _text(screen, small, line, (box.x + 14, box.y + 12 + i * 22))
             if self.dialog:
                 _text(screen, small, tx.more, (box.right - 10, box.bottom - 22), right=True, color=GREY)
+
+
+    def draw_talk(self, screen, fonts):
+        """The talk popup: who you're talking to, then an answer (Space) or the topic menu."""
+        _, small = fonts
+        tx, W, H = self.text, *WINDOW
+        npc = self.talking
+        width = W - 80
+        if self.dialog:
+            body = [(line, WHITE) for line in _wrap(small, self.dialog[0], width - 28)]
+        else:
+            body = [(line, WHITE) for line in _wrap(small, tx.greeting(npc), width - 28)] + [("", WHITE)]
+            for i, topic in enumerate(self.state.topics(npc)):
+                chosen = i == self.menu % len(self.state.topics(npc))
+                color = YELLOW if chosen else GREY if topic.asked else WHITE
+                body.append((("> " if chosen else "   ") + topic.label, color))
+        box = pygame.Rect(40, 0, width, 24 + 24 * (len(body) + 1))
+        box.bottom = H - 56 - 12
+        screen.fill(BLACK, box)
+        pygame.draw.rect(screen, WHITE, box, 2)
+        _text(screen, small, tx.npc(npc), (box.x + 14, box.y + 12), color=(248, 120, 248))
+        for i, (line, color) in enumerate(body):
+            _text(screen, small, line, (box.x + 14, box.y + 40 + i * 24), color=color)
+        if self.dialog:
+            _text(screen, small, tx.more, (box.right - 10, box.bottom - 22), right=True, color=GREY)
 
 
 def _wrap(font, text, width):
@@ -334,6 +394,11 @@ def main():
         if "--at-lock" in sys.argv:
             game.warp_to_first_lock()
             game.key(pygame.K_SPACE)
+        if "--at-npc" in sys.argv:
+            game.warp_to_npc()
+        if "--keys" in sys.argv:
+            for name in sys.argv[sys.argv.index("--keys") + 1].split(","):
+                game.key(pygame.key.key_code(name))
         game.update(0.016, pygame.key.get_pressed())
         game.draw(screen, fonts)
         pygame.image.save(screen, sys.argv[sys.argv.index("--shot") + 1])
@@ -343,7 +408,8 @@ def main():
     while True:
         dt = min(clock.tick(60) / 1000, 0.05)
         for ev in pygame.event.get():
-            if ev.type == pygame.QUIT or ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE:
+            if ev.type == pygame.QUIT or ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE \
+                    and not game.talking:
                 pygame.quit()
                 return
             if ev.type == pygame.KEYDOWN:

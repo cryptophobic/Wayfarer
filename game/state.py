@@ -1,17 +1,27 @@
 """Game rules on top of a generated world. No pygame here, so tests can play it.
 
-Verbs (pick up, craft, use, open, talk) are discrete calls that return a line of
+Verbs (pick up, craft, use, open, ask) are discrete calls that return a line of
 text. Using an item sends its messages to the obstacle (rules.send); whatever
 behaviour handles them clears it. Movement and collision only ask `solid(t)`.
 
 Crafting uses up the ingredients. That's safe: the generator gives every placed
 item exactly one purpose (an ingredient is never also a tool for a puzzle).
 """
+import math
+from dataclasses import dataclass
+
 from worldgen.regions import WALL
 from worldgen.rules import STATIONS, send
 from worldgen.terrain import WALKABLE
 
 from .text import DEFAULT, LANGUAGES
+
+
+@dataclass
+class Topic:
+    key: tuple          # ('who',) ('way',) ('fact', index into npc.facts) ('bye',)
+    label: str
+    asked: bool = False
 
 
 class GameState:
@@ -24,6 +34,7 @@ class GameState:
         self.npc_at = {self.cell_tile(n.cell): n for n in world.npcs}
         self.door_at = {t: world.edges[eid] for eid, ts in world.door_tiles.items() for t in ts}
         self.won = False
+        self.asked = set()                     # (npc index, topic key) already asked
 
     # --- map queries ------------------------------------------------------------
     def cell_tile(self, cell):
@@ -89,6 +100,42 @@ class GameState:
         name, r = options[0]
         return None, self.text.need_station(name, r.station)
 
-    def talk(self, npc):
-        """Lines an NPC says. (Step 4 turns this into a topic popup.)"""
-        return [self.text.greeting(npc)] + [self.text.says(npc, self.text.fact(f)) for f in npc.facts]
+    # --- talking: pick a topic, get an answer -------------------------------------------
+    def topics(self, npc):
+        """What you can ask this NPC now. Questions about the items and recipes they know
+        appear once you've asked about the obstacle they're for."""
+        i = self.w.npcs.index(npc)
+        t = self.text
+        heard = any((i, ("fact", k)) in self.asked for k, f in enumerate(npc.facts) if f.kind == "obstacle")
+        out = [Topic(("who",), t.topic_who()), Topic(("way",), t.topic_way())]
+        out += [Topic(("fact", k), t.topic_fact(f)) for k, f in enumerate(npc.facts)
+                if f.kind == "obstacle" or heard]
+        out.append(Topic(("bye",), t.topic_bye()))
+        for topic in out:
+            topic.asked = (i, topic.key) in self.asked
+        return out
+
+    def ask(self, npc, key):
+        """The NPC's answer: a list of lines (empty for goodbye)."""
+        self.asked.add((self.w.npcs.index(npc), key))
+        t = self.text
+        if key[0] == "who":
+            answer = t.who(npc)
+        elif key[0] == "way":
+            answer = t.way(npc, *self.way(npc.region))
+        elif key[0] == "fact":
+            answer = t.fact(npc.facts[key[1]])
+        else:
+            return []
+        return [answer]
+
+    def way(self, region):
+        """Directions to the finish: (compass 0-7 counter-clockwise from east, tree hops,
+        the next region along the way or None if you're there)."""
+        w = self.w
+        if region == w.finish:
+            return 0, 0, None
+        (x0, y0), (x1, y1) = w.centroid(region), w.centroid(w.finish)
+        compass = round(math.atan2(y0 - y1, x1 - x0) / (math.pi / 4)) % 8   # y grows downward
+        path = w.tree_path(region, w.finish)
+        return compass, len(path), path[0].other(region)

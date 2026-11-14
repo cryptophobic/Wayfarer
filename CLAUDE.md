@@ -22,7 +22,7 @@ Ideas come from two earlier projects by the user (reference only, don't import f
 .venv/bin/python tools/explore.py [seed]       # scrollable tile map: arrows/WASD/drag, Shift fast, M overview, Tab labels, N / [ ] seeds
 .venv/bin/python tools/explore.py 42 --png x.png  # full tile map, 2880x2112
 .venv/bin/python -m game [seed] [--lang en]    # play (Ukrainian by default): arrows/WASD walk, Space talk/use/open, Q/E item, C craft, M map
-.venv/bin/python -m game 42 --shot x.png [--at-lock]  # headless screenshot (optionally at the first puzzle)
+.venv/bin/python -m game 42 --shot x.png [--at-lock | --at-npc] [--keys space,down,space]  # headless screenshot; warp to the first puzzle or its hint NPC, then press keys
 .venv/bin/python -m pytest -q tests            # 300 seeds, ~75 s (includes a bot playing every world)
 ```
 
@@ -42,8 +42,8 @@ The pipeline is in `worldgen/__init__.py:generate(seed)`. It is deterministic: e
 
 ## The game: `game/` (step 3)
 
-- `state.py` (GameState): the rules with **no pygame**, so tests can play them. Verbs are plain calls that return text: `pick_up`, `use(item, edge)` (sends the item's `emits` to the obstacle via `rules.send`; the first behaviour that handles one clears it and gives its `reaction`), `open_shortcut(edge, region)` (only from `opens_from`), `craft(region)` (needs the station's biome; **uses up ingredients**), `talk(npc)`. Movement asks only `solid(t)`: non-walkable tiles, NPC tiles, and doors that are still barred.
-- `__main__.py` (Game): the pygame loop. The world is drawn at 384x256 and scaled x3. The player's hitbox is 10x8 px with axis-separated collision and a corner nudge. The camera eases toward the player. A toast or dialogue box sits above the inventory bar, and the region name shows as a banner on entry. M opens the world map.
+- `state.py` (GameState): the rules with **no pygame**, so tests can play them. Verbs are plain calls that return text: `pick_up`, `use(item, edge)` (sends the item's `emits` to the obstacle via `rules.send`; the first behaviour that handles one clears it and gives its `reaction`), `open_shortcut(edge, region)` (only from `opens_from`), `craft(region)` (needs the station's biome; **uses up ingredients**). Talking (step 4) is `topics(npc)` (who / way / one per fact / bye; the item and recipe questions appear once you've asked about that NPC's obstacle; asked topics are remembered in `asked`) and `ask(npc, key)`, which returns the answer lines. `way(region)` gives the compass direction to the finish, the number of hops, and the next region along the tree path. Movement asks only `solid(t)`: non-walkable tiles, NPC tiles, and doors that are still barred.
+- `__main__.py` (Game): the pygame loop. The world is drawn at 384x256 and scaled x3. The player's hitbox is 10x8 px with axis-separated collision and a corner nudge. The camera eases toward the player. A toast or dialogue box sits above the inventory bar, and the region name shows as a banner on entry. M opens the world map. Talking opens a popup (NPC name, greeting, topic menu: Up/Down, Space, Esc). Esc quits the game only when you're not talking.
 - `text.py`: **every line the player reads** (`Text` = English, `Ukrainian`; `LANGUAGES`, default `uk`). Code keeps English identifiers (item and obstacle names are keys in `rules.py`). Ukrainian stores nouns with their cases (nom/acc/gen/loc) and gender. Region names are a hard-stem adjective stem plus a noun, built from `world.name_parts` (indices into `biomes.NAME_PARTS`, so `UK_NAME_PARTS` must stay index-aligned). Reactions use the present tense so verbs needn't agree with gender. `GameState` gets its text object from `lang`; never put player-facing strings in `state.py` or `__main__.py`. The debug tools (`tools/`) stay in English.
 - `sprites.py` / `tileart.py`: everything is drawn in code (tiles 16 px, obstacles 32 px so they fill a 2x2 door). `tools/explore.py` is the map viewer with labels.
 
@@ -61,6 +61,7 @@ The pipeline is in `worldgen/__init__.py:generate(seed)`. It is deterministic: e
 - The tile map must agree with the region graph: walkable tiles of different regions meet only through door tiles, and every door, item, NPC and the goal is reachable inside its region **without passing through any door** (a door may be barred; carving never routes through one).
 - Every placed item has one purpose: an ingredient never also clears a puzzle (that's what makes using up ingredients safe).
 - Every player-facing word has a Ukrainian form: adding an item, obstacle, behaviour, biome name part, NPC kind or first name means adding it to the tables in `game/text.py` (`tests/test_text.py` fails otherwise, and also checks that Ukrainian region names stay unique).
+- Talking can reach every fact an NPC knows (in both languages), and "where should I go?" always names a neighbour one hop closer to the finish (`tests/test_text.py`).
 - `tests/test_game.py` plays every world through `GameState` at tile level (flood fill with the game's own collision); if the game and the checker ever disagree, it fails.
 - Tests in `tests/test_worldgen.py` check all of the above. Run them after any change to `worldgen/`. If you change rules or placement, add a test for the new invariant.
 
@@ -77,7 +78,8 @@ The pipeline is in `worldgen/__init__.py:generate(seed)`. It is deterministic: e
 1. ~~World brain: regions, graph, puzzles, checker, debug view~~ (done)
 2. ~~Biome interiors: tile map, carved paths, minimal tiles, scrollable viewer~~ (done)
 3. ~~Playable: walking, collision, pick up, inventory, use/craft, obstacles, one-way gates, win~~ (done)
-4. **Talk (next):** NPC topic popup from facts; templates first, LLM rephrasing later. (For now, talking just reads all of an NPC's facts.)
+4. ~~Talk: NPC topic popup from facts (template sentences), directions to the tower~~ (done)
+5. **Next ideas:** LLM rephrasing of facts in character (per language, cached per (npc, fact, lang), never new facts); a journal of what you've heard; sound.
 
 Known gaps:
 - About 16% of puzzles fall back to a `locked gate`, because there are only ~10 obstacle types. Adding item/obstacle pairs to `rules.py` reduces this.
