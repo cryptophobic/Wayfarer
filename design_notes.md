@@ -166,13 +166,107 @@ missing inspector, recover a seal, deliver a letter); the tower becomes one dest
 - **First slice**: one character against 2–3 enemies, with move, attack and one ability, on a
   real region. Then companions, then the argument battle.
 
-## 10. Guarantees to extend
+## 10. Balancing with agents (the duelab approach)
+
+The user's diploma project (`~/PycharmProjects/duelab`, reference only) trains agents for a
+1D duel and uses them to find exploits and dead options in the rules. What carries over:
+
+- **Pure deterministic core**: `step(state, action) -> (state, events)`, integer maths, the
+  RNG inside the state. Training, replays, tests and analysis pages all depend on it.
+- **Enemies are data** (like duelab's BotSpec): stats, attacks, behaviours and the parameters
+  of one parametric policy. A new creature is a data entry, not code.
+- **Exploit hunting drives rule changes.** Agents found duelab's jab lock, stamina-debt
+  attacks, the backstab loop and the dominant armoured heavy; each became a rule change in
+  `RULES_HISTORY.md`. Tactics are full of cheese (endless kiting, one dominant item, terrain
+  abuse), so Wayfarer keeps its own `RULES_HISTORY.md` from the first combat rule.
+- **Honest opponents**: enemies try to win under fair limits; no scripted "worthy losers".
+- **Analysis pages generated from the core**: creature x archetype win rates, ability x enemy
+  effectiveness, damage per AP. Tests fail when they're stale.
+- **Statistics**: several seeds, confidence intervals, held-out creatures. Hit rolls make
+  turn-based results noisy, so this matters more than in the duel.
+
+What's different in turn-based play:
+
+- **Search first, RL second.** With cheap state copies, a reference player can search
+  (greedy lookahead, expectimax over rolls, MCTS) with no training. RL (MaskablePPO) comes in
+  where search is too shallow to find long-term cheese.
+- **Observations are harder** than duelab's fixed vector: a grid, terrain, several units.
+  Another reason to start with search.
+- **Action masks come for free**: AP, range and line of sight define what's legal.
+- **The human limit is information, not reaction time**: the agent sees only what the player
+  sees (fog, hidden stats, lens blindness), or it finds exploits no human could.
+
+**Encounter checker (the best fit).** The solver already knows what the player carries when
+they reach each region (`region_round` and the walkthrough). The generator places an
+encounter, then the reference agent fights it with exactly that inventory and archetype. Each
+encounter is provably winnable and its difficulty is *measured* ("wolves in Тихий луг: 85% for
+a monk with a stick at round 2"). Target win rates falling with depth give a difficulty curve
+by construction. The same runs check archetype parity, that non-violent answers are neither
+dominant nor useless, and that no single item answers everything.
+
+## 11. Tactical core: a sketch (proposal)
+
+A new package `tactics/`, pure Python with no pygame, like `GameState`.
+
+**State** (`Battle`, a dataclass that's cheap to copy):
+- `grid`: a crop of `world.tiles` around the encounter, plus cover and blocking per tile read
+  from `MATERIALS` (tree and rock: full cover; bush: half cover and concealment; water and
+  walls: block movement; water doesn't block sight).
+- `units`: id, side, kind, tile, hp, ap, status (calm, asleep, fleeing, scared), and the
+  behaviours it's built from.
+- `order` and `active`: initiative order and whose turn it is.
+- `rng`: one integer (e.g. splitmix64), so copying and saving the state is trivial. Not
+  `random.Random`, and never the global one.
+
+**Actions** (one at a time, by the active unit):
+- `Move(path)`: 1 AP per tile, 4-directional (diagonals are an open question).
+- `Attack(target, attack)`: AP cost, range, hit chance in integer percent = base − cover −
+  distance penalty; damage is an integer range.
+- `Use(item, target)`: the item's `emits` go to the target unit or tile through `rules.send`,
+  the same path as obstacles. FIRE on a bush burns it (cover is gone), WATER on a bonfire puts
+  it out, FOOD to a Hungry wolf calms it, FEAR makes a Fearful boar flee, MUSIC puts a Sleepy
+  giant to sleep.
+- `Ability(id, target)`: archetype abilities, which also emit messages (§6).
+- `EndTurn`.
+
+`legal(state)` lists the legal actions (the action mask). `step(state, action)` returns the
+new state and events (`moved`, `hit`, `missed`, `calmed`, `burned`, `fled`, `downed`), which
+the UI animates and `text.py` turns into lines.
+
+**Creatures as data** (entries next to `rules.py`):
+
+```python
+"wolf": dict(hp=8, ap=6, defence=0, sight=8,
+             attacks=[dict(name="bite", ap=3, range=1, hit=70, dmg=(2, 4))],
+             behaviours=["Hungry", "Fearful"],          # FOOD calms it, FEAR makes it flee
+             policy=dict(aggression=0.8, preferred_range=1, flee_hp=3, pack=True)),
+```
+
+**Enemy AI**: one parametric policy shared by every creature (approach, keep range, flank to
+beat cover, retreat under `flee_hp`, stick to the pack), tuned through `policy` parameters, as
+in duelab. Later, an RL policy can replace it for some creatures.
+
+**Starting and ending a battle**: exploration stays real-time. When a hostile creature sees
+the player (sight radius plus line of sight), the game switches to turns on the crop around
+the trigger, with everyone at their current tiles. The battle ends when no hostile is left
+able to fight (downed, calmed, asleep or fled). Defeat means you wake in the village with
+everything you carried, so the no-softlock rule holds. The first slice has no consumables
+(no potions, no ammo), so the checker stays exact.
+
+**Tools**: `tools/balance.py` runs N battles per (creature group, archetype, inventory) with
+the reference agent and prints win rates with confidence intervals; an HTML page comes later.
+Tests: determinism (same seed and actions give the same events), every action in `legal` is
+accepted by `step`, and every placed encounter beats its target win rate.
+
+## 12. Guarantees to extend
 
 - Solvable per archetype (blindness costs understanding, never progress on the mission).
+- Every encounter is winnable with what the player carries when they reach it, at a measured
+  win rate (§10); defeat never loses items.
 - The final argument is winnable from each side; the secret finale is reachable across runs.
 - No softlocks: if consumables arrive (ammo, potions), the checker must search game states.
 
-## 11. Open questions
+## 13. Open questions
 
 1. What is exhausted: vitality, springs and seals (§2), or something else?
 2. Does knowledge persist between runs (codex), or does each run stand alone?
@@ -183,3 +277,7 @@ missing inspector, recover a seal, deliver a letter); the tower becomes one dest
 6. Does a motivation have its own ending (the merchant gets rich, or doesn't), separate from
    the world ending?
 7. How much of the parallel travellers is simulated, and how much is scripted appearances?
+8. Hit rolls (Fallout) or deterministic damage with visible outcomes (Into the Breach)?
+   Deterministic damage makes search and balancing much easier.
+9. Grid: 4-directional movement, or diagonals (and at what cost)? One unit per tile?
+10. Does a battle happen on a crop of the region, or on the whole region?
