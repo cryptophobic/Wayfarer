@@ -1,0 +1,314 @@
+"""Everything the player reads, in English or Ukrainian.
+
+Code keeps English identifiers (item and obstacle names are keys in rules.py);
+this module turns them into words. Ukrainian needs grammatical cases, so nouns
+are stored with their forms:  nom (хто? що?), acc (кого? що?), gen (кого? чого?),
+loc (у кому? у чому?), plus gender for agreement ('m', 'f', 'n', 'pl').
+
+Add a language: subclass Text and fill in the same methods.
+"""
+from worldgen.biomes import NAME_PARTS
+from worldgen.puzzle import STATION_TEXT, VERBS, _a
+from worldgen.rules import Unlockable
+
+
+def cap(s):
+    return s[:1].upper() + s[1:]
+
+
+VOWELS = "аеєиіїоуюяАЕЄИІЇОУЮЯ"
+
+
+def z(word):
+    """'з' before a word: 'із' before з, с, ц, ч, ш, щ, ж (з Темного лісу, із Золотого лугу)."""
+    return ("із " if word[:1].lower() in "зсцчшщж" else "з ") + word
+
+
+def and_(words):
+    """Join with 'і', or 'й' between vowels (з палиці й ганчірки)."""
+    out = words[0]
+    for w in words[1:]:
+        out += (" й " if out[-1] in VOWELS and w[0] not in VOWELS else " і ") + w
+    return out
+
+
+class Text:
+    """English (the words the generator already uses)."""
+    title = "Wayfarer"
+    controls = "Q/E pick item   C craft   M map   Space talk/use"
+    new_world = "(Enter: a new world)"
+    more = "Space"
+    seed = "seed"
+
+    def __init__(self, world):
+        self.w = world
+
+    def region(self, r):
+        return self.w.names[r]
+
+    def item(self, name):
+        return name
+
+    def npc(self, npc):
+        return f"{npc.name} the {npc.kind}"
+
+    def intro(self):
+        return f"You set out from {self.region(self.w.start)}. Somewhere lies the {self.region(self.w.finish)}."
+
+    def won(self):
+        return f"You reached the {self.region(self.w.finish)}! The end."
+
+    def found(self, item):
+        return f"You found {_a(item)}!"
+
+    def made(self, item, ingredients):
+        return f"You make {_a(item)} from {' and '.join(_a(i) for i in ingredients)}."
+
+    def need_station(self, item, station):
+        return f"To make {_a(item)} you need to be {STATION_TEXT[station]}."
+
+    def nothing_to_craft(self):
+        return "You have nothing to make anything from."
+
+    def reaction(self, behaviour, obstacle):
+        return behaviour.reaction.format(name=obstacle.name)
+
+    def no_effect(self, item, obstacle):
+        return f"The {item} does nothing to the {obstacle.name}."
+
+    def nothing_to_use_on(self):
+        return "Nothing to use it on."
+
+    def blocks(self, obstacle, have_items=True):
+        if have_items:
+            return f"A {obstacle.name} blocks the way. (Space: use your selected item)"
+        return f"A {obstacle.name} blocks the way. You have nothing to use on it."
+
+    def gate_this_side(self):
+        return "A gate, barred from this side. (Space: open it)"
+
+    def gate_other_side(self):
+        return "The gate is barred from the other side."
+
+    def gate_opened(self):
+        return "You lift the bar. The gate swings open."
+
+    def greeting(self, npc):
+        return f"{self.npc(npc)}: Hello, traveller!"
+
+    def says(self, npc, line):
+        return f"{npc.name}: {line}"
+
+    def fact(self, fact):
+        return fact.text            # filled in by the generator (puzzle.fact_text)
+
+
+# --- Ukrainian ---------------------------------------------------------------------
+# Hard-stem adjectives: stem + ending by gender and case.
+ADJ_END = {"nom": {"m": "ий", "f": "а", "n": "е", "pl": "і"},
+           "gen": {"m": "ого", "f": "ої", "n": "ого", "pl": "их"},
+           "loc": {"m": "ому", "f": "ій", "n": "ому", "pl": "их"}}
+
+
+def N(nom, gen, loc, g):
+    return {"nom": nom, "gen": gen, "loc": loc, "g": g}
+
+
+# Same order as NAME_PARTS in worldgen/biomes.py (indices must line up).
+UK_NAME_PARTS = {
+    "meadow": (["Сонячн", "Вітрян", "Золот", "Конюшинов", "Тих", "Маков", "Довг"],
+               [N("луг", "лугу", "лузі", "m"), N("поля", "полів", "полях", "pl"),
+                N("пасовисько", "пасовиська", "пасовиську", "n"), N("галявина", "галявини", "галявині", "f"),
+                N("левада", "левади", "леваді", "f")]),
+    "forest": (["Шепітлив", "Темн", "Стар", "Мохов", "Сплутан", "Віков", "Совин"],
+               [N("ліси", "лісів", "лісах", "pl"), N("ліс", "лісу", "лісі", "m"), N("хащі", "хащів", "хащах", "pl"),
+                N("гай", "гаю", "гаю", "m"), N("діброва", "діброви", "діброві", "f")]),
+    "swamp": (["Очеретян", "Туманн", "Кисл", "Жаб'яч", "Сір"],
+              [N("болото", "болота", "болоті", "n"), N("трясовина", "трясовини", "трясовині", "f"),
+               N("драговина", "драговини", "драговині", "f"), N("твань", "твані", "твані", "f")]),
+    "lake": (["Склян", "Дзеркальн", "Срібн", "Тих", "Холодн", "Чапляч"],
+             [N("озеро", "озера", "озері", "n"), N("плесо", "плеса", "плесі", "n"),
+              N("став", "ставу", "ставі", "m"), N("вода", "води", "воді", "f")]),
+    "hills": (["Вітрян", "Кам'ян", "Руд", "Сив", "Відлюдн", "Козяч"],
+              [N("пагорби", "пагорбів", "пагорбах", "pl"), N("узгір'я", "узгір'я", "узгір'ї", "n"),
+               N("горби", "горбів", "горбах", "pl"), N("скелі", "скель", "скелях", "pl"),
+               N("висоти", "висот", "висотах", "pl")]),
+    "ruins": (["Стар", "Занепал", "Забут", "Зруйнован", "Мовчазн"],
+              [N("руїни", "руїн", "руїнах", "pl"), N("твердиня", "твердині", "твердині", "f"),
+               N("мури", "мурів", "мурах", "pl"), N("абатство", "абатства", "абатстві", "n")]),
+    "tower": (["Зорян", "Місячн", "Затоплен", "Крив"], [N("вежа", "вежі", "вежі", "f")]),
+    # villages: a proper name after the word "село", which is what gets declined
+    "village": (["Млинівка", "Ясенівка", "Тернівка", "В'язівка", "Дубівка"], [N("село", "села", "селі", "n")]),
+}
+
+# item -> (nom, acc, gen)
+UK_ITEMS = {
+    "axe": ("сокира", "сокиру", "сокири"), "sword": ("меч", "меч", "меча"),
+    "torch": ("смолоскип", "смолоскип", "смолоскипа"), "lantern": ("ліхтар", "ліхтар", "ліхтаря"),
+    "bucket of water": ("відро води", "відро води", "відра води"), "bread": ("хліб", "хліб", "хліба"),
+    "apple": ("яблуко", "яблуко", "яблука"), "shovel": ("лопата", "лопату", "лопати"),
+    "rope": ("мотузка", "мотузку", "мотузки"), "flute": ("сопілка", "сопілку", "сопілки"),
+    "purse of gold": ("гаманець із золотом", "гаманець із золотом", "гаманця із золотом"),
+    "stick": ("палиця", "палицю", "палиці"), "rag": ("ганчірка", "ганчірку", "ганчірки"),
+    "bucket": ("відро", "відро", "відра"), "flour": ("борошно", "борошно", "борошна"),
+}
+
+# obstacle -> (nom, acc, gen, gender)
+UK_OBSTACLES = {
+    "fallen tree": ("повалене дерево", "повалене дерево", "поваленого дерева", "n"),
+    "bramble thicket": ("колючий чагарник", "колючий чагарник", "колючого чагарника", "m"),
+    "giant cobweb": ("велетенська павутина", "велетенську павутину", "велетенської павутини", "f"),
+    "dark tunnel": ("темний тунель", "темний тунель", "темного тунелю", "m"),
+    "roaring bonfire": ("ревуче вогнище", "ревуче вогнище", "ревучого вогнища", "n"),
+    "hungry troll": ("голодний троль", "голодного троля", "голодного троля", "m"),
+    "rockfall": ("кам'яний завал", "кам'яний завал", "кам'яного завалу", "m"),
+    "sheer cliff": ("стрімка скеля", "стрімку скелю", "стрімкої скелі", "f"),
+    "sleeping giant": ("сплячий велетень", "сплячого велетня", "сплячого велетня", "m"),
+    "greedy guard": ("жадібний вартовий", "жадібного вартового", "жадібного вартового", "m"),
+    "locked gate": ("замкнена брама", "замкнену браму", "замкненої брами", "f"),
+}
+
+# Present tense, so the verb never has to agree with the obstacle's gender.
+UK_REACTIONS = {
+    "Choppable": "Ви розрубуєте {acc} й відкочуєте колоди вбік.",
+    "Burnable": "{Nom} спалахує й згорає дотла.",
+    "Cuttable": "Ви прорубуєте прохід крізь {acc}.",
+    "Dark": "Світло показує дорогу крізь {acc}.",
+    "Douseable": "{Nom} шипить і гасне.",
+    "Hungry": "{Nom} жадібно все з'їдає й задоволено йде геть.",
+    "Diggable": "Ви прокопуєте прохід крізь {acc}.",
+    "Climbable": "Ви прив'язуєте мотузку й видираєтеся на {acc}.",
+    "Sleepy": "{Nom} зітхає під мелодію й, не прокидаючись, відкочується вбік.",
+    "Bribable": "{Nom} ховає золото й дивиться в інший бік.",
+    "Unlockable": "Ключ повертається. {Nom} відчиняється.",
+}
+
+# message -> infinitive ("it can be ...")
+UK_WAYS = {"FIRE": "спалити", "CUT": "прорубати", "CHOP": "порубати", "LIGHT": "освітити",
+           "WATER": "залити водою", "FOOD": "нагодувати", "DIG": "розкопати",
+           "CLIMB": "здолати з мотузкою", "MUSIC": "приспати музикою", "GOLD": "підкупити"}
+UK_STATIONS = {"water": "біля будь-якого озера чи болота", "oven": "біля сільської печі"}
+
+# job -> (for a man, for a woman)
+UK_KINDS = {
+    "baker": ("пекар", "пекарка"), "farmer": ("селянин", "селянка"), "old woman": ("старий", "стара"),
+    "blacksmith": ("коваль", "ковалиха"), "shepherd": ("пастух", "пастушка"),
+    "beekeeper": ("пасічник", "пасічниця"), "woodcutter": ("дроворуб", "дроворубка"),
+    "hunter": ("мисливець", "мисливиця"), "charcoal burner": ("вугляр", "вуглярка"),
+    "herb witch": ("травник", "травниця"), "frog catcher": ("жаболов", "жаболовка"),
+    "fisher": ("рибалка", "рибалка"), "ferryman": ("перевізник", "перевізниця"),
+    "goatherd": ("козопас", "козопаска"), "hermit": ("самітник", "самітниця"),
+    "miner": ("рудокоп", "рудокопка"), "scholar": ("учений", "учена"),
+    "treasure hunter": ("шукач скарбів", "шукачка скарбів"), "ghost": ("привид", "привид"),
+}
+# first name -> (Ukrainian spelling, is a woman)
+UK_NAMES = {
+    "Ada": ("Ада", True), "Bram": ("Брам", False), "Cora": ("Кора", True), "Dunstan": ("Данстан", False),
+    "Edda": ("Едда", True), "Finn": ("Фін", False), "Greta": ("Ґрета", True), "Hob": ("Гоб", False),
+    "Ivo": ("Іво", False), "Jory": ("Джорі", False), "Kett": ("Кетт", True), "Lise": ("Ліза", True),
+    "Mott": ("Мотт", False), "Nell": ("Нелл", True), "Oswin": ("Освін", False), "Pip": ("Піп", False),
+    "Rook": ("Рук", False), "Sabe": ("Сейба", True), "Tamsin": ("Темсін", True), "Wyn": ("Вінн", True),
+}
+
+
+class Ukrainian(Text):
+    title = "Мандрівник"
+    controls = "Q/E предмет   C зробити   M мапа   Space говорити/діяти"
+    new_world = "(Enter: новий світ)"
+    more = "Space"
+    seed = "світ"
+
+    # --- names, declined -----------------------------------------------------------
+    def region(self, r, case="nom"):
+        biome, a, n = self.w.name_parts[r]
+        adjs, nouns = UK_NAME_PARTS[biome]
+        noun = nouns[n]
+        if biome == "village":
+            return f"{noun[case]} {adjs[a]}"                 # "у селі Дубівка"
+        return f"{adjs[a]}{ADJ_END[case][noun['g']]} {noun[case]}"
+
+    def item(self, name, case=0):
+        if name.startswith("key "):
+            return ("ключ", "ключ", "ключа")[case] + " №" + name[4:]
+        return UK_ITEMS[name][case]
+
+    def obstacle(self, obstacle, case=0):
+        return UK_OBSTACLES[obstacle.name][case]
+
+    def npc(self, npc):
+        name, woman = UK_NAMES[npc.name]
+        return f"{name}, {UK_KINDS[npc.kind][woman]}"
+
+    # --- lines --------------------------------------------------------------------------
+    def intro(self):
+        return f"Ви вирушаєте {z(self.region(self.w.start, 'gen'))}. Десь попереду — {self.region(self.w.finish)}."
+
+    def won(self):
+        return f"Ви дісталися до {self.region(self.w.finish, 'gen')}! Кінець."
+
+    def found(self, item):
+        return f"Ви знайшли {self.item(item, 1)}!"
+
+    def made(self, item, ingredients):
+        parts = and_([self.item(i, 2) for i in ingredients])
+        return f"Ви зробили {self.item(item, 1)} {z(parts)}."
+
+    def need_station(self, item, station):
+        return f"Щоб зробити {self.item(item, 1)}, треба бути {UK_STATIONS[station]}."
+
+    def nothing_to_craft(self):
+        return "Вам нема з чого щось зробити."
+
+    def reaction(self, behaviour, obstacle):
+        return UK_REACTIONS[behaviour.__name__].format(
+            Nom=cap(self.obstacle(obstacle)), acc=self.obstacle(obstacle, 1))
+
+    def no_effect(self, item, obstacle):
+        return f"{cap(self.item(item))} не допомагає проти {self.obstacle(obstacle, 2)}."
+
+    def nothing_to_use_on(self):
+        return "Тут нема на чому це застосувати."
+
+    def blocks(self, obstacle, have_items=True):
+        if have_items:
+            return f"{cap(self.obstacle(obstacle))} перегороджує шлях. (Space: застосувати вибраний предмет)"
+        return f"{cap(self.obstacle(obstacle))} перегороджує шлях. Поки що вам нічим тут зарадити."
+
+    def gate_this_side(self):
+        return "Брама, засунута на засув з цього боку. (Space: відчинити)"
+
+    def gate_other_side(self):
+        return "Брама засунута з іншого боку."
+
+    def gate_opened(self):
+        return "Ви відсуваєте засув. Брама відчиняється."
+
+    def greeting(self, npc):
+        return f"{self.npc(npc)}: Добридень! Чим можу допомогти?"
+
+    def says(self, npc, line):
+        return f"{UK_NAMES[npc.name][0]}: {line}"
+
+    def fact(self, fact):
+        d = fact.data
+        if fact.kind == "obstacle":
+            o = self.w.edges[d["edge"]].obstacle
+            ways = [UK_WAYS[m] for m in sorted(o.handles) if m in UK_WAYS] or ["відімкнути потрібним ключем"]
+            it = "Її" if UK_OBSTACLES[o.name][3] == "f" else "Його"
+            return (f"{cap(self.obstacle(o))} перегороджує шлях {z(self.region(d['near'], 'gen'))} "
+                    f"до {self.region(d['far'], 'gen')}. {it} можна {' або '.join(ways)}.")
+        if fact.kind == "item":
+            return f"Десь у {self.region(d['region'], 'loc')} є {self.item(d['item'])}."
+        r = self.w.crafted[d["item"]]
+        parts = and_([self.item(i, 2) for i in r.ingredients])
+        where = f" {UK_STATIONS[r.station]}" if r.station else ""
+        return f"{cap(self.item(d['item']))} можна зробити {z(parts)}{where}."
+
+
+LANGUAGES = {"en": Text, "uk": Ukrainian}
+DEFAULT = "uk"
+
+# Every English word above must have a Ukrainian form (tests check the tables are complete).
+assert all(len(UK_NAME_PARTS[b][0]) == len(a) and len(UK_NAME_PARTS[b][1]) == len(n)
+           for b, (a, n) in NAME_PARTS.items())
+assert set(UK_WAYS) == set(VERBS)

@@ -21,7 +21,9 @@ Ideas come from two earlier projects by the user (reference only, don't import f
 .venv/bin/python tools/view.py 42 --png x.png  # headless render (+ prints NPC hints)
 .venv/bin/python tools/explore.py [seed]       # scrollable tile map: arrows/WASD/drag, Shift fast, M overview, Tab labels, N / [ ] seeds
 .venv/bin/python tools/explore.py 42 --png x.png  # full tile map, 2880x2112
-.venv/bin/python -m pytest -q tests            # 300 seeds, ~70 s
+.venv/bin/python -m game [seed] [--lang en]    # play (Ukrainian by default): arrows/WASD walk, Space talk/use/open, Q/E item, C craft, M map
+.venv/bin/python -m game 42 --shot x.png [--at-lock]  # headless screenshot (optionally at the first puzzle)
+.venv/bin/python -m pytest -q tests            # 300 seeds, ~75 s (includes a bot playing every world)
 ```
 
 The venv is `.venv` (pygame-ce, pytest). For headless pygame set `SDL_VIDEODRIVER=dummy`.
@@ -38,7 +40,12 @@ The pipeline is in `worldgen/__init__.py:generate(seed)`. It is deterministic: e
 6. `debug_render.py`: the picture used by `tools/view.py`.
 7. `terrain.py` (TerrainBuilder, step 2): the tile map (`world.tw x world.th`, `world.tiles[t]` = index into `MATERIALS`). Interiors are painted per biome from two value-noise fields (lakes by distance from the shore); wall tiles take the `BORDER` material of the region on their side; door cells become 2x2 `door` tiles (and any side touching a third region is sealed); then, per region, Dijkstra carves 2-wide paths from a hub to every door, item, NPC and the tower entrance (`world.goal`), replacing blockers (water becomes boards). Village houses go only off-path and away from reserved tiles. It runs last in `generate()`, on the same rng.
 
-`game/tileart.py`: procedural 16 px NES-style tiles, one per material (`render_map`). `tools/explore.py` draws obstacles, items, NPCs and names on top as entities.
+## The game: `game/` (step 3)
+
+- `state.py` (GameState): the rules with **no pygame**, so tests can play them. Verbs are plain calls that return text: `pick_up`, `use(item, edge)` (sends the item's `emits` to the obstacle via `rules.send`; the first behaviour that handles one clears it and gives its `reaction`), `open_shortcut(edge, region)` (only from `opens_from`), `craft(region)` (needs the station's biome; **uses up ingredients**), `talk(npc)`. Movement asks only `solid(t)`: non-walkable tiles, NPC tiles, and doors that are still barred.
+- `__main__.py` (Game): the pygame loop. The world is drawn at 384x256 and scaled x3. The player's hitbox is 10x8 px with axis-separated collision and a corner nudge. The camera eases toward the player. A toast or dialogue box sits above the inventory bar, and the region name shows as a banner on entry. M opens the world map.
+- `text.py`: **every line the player reads** (`Text` = English, `Ukrainian`; `LANGUAGES`, default `uk`). Code keeps English identifiers (item and obstacle names are keys in `rules.py`). Ukrainian stores nouns with their cases (nom/acc/gen/loc) and gender. Region names are a hard-stem adjective stem plus a noun, built from `world.name_parts` (indices into `biomes.NAME_PARTS`, so `UK_NAME_PARTS` must stay index-aligned). Reactions use the present tense so verbs needn't agree with gender. `GameState` gets its text object from `lang`; never put player-facing strings in `state.py` or `__main__.py`. The debug tools (`tools/`) stay in English.
+- `sprites.py` / `tileart.py`: everything is drawn in code (tiles 16 px, obstacles 32 px so they fill a 2x2 door). `tools/explore.py` is the map viewer with labels.
 
 `rules.py` is the single rulebook. Items **emit** messages (`torch` → FIRE, LIGHT); obstacles are built from **Behaviour** classes that **handle** messages (`bramble thicket` = Burnable + Cuttable). Recipes have ingredients and an optional station (`water` = lake/swamp biomes, `oven` = village). The generator, the checker and (later) the game must all read this same table.
 
@@ -51,22 +58,26 @@ The pipeline is in `worldgen/__init__.py:generate(seed)`. It is deterministic: e
 - A shortcut opens only from the side reached later (`_orient_shortcuts`), so it can never skip a puzzle.
 - Every puzzle has a hint NPC reachable before the puzzle opens.
 - Door cells are unique (where four regions meet, two edges could otherwise share one gap).
-- The tile map must agree with the region graph: walkable tiles of different regions meet only through door tiles, and every door, item, NPC and the goal is reachable inside its region.
+- The tile map must agree with the region graph: walkable tiles of different regions meet only through door tiles, and every door, item, NPC and the goal is reachable inside its region **without passing through any door** (a door may be barred; carving never routes through one).
+- Every placed item has one purpose: an ingredient never also clears a puzzle (that's what makes using up ingredients safe).
+- Every player-facing word has a Ukrainian form: adding an item, obstacle, behaviour, biome name part, NPC kind or first name means adding it to the tables in `game/text.py` (`tests/test_text.py` fails otherwise, and also checks that Ukrainian region names stay unique).
+- `tests/test_game.py` plays every world through `GameState` at tile level (flood fill with the game's own collision); if the game and the checker ever disagree, it fails.
 - Tests in `tests/test_worldgen.py` check all of the above. Run them after any change to `worldgen/`. If you change rules or placement, add a test for the new invariant.
 
-## Decisions for the game (steps 2–4, not built yet)
+## Decisions for the game
 
 - **Top-down, smooth scrolling.** Region borders are curved and don't line up with the screen edge. The whole world is generated up front, so you can see past a border before it opens.
 - **Look:** minimal NES/Zelda-style tiles, one tile per cell, **no layers**, no autotiling.
 - **Messaging is for discrete verbs only** (use, give, talk, open), sent and handled immediately. Movement and collision are plain code; per-frame messaging is what tangled OrenPrototype.
+- **Language:** the game speaks Ukrainian by default (English with `--lang en`). An LLM rephrasing facts must do it per language, and the cache key becomes (npc, fact, lang).
 - **Dialogue:** an NPC is `kind + home region + facts` (e.g. "a peasant who lives in Mill Meadow and knows X and Y"). The player picks topics (goals / directions / obstacles) from a popup. Facts already have template sentences (`fact_text`). An LLM may later only *rephrase* facts in character, never invent new ones; cache its output per (npc, fact) so the game works offline.
 
 ## Roadmap
 
 1. ~~World brain: regions, graph, puzzles, checker, debug view~~ (done)
 2. ~~Biome interiors: tile map, carved paths, minimal tiles, scrollable viewer~~ (done)
-3. **Playable (next)**: walk with smooth scrolling and tile collision, pick up, inventory, use (messages to behaviours), obstacles clearing.
-4. Talk: NPC topic popup from facts; templates first, LLM rephrasing later.
+3. ~~Playable: walking, collision, pick up, inventory, use/craft, obstacles, one-way gates, win~~ (done)
+4. **Talk (next):** NPC topic popup from facts; templates first, LLM rephrasing later. (For now, talking just reads all of an NPC's facts.)
 
 Known gaps:
 - About 16% of puzzles fall back to a `locked gate`, because there are only ~10 obstacle types. Adding item/obstacle pairs to `rules.py` reduces this.

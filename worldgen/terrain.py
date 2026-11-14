@@ -129,6 +129,7 @@ class TerrainBuilder:
         hubs = {r: self._hub(r) for r in range(len(w.regions))}
         w.goal = self._tower(w.finish)
         hubs[w.finish] = w.goal
+        w.spawn = hubs[w.start]
         doors = self._doors()
         targets = {r: [] for r in range(len(w.regions))}
         for eid, ts in doors.items():
@@ -257,8 +258,10 @@ class TerrainBuilder:
             route = self._dijkstra(r, connected, goal)
             for t in route:
                 self._lay(t, biome, r)
-            connected.update(route)
-            connected.update(group)
+            # door tiles end a route but never start one: a path through a door's cell could
+            # pop out into another bit of this region, which is cut off while the door is barred
+            connected.update(t for t in route if self.region[t] == r)
+            connected.update(t for t in group if self.region[t] == r)
 
     def _far(self, a, b):
         return abs(a % self.tw - b % self.tw) + abs(a // self.tw - b // self.tw)

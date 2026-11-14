@@ -17,46 +17,73 @@ from dataclasses import dataclass, field
 # --- Behaviours -------------------------------------------------------------
 class Behaviour:
     handles: frozenset = frozenset()
+    reaction: str = "The {name} gives way."   # said when it handles a message
+
+
+class Unlockable(Behaviour):
+    """A locked gate's lock. Gates get their message (UNLOCK_n) per world, see Obstacle."""
+    reaction = "The key turns. The {name} swings open."
+
+
+def send(obstacle, messages):
+    """Deliver an item's messages to an obstacle. Returns the behaviour that handled them
+    (the obstacle is cleared), or None (nothing happens). Its `reaction` is the English text."""
+    for b in obstacle.type.behaviours:
+        if b.handles & messages:
+            return b
+    if obstacle.extra_handles & messages:
+        return Unlockable
+    return None
 
 
 class Choppable(Behaviour):
     handles = frozenset({"CHOP"})
+    reaction = "You chop the {name} into logs and roll them aside."
 
 
 class Burnable(Behaviour):
     handles = frozenset({"FIRE"})
+    reaction = "The {name} catches fire and burns away."
 
 
 class Cuttable(Behaviour):
     handles = frozenset({"CUT"})
+    reaction = "You hack a way through the {name}."
 
 
 class Dark(Behaviour):
     handles = frozenset({"LIGHT"})
+    reaction = "Your light shows the way through the {name}."
 
 
 class Douseable(Behaviour):
     handles = frozenset({"WATER"})
+    reaction = "The {name} hisses and goes out."
 
 
 class Hungry(Behaviour):
     handles = frozenset({"FOOD"})
+    reaction = "The {name} gobbles it up and lumbers off, happy."
 
 
 class Diggable(Behaviour):
     handles = frozenset({"DIG"})
+    reaction = "You dig a way through the {name}."
 
 
 class Climbable(Behaviour):
     handles = frozenset({"CLIMB"})
+    reaction = "You tie the rope and climb the {name}."
 
 
 class Sleepy(Behaviour):
     handles = frozenset({"MUSIC"})
+    reaction = "The {name} sighs at the tune and rolls aside, still asleep."
 
 
 class Bribable(Behaviour):
     handles = frozenset({"GOLD"})
+    reaction = "The {name} pockets the gold and looks the other way."
 
 
 # --- Obstacles --------------------------------------------------------------

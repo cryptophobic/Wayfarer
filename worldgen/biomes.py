@@ -50,13 +50,17 @@ def assign_biomes(world, rng):
 
 
 def name_regions(world, rng):
-    used, names = set(), []
+    """English names, plus the (biome, adjective index, noun index) they came from,
+    so the game can build the same name in another language (game/text.py)."""
+    used, names, parts = set(), [], []
     for b in world.biomes:
         adjs, nouns = NAME_PARTS[b]
         for _ in range(30):
-            name = f"{rng.choice(adjs)} {rng.choice(nouns)}"
+            adj, noun = rng.choice(adjs), rng.choice(nouns)
+            name = f"{adj} {noun}"
             if name not in used:
                 break
         used.add(name)
         names.append(name)
-    world.names = names
+        parts.append((b, adjs.index(adj), nouns.index(noun)))
+    world.names, world.name_parts = names, parts

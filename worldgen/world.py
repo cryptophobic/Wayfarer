@@ -49,6 +49,7 @@ class World:
     finish: int = 0
     biomes: list = field(default_factory=list)
     names: list = field(default_factory=list)
+    name_parts: list = field(default_factory=list)   # (biome, adj index, noun index) per region
     item_types: dict = field(default_factory=lambda: dict(ITEMS))
     items: dict = field(default_factory=dict)      # item name -> (region, cell)
     crafted: dict = field(default_factory=dict)    # item name -> recipe it is made by
@@ -61,6 +62,7 @@ class World:
     tiles: list = field(default_factory=list)
     door_tiles: dict = field(default_factory=dict)  # edge id -> its 4 tiles
     goal: int = 0                                   # tower entrance tile
+    spawn: int = 0                                  # where the player starts (village hub)
 
     # --- graph helpers --------------------------------------------------------
     def adjacency(self, kinds=("tree",)):

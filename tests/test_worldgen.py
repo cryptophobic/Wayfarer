@@ -1,15 +1,5 @@
-import pytest
-
 from worldgen import WALL, generate, solve
 from worldgen.terrain import WALKABLE
-
-SEEDS = range(300)
-
-
-@pytest.fixture(scope="module")
-def worlds():
-    return [generate(s) for s in SEEDS]
-
 
 def test_every_world_is_solvable(worlds):
     for w in worlds:
@@ -96,30 +86,39 @@ def test_tiles_only_connect_regions_through_doors(worlds):
                     assert r in (doors[n].a, doors[n].b), (w.seed, t, n)
 
 
+def _flood_region(w, r, starts, doors):
+    """Walkable tiles of region r reachable from `starts`. Door tiles are dead ends: a door
+    may be barred, so getting around a region must never need to pass through one."""
+    seen, stack = set(starts), list(starts)
+    while stack:
+        t = stack.pop()
+        for n in (t - 1, t + 1, t - w.tw, t + w.tw):
+            if n not in seen and WALKABLE[w.tiles[n]] and (_tile_region(w, n) == r or n in doors):
+                seen.add(n)
+                if n not in doors:
+                    stack.append(n)
+    return seen
+
+
 def test_every_door_item_and_npc_is_reachable_inside_its_region(worlds):
     for w in worlds:
-        doors_of = {r: [] for r in range(len(w.regions))}
+        groups = {r: [] for r in range(len(w.regions))}
         for eid, ts in w.door_tiles.items():
-            e = w.edges[eid]
-            doors_of[e.a] += ts
-            doors_of[e.b] += ts
-        targets = {r: list(ts) for r, ts in doors_of.items()}
+            groups[w.edges[eid].a].append(set(ts))
+            groups[w.edges[eid].b].append(set(ts))
         for region, cell in w.items.values():
-            targets[region].append(_cell_tile(w, cell))
+            groups[region].append({_cell_tile(w, cell)})
         for npc in w.npcs:
-            targets[npc.region].append(_cell_tile(w, npc.cell))
-        targets[w.finish].append(w.goal)
-        for r, ts in targets.items():
-            inside = set(doors_of[r])
-            start = ts[0]
-            seen, stack = {start}, [start]
-            while stack:
-                t = stack.pop()
-                for n in (t - 1, t + 1, t - w.tw, t + w.tw):
-                    if n not in seen and WALKABLE[w.tiles[n]] and (_tile_region(w, n) == r or n in inside):
-                        seen.add(n)
-                        stack.append(n)
-            assert set(ts) <= seen, (w.seed, r, set(ts) - seen)
+            groups[npc.region].append({_cell_tile(w, npc.cell)})
+        groups[w.finish].append({w.goal})
+        for r, gs in groups.items():
+            doors = set().union(*(g for g in gs if len(g) == 4))
+            # start on the region side of the first door (every region has at least one)
+            first = sorted(next(g for g in gs if len(g) == 4))
+            starts = [n for t in first for n in (t - 1, t + 1, t - w.tw, t + w.tw)
+                      if _tile_region(w, n) == r and WALKABLE[w.tiles[n]]]
+            seen = _flood_region(w, r, starts, doors)
+            assert all(g & seen for g in gs), (w.seed, r)
 
 
 def _cell_tile(w, cell):
@@ -130,3 +129,12 @@ def test_door_cells_are_unique(worlds):
     for w in worlds:
         doors = [e.door for e in w.edges if e.door is not None]
         assert len(doors) == len(set(doors)), w.seed
+
+
+def test_every_item_has_one_purpose(worlds):
+    """Crafting uses up ingredients, so an ingredient must never also clear a puzzle."""
+    for w in worlds:
+        handles = set().union(*(w.edges[i].obstacle.handles for i in w.lock_order))
+        for recipe in w.crafted.values():
+            for ing in recipe.ingredients:
+                assert not w.item_types[ing].emits & handles, (w.seed, ing)

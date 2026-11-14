@@ -5,6 +5,7 @@ item puzzles placed backward from the finish, and people who know the hints.
 Every world is solvable by construction, and a checker proves it.
 
 ```
+.venv/bin/python -m game [seed] [--lang en] # play (in Ukrainian; --lang en for English)
 .venv/bin/python tools/view.py [seed]      # N new world, <-/-> seeds, S save PNG, P print hints
 .venv/bin/python tools/explore.py [seed]   # scrollable tile map: arrows/WASD/drag, M overview, Tab labels
 .venv/bin/python -m pytest -q tests        # 300 seeds: solvable, hints in time, shortcuts fair
