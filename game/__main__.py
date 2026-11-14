@@ -3,7 +3,10 @@
   arrows / WASD  walk              Space / Z  talk, use the selected item, open a gate
   (talking)      Up/Down pick a topic, Space ask, Esc leave
   Q / E, 1-9     pick an item      C          craft (some things need water or the oven)
-  M              world map         Esc        quit         Enter (after winning) new world
+  M              world map         J          journal (what people told you)
+  Esc            close / quit      Enter      (after winning) a new world
+
+Regions stay dark until you first step into them, in the game and on the map.
 
 The game speaks Ukrainian by default; --lang en for English (see game/text.py).
 
@@ -33,6 +36,7 @@ SPEED = 84                 # px per second
 HIT_W, HIT_H = 10, 8       # the player's feet; smaller than a tile so 2-wide paths feel roomy
 NUDGE = 6                  # px you get nudged around corners
 WHITE, BLACK, YELLOW, GREY = (252, 252, 252), (0, 0, 0), (248, 216, 0), (160, 160, 160)
+FOG = (0, 0, 0)            # unexplored regions
 
 
 class Game:
@@ -42,9 +46,13 @@ class Game:
         self.state = GameState(self.world, lang)
         self.text = self.state.text
         tiles = make_tiles()
-        self.map = render_map(self.world, tiles)
-        self.overview = None
+        self.map = render_map(self.world, tiles)    # the whole world, drawn once
         w = self.world
+        self.fog_map = pygame.Surface(self.map.get_size())   # what you've seen: starts black,
+        self.fog_map.fill(FOG)                                # regions are copied in on first visit
+        self.seen = set()                                     # tiles revealed so far
+        self.region_tiles = self.tiles_by_region()
+        self.overview = None
         sx, sy = w.spawn % w.tw * TILE, w.spawn // w.tw * TILE
         self.pos = pygame.Vector2(sx + (TILE - HIT_W) / 2, sy + TILE - HIT_H)
         self.facing = (0, 1)
@@ -57,11 +65,47 @@ class Game:
         self.bumped = None
         self.poofs = []                  # (x, y, time left) when something clears
         self.show_map = False
+        self.show_journal, self.journal_scroll = False, 0
+        self.journal_before_talk = 0
         self.frames = player_frames()
         self.icons = {name: item_icon(name) for name in w.item_types}
         self.obstacles = {}
         self.npc_sprites = {id(n): npc_sprite(n) for n in w.npcs}
+        self.reveal(w.start)
         self.say(self.text.intro())
+
+    # --- fog of war ------------------------------------------------------------------
+    def tiles_by_region(self):
+        """Region -> its tiles, plus the wall and door tiles around it (seen along with it)."""
+        w, st = self.world, self.state
+        out = {r: [] for r in range(len(w.regions))}
+        for t in range(w.tw * w.th):
+            r = st.region_at(t)
+            if r != WALL:
+                out[r].append(t)
+                continue
+            c = (t // w.tw // 2) * w.width + (t % w.tw) // 2
+            near = {w.owner[n] for n in (c - 1, c + 1, c - w.width, c + w.width,
+                                         c - w.width - 1, c - w.width + 1, c + w.width - 1, c + w.width + 1)
+                    if 0 <= n < len(w.owner)}
+            for r in near - {WALL}:
+                out[r].append(t)
+        return out
+
+    def reveal(self, region):
+        tw = self.world.tw
+        for t in self.region_tiles[region]:
+            if t not in self.seen:
+                area = (t % tw * TILE, t // tw * TILE, TILE, TILE)
+                self.fog_map.blit(self.map, area[:2], area)
+                self.seen.add(t)
+        self.overview = None
+
+    def enter(self, region):
+        """The player is now in `region`: name banner, and reveal it the first time."""
+        self.region, self.banner_t = region, 2.5
+        if self.state.visit(region):
+            self.reveal(region)
 
     # --- helpers -------------------------------------------------------------------
     def say(self, text):
@@ -101,6 +145,17 @@ class Game:
         if self.talking:
             self.talk_key(k)
             return
+        if self.show_journal:
+            if k in (pygame.K_UP, pygame.K_w):
+                self.journal_scroll = max(0, self.journal_scroll - 1)
+            elif k in (pygame.K_DOWN, pygame.K_s):
+                self.journal_scroll += 1
+            elif k in (pygame.K_j, pygame.K_ESCAPE):
+                self.show_journal = False
+            return
+        if k == pygame.K_ESCAPE:
+            self.show_map = False
+            return
         inv = self.state.inventory
         if k in (pygame.K_SPACE, pygame.K_z):
             self.interact()
@@ -117,6 +172,9 @@ class Game:
             self.say(text)
         elif k == pygame.K_m:
             self.show_map = not self.show_map
+        elif k == pygame.K_j:
+            self.show_journal, self.show_map = True, False
+            self.journal_scroll = max(0, len(self.state.journal) - 6)    # newest at the bottom
 
     def interact(self):
         cx, cy = self.center()
@@ -125,6 +183,7 @@ class Game:
         st = self.state
         if t in st.npc_at:
             self.talking, self.menu = st.npc_at[t], 0
+            self.journal_before_talk = len(st.journal)
             return
         e = st.door_at.get(t)
         if e is None or not st.barred(e):
@@ -148,12 +207,21 @@ class Game:
         elif k in (pygame.K_DOWN, pygame.K_s):
             self.menu = (self.menu + 1) % len(topics)
         elif k == pygame.K_ESCAPE:
-            self.talking = None
+            self.stop_talking()
         elif k in (pygame.K_SPACE, pygame.K_z, pygame.K_RETURN):
             topic = topics[self.menu % len(topics)]
             self.dialog = self.state.ask(self.talking, topic.key)
             if not self.dialog:                       # goodbye
-                self.talking = None
+                self.stop_talking()
+
+    def stop_talking(self):
+        self.talking = None
+        if len(self.state.journal) > self.journal_before_talk:
+            self.say(self.text.journal_updated)
+
+    def wants_escape(self):
+        """Esc closes whatever is open; it quits the game only when nothing is."""
+        return bool(self.talking or self.dialog or self.show_journal or self.show_map)
 
     def warp_to_npc(self):
         """Debug: stand next to the NPC who knows about the first puzzle, facing them."""
@@ -164,7 +232,8 @@ class Game:
         for n, f in ((t + tw, (0, -1)), (t - tw, (0, 1)), (t - 1, (1, 0)), (t + 1, (-1, 0))):
             if not st.solid(n):
                 self.pos.update(n % tw * TILE + (TILE - HIT_W) / 2, n // tw * TILE + (TILE - HIT_H) / 2)
-                self.facing, self.region = f, npc.region
+                self.facing = f
+                self.enter(npc.region)
                 self.cam = self.target_cam()
                 return
 
@@ -178,7 +247,8 @@ class Game:
             for n, f in ((t - 1, (1, 0)), (t + 1, (-1, 0)), (t - tw, (0, 1)), (t + tw, (0, -1))):
                 if st.region_at(n) == near and not st.solid(n):
                     self.pos.update(n % tw * TILE + (TILE - HIT_W) / 2, n // tw * TILE + (TILE - HIT_H) / 2)
-                    self.facing, self.region = f, near
+                    self.facing = f
+                    self.enter(near)
                     self.cam = self.target_cam()
                     return
 
@@ -191,7 +261,7 @@ class Game:
         self.toast_t -= dt
         self.banner_t -= dt
         self.poofs = [[x, y, t - dt] for x, y, t in self.poofs if t > dt]
-        if self.dialog or self.talking or self.state.won or self.show_map:
+        if self.dialog or self.talking or self.state.won or self.show_map or self.show_journal:
             return
         dx = (keys[pygame.K_RIGHT] or keys[pygame.K_d]) - (keys[pygame.K_LEFT] or keys[pygame.K_a])
         dy = (keys[pygame.K_DOWN] or keys[pygame.K_s]) - (keys[pygame.K_UP] or keys[pygame.K_w])
@@ -210,7 +280,7 @@ class Game:
             self.say(found)
         r = st.region_at(t)
         if r != WALL and r != self.region:
-            self.region, self.banner_t = r, 2.5
+            self.enter(r)
         if t == w.goal:
             st.won = True
         self.cam += (self.target_cam() - self.cam) * min(1.0, dt * 8)
@@ -250,7 +320,7 @@ class Game:
     def draw(self, screen, fonts):
         view = pygame.Surface(VIEW)
         cam = pygame.Vector2(round(self.cam.x), round(self.cam.y))
-        view.blit(self.map, (0, 0), (cam.x, cam.y, *VIEW))
+        view.blit(self.fog_map, (0, 0), (cam.x, cam.y, *VIEW))
         st, w, tw = self.state, self.world, self.world.tw
 
         def at(t):
@@ -258,16 +328,18 @@ class Game:
 
         for e_id, _ in w.door_tiles.items():
             e = w.edges[e_id]
-            if st.barred(e):
+            if st.barred(e) and w.door_tiles[e_id][0] in self.seen:
                 name = e.obstacle.name if e.obstacle else "barred gate"
                 if name not in self.obstacles:
                     self.obstacles[name] = obstacle_sprite(name)
                 x, y = self.door_px(e)
                 view.blit(self.obstacles[name], (x - cam.x, y - cam.y))
         for t, name in st.items_left.items():
-            view.blit(self.icons[name], at(t))
+            if t in self.seen:
+                view.blit(self.icons[name], at(t))
         for t, npc in st.npc_at.items():
-            view.blit(self.npc_sprites[id(npc)], at(t))
+            if t in self.seen:
+                view.blit(self.npc_sprites[id(npc)], at(t))
         px, py = self.pos.x - (TILE - HIT_W) / 2 - cam.x, self.pos.y + HIT_H - TILE - cam.y
         view.blit(self.frames[self.facing], (px, py))
         for x, y, t in self.poofs:
@@ -276,21 +348,51 @@ class Game:
         screen.blit(pygame.transform.scale(view, WINDOW), (0, 0))
         if self.show_map:
             self.draw_map(screen, fonts)
+        if self.show_journal:
+            self.draw_journal(screen, fonts)
+            return
         self.draw_hud(screen, fonts)
 
     def draw_map(self, screen, fonts):
         if self.overview is None:
             k = min((WINDOW[0] - 40) / self.map.get_width(), (WINDOW[1] - 120) / self.map.get_height())
             self.overview = pygame.transform.smoothscale(
-                self.map, (int(self.map.get_width() * k), int(self.map.get_height() * k)))
+                self.fog_map, (int(self.map.get_width() * k), int(self.map.get_height() * k)))
         ov = self.overview
         ox, oy = (WINDOW[0] - ov.get_width()) // 2, 30
         screen.fill(BLACK)
         screen.blit(ov, (ox, oy))
         k = ov.get_width() / self.map.get_width()
+        for r in sorted(self.state.visited):           # names of the places you've been
+            cx, cy = self.world.centroid(r)
+            _text(screen, fonts[1], self.text.region(r), (ox + cx * 2 * TILE * k, oy + cy * 2 * TILE * k - 20),
+                  center=True)
         cx, cy = self.center()
         pygame.draw.circle(screen, (248, 56, 0), (ox + cx * k, oy + cy * k), 5)
         pygame.draw.circle(screen, WHITE, (ox + cx * k, oy + cy * k), 5, 1)
+
+    def draw_journal(self, screen, fonts):
+        """What people told you, oldest first; done things are greyed out."""
+        big, small = fonts
+        tx, (W, H) = self.text, WINDOW
+        screen.fill((24, 16, 8))
+        _text(screen, big, tx.journal, (W // 2, 24), center=True, color=YELLOW)
+        _text(screen, small, tx.journal_keys, (W // 2, H - 34), center=True, color=GREY)
+        entries = self.state.journal_entries()
+        if not entries:
+            _text(screen, small, tx.journal_empty, (W // 2, H // 2), center=True)
+            return
+        rows = []                                       # (text, colour), wrapped
+        last = None
+        for who, said, done in entries:
+            if who != last:                             # the name once per person
+                rows += [("", WHITE)] * (last is not None) + [(who, (248, 120, 248))]
+                last = who
+            rows += [(line, GREY if done else WHITE) for line in _wrap(small, said, W - 120)]
+        per_page = (H - 120) // 24
+        self.journal_scroll = min(self.journal_scroll, max(0, len(rows) - per_page))
+        for i, (line, color) in enumerate(rows[self.journal_scroll:self.journal_scroll + per_page]):
+            _text(screen, small, line, (60, 70 + i * 24), color=color)
 
     def draw_hud(self, screen, fonts):
         big, small = fonts
@@ -409,7 +511,7 @@ def main():
         dt = min(clock.tick(60) / 1000, 0.05)
         for ev in pygame.event.get():
             if ev.type == pygame.QUIT or ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE \
-                    and not game.talking:
+                    and not game.wants_escape():
                 pygame.quit()
                 return
             if ev.type == pygame.KEYDOWN:

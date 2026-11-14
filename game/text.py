@@ -35,7 +35,11 @@ def and_(words):
 class Text:
     """English (the words the generator already uses)."""
     title = "Wayfarer"
-    controls = "Q/E pick item   C craft   M map   Space talk/use"
+    controls = "Q/E item   C craft   M map   J journal   Space talk/use"
+    journal = "Journal"
+    journal_empty = "Nothing written yet. Talk to people!"
+    journal_updated = "Written down in your journal (J)."
+    journal_keys = "Up/Down scroll   J / Esc close"
     new_world = "(Enter: a new world)"
     more = "Space"
     seed = "seed"
@@ -240,7 +244,11 @@ UK_NAMES = {
 
 class Ukrainian(Text):
     title = "Мандрівник"
-    controls = "Q/E предмет   C зробити   M мапа   Space говорити/діяти"
+    controls = "Q/E предмет   C зробити   M мапа   J щоденник   Space говорити/діяти"
+    journal = "Щоденник"
+    journal_empty = "Поки що тут порожньо. Поговоріть з людьми!"
+    journal_updated = "Записано в щоденник (J)."
+    journal_keys = "Up/Down гортати   J / Esc закрити"
     new_world = "(Enter: новий світ)"
     more = "Space"
     seed = "світ"

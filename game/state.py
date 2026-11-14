@@ -35,6 +35,9 @@ class GameState:
         self.door_at = {t: world.edges[eid] for eid, ts in world.door_tiles.items() for t in ts}
         self.won = False
         self.asked = set()                     # (npc index, topic key) already asked
+        self.journal = []                      # (npc index, fact index) in the order you heard them
+        self.made = set()                      # items you've crafted
+        self.visited = {world.start}           # regions you've set foot in (the rest is hidden)
 
     # --- map queries ------------------------------------------------------------
     def cell_tile(self, cell):
@@ -96,6 +99,7 @@ class GameState:
                 for i in r.ingredients:
                     self.inventory.remove(i)
                 self.inventory.append(name)
+                self.made.add(name)
                 return name, self.text.made(name, r.ingredients)
         name, r = options[0]
         return None, self.text.need_station(name, r.station)
@@ -125,9 +129,38 @@ class GameState:
             answer = t.way(npc, *self.way(npc.region))
         elif key[0] == "fact":
             answer = t.fact(npc.facts[key[1]])
+            entry = (self.w.npcs.index(npc), key[1])
+            if entry not in self.journal:
+                self.journal.append(entry)
         else:
             return []
         return [answer]
+
+    # --- journal and exploration ------------------------------------------------------------
+    def journal_entries(self):
+        """[(who told you, what they said, done?)]: done once the obstacle is cleared,
+        the item picked up, or the thing made."""
+        out = []
+        for i, k in self.journal:
+            npc = self.w.npcs[i]
+            fact = npc.facts[k]
+            out.append((self.text.npc(npc), self.text.fact(fact), self.fact_done(fact)))
+        return out
+
+    def fact_done(self, fact):
+        d = fact.data
+        if fact.kind == "obstacle":
+            return d["edge"] in self.opened
+        if fact.kind == "item":
+            return d["item"] not in self.items_left.values()
+        return d["item"] in self.made
+
+    def visit(self, region):
+        """Step into a region. Returns True the first time (it should be revealed)."""
+        if region == WALL or region in self.visited:
+            return False
+        self.visited.add(region)
+        return True
 
     def way(self, region):
         """Directions to the finish: (compass 0-7 counter-clockwise from east, tree hops,

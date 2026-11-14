@@ -2,11 +2,11 @@
 from game.state import GameState
 
 
-def play(w):
+def play(w, g=None):
     """A bot that walks everywhere it can (tile flood fill using the game's collision),
     picks everything up, crafts in every region it reached, and tries every item on
     every obstacle and every shortcut it stands next to. Returns True if it reaches the goal."""
-    g = GameState(w)
+    g = g or GameState(w)
     tw = w.tw
     while True:
         seen, stack = {w.spawn}, [w.spawn]
@@ -63,3 +63,42 @@ def test_wrong_items_do_nothing(worlds):
                 g = GameState(w)
                 if name not in opener:
                     assert not g.use(name, e)[0], (w.seed, name, e.obstacle.name)
+
+
+def test_journal_remembers_every_hint_and_ticks_it_off(worlds):
+    """Talk to everyone first, then play: every journal entry ends up done."""
+    for w in worlds[:100]:
+        g = GameState(w)
+        for npc in w.npcs:
+            for topic in g.topics(npc):            # ask the obstacle, then the follow-ups
+                g.ask(npc, topic.key)
+            for topic in g.topics(npc):
+                g.ask(npc, topic.key)
+        assert len(g.journal) == sum(len(n.facts) for n in w.npcs), w.seed
+        assert not any(done for _, _, done in g.journal_entries()), w.seed
+        assert play(w, g), w.seed
+        assert all(done for _, _, done in g.journal_entries()), w.seed
+
+
+def test_visiting_reveals_a_region_once():
+    from worldgen import generate
+    w = generate(3)
+    g = GameState(w)
+    other = next(r for r in range(len(w.regions)) if r != w.start)
+    assert g.visited == {w.start} and not g.visit(w.start)
+    assert g.visit(other) and not g.visit(other)
+
+
+def test_fog_reveals_every_door_from_both_sides(monkeypatch):
+    """Walking up to any door, you can see it (and the obstacle in it)."""
+    monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")
+    from game.__main__ import Game
+    for seed in range(10):
+        game = Game(seed)
+        w = game.world
+        for eid, ts in w.door_tiles.items():
+            e = w.edges[eid]
+            for r in (e.a, e.b):
+                assert set(ts) <= set(game.region_tiles[r]), (seed, eid, r)
+        walkable_in_region = [t for r, ts in game.region_tiles.items() for t in ts]
+        assert set(walkable_in_region) >= {t for t in range(len(w.tiles)) if game.state.region_at(t) >= 0}

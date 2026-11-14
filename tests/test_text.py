@@ -5,7 +5,7 @@ from game.state import GameState
 from game.text import Ukrainian
 from worldgen.rules import OBSTACLES, Unlockable, send
 
-ALLOWED_LATIN = {"Space", "Q", "E", "C", "M", "Enter"}
+ALLOWED_LATIN = {"Space", "Q", "E", "C", "M", "J", "Up", "Down", "Esc", "Enter"}  # key names
 
 
 def _no_english(line):
@@ -53,7 +53,8 @@ def test_every_line_of_every_world_has_ukrainian_words(worlds):
         names = [t.region(r) for r in range(len(w.regions))]
         assert len(set(names)) == len(names), (w.seed, names)        # still unique
         lines = names + [t.region(r, c) for r in range(len(w.regions)) for c in ("gen", "loc")]
-        lines += [t.intro(), t.won()]
+        lines += [t.intro(), t.won(), t.controls, t.new_world, t.title, t.seed,
+                  t.journal, t.journal_empty, t.journal_updated, t.journal_keys]
         g = GameState(w)
         for npc in w.npcs:
             lines += [t.npc(npc), t.greeting(npc)] + _talk_through(g, npc)

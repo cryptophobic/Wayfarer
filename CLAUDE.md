@@ -43,7 +43,7 @@ The pipeline is in `worldgen/__init__.py:generate(seed)`. It is deterministic: e
 ## The game: `game/` (step 3)
 
 - `state.py` (GameState): the rules with **no pygame**, so tests can play them. Verbs are plain calls that return text: `pick_up`, `use(item, edge)` (sends the item's `emits` to the obstacle via `rules.send`; the first behaviour that handles one clears it and gives its `reaction`), `open_shortcut(edge, region)` (only from `opens_from`), `craft(region)` (needs the station's biome; **uses up ingredients**). Talking (step 4) is `topics(npc)` (who / way / one per fact / bye; the item and recipe questions appear once you've asked about that NPC's obstacle; asked topics are remembered in `asked`) and `ask(npc, key)`, which returns the answer lines. `way(region)` gives the compass direction to the finish, the number of hops, and the next region along the tree path. Movement asks only `solid(t)`: non-walkable tiles, NPC tiles, and doors that are still barred.
-- `__main__.py` (Game): the pygame loop. The world is drawn at 384x256 and scaled x3. The player's hitbox is 10x8 px with axis-separated collision and a corner nudge. The camera eases toward the player. A toast or dialogue box sits above the inventory bar, and the region name shows as a banner on entry. M opens the world map. Talking opens a popup (NPC name, greeting, topic menu: Up/Down, Space, Esc). Esc quits the game only when you're not talking.
+- `__main__.py` (Game): the pygame loop. The world is drawn at 384x256 and scaled x3. The player's hitbox is 10x8 px with axis-separated collision and a corner nudge. The camera eases toward the player. A toast or dialogue box sits above the inventory bar, and the region name shows as a banner on entry. M opens the world map. Talking opens a popup (NPC name, greeting, topic menu: Up/Down, Space, Esc). J opens the journal: every fact you've been told, grouped by who told you, greyed out once it's done (`GameState.journal`, `journal_entries`, `fact_done`). Fog: `Game.fog_map` starts black, and `reveal(region)` copies that region's tiles (`region_tiles`: its own tiles plus the wall and door tiles around it) from the full map; `GameState.visited` says which regions you've been in. Esc closes whatever is open (`wants_escape`) and quits only when nothing is.
 - `text.py`: **every line the player reads** (`Text` = English, `Ukrainian`; `LANGUAGES`, default `uk`). Code keeps English identifiers (item and obstacle names are keys in `rules.py`). Ukrainian stores nouns with their cases (nom/acc/gen/loc) and gender. Region names are a hard-stem adjective stem plus a noun, built from `world.name_parts` (indices into `biomes.NAME_PARTS`, so `UK_NAME_PARTS` must stay index-aligned). Reactions use the present tense so verbs needn't agree with gender. `GameState` gets its text object from `lang`; never put player-facing strings in `state.py` or `__main__.py`. The debug tools (`tools/`) stay in English.
 - `sprites.py` / `tileart.py`: everything is drawn in code (tiles 16 px, obstacles 32 px so they fill a 2x2 door). `tools/explore.py` is the map viewer with labels.
 
@@ -67,7 +67,8 @@ The pipeline is in `worldgen/__init__.py:generate(seed)`. It is deterministic: e
 
 ## Decisions for the game
 
-- **Top-down, smooth scrolling.** Region borders are curved and don't line up with the screen edge. The whole world is generated up front, so you can see past a border before it opens.
+- **Top-down, smooth scrolling.** Region borders are curved and don't line up with the screen edge. The whole world is generated up front.
+- **Fog of war (changed by the user; it replaces "you can see past a border before it opens"):** a region stays black, in the game and on the M map, until the player first steps into it. Its surrounding walls and doors are revealed with it, so you always see the obstacle you're standing at. Items and NPCs on unrevealed tiles aren't drawn. The map labels only visited regions.
 - **Look:** minimal NES/Zelda-style tiles, one tile per cell, **no layers**, no autotiling.
 - **Messaging is for discrete verbs only** (use, give, talk, open), sent and handled immediately. Movement and collision are plain code; per-frame messaging is what tangled OrenPrototype.
 - **Language:** the game speaks Ukrainian by default (English with `--lang en`). An LLM rephrasing facts must do it per language, and the cache key becomes (npc, fact, lang).
@@ -79,7 +80,8 @@ The pipeline is in `worldgen/__init__.py:generate(seed)`. It is deterministic: e
 2. ~~Biome interiors: tile map, carved paths, minimal tiles, scrollable viewer~~ (done)
 3. ~~Playable: walking, collision, pick up, inventory, use/craft, obstacles, one-way gates, win~~ (done)
 4. ~~Talk: NPC topic popup from facts (template sentences), directions to the tower~~ (done)
-5. **Next ideas:** LLM rephrasing of facts in character (per language, cached per (npc, fact, lang), never new facts); a journal of what you've heard; sound.
+5. ~~Journal of what you've heard; fog of war~~ (done)
+6. **Next ideas:** LLM rephrasing of facts in character (per language, cached per (npc, fact, lang), never new facts); sound.
 
 Known gaps:
 - About 16% of puzzles fall back to a `locked gate`, because there are only ~10 obstacle types. Adding item/obstacle pairs to `rules.py` reduces this.
