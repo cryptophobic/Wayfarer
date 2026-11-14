@@ -38,6 +38,7 @@ class GameState:
         self.journal = []                      # (npc index, fact index) in the order you heard them
         self.made = set()                      # items you've crafted
         self.visited = {world.start}           # regions you've set foot in (the rest is hidden)
+        self.heard = set()                     # regions someone has named to you (shown on the map)
 
     # --- map queries ------------------------------------------------------------
     def cell_tile(self, cell):
@@ -126,9 +127,13 @@ class GameState:
         if key[0] == "who":
             answer = t.who(npc)
         elif key[0] == "way":
-            answer = t.way(npc, *self.way(npc.region))
+            compass, hops, nxt = self.way(npc.region)
+            answer = t.way(npc, compass, hops, nxt)
+            self.heard |= {self.w.finish} | ({nxt} if nxt is not None else set())
         elif key[0] == "fact":
             answer = t.fact(npc.facts[key[1]])
+            d = npc.facts[key[1]].data
+            self.heard |= {d[k] for k in ("near", "far", "region") if k in d}
             entry = (self.w.npcs.index(npc), key[1])
             if entry not in self.journal:
                 self.journal.append(entry)

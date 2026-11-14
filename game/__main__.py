@@ -363,10 +363,11 @@ class Game:
         screen.fill(BLACK)
         screen.blit(ov, (ox, oy))
         k = ov.get_width() / self.map.get_width()
-        for r in sorted(self.state.visited):           # names of the places you've been
+        st = self.state
+        for r in sorted(st.visited | st.heard):        # places you've been (white) or heard of (grey)
             cx, cy = self.world.centroid(r)
             _text(screen, fonts[1], self.text.region(r), (ox + cx * 2 * TILE * k, oy + cy * 2 * TILE * k - 20),
-                  center=True)
+                  center=True, color=WHITE if r in st.visited else GREY)
         cx, cy = self.center()
         pygame.draw.circle(screen, (248, 56, 0), (ox + cx * k, oy + cy * k), 5)
         pygame.draw.circle(screen, WHITE, (ox + cx * k, oy + cy * k), 5, 1)

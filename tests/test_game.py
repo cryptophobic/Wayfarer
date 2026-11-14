@@ -102,3 +102,14 @@ def test_fog_reveals_every_door_from_both_sides(monkeypatch):
                 assert set(ts) <= set(game.region_tiles[r]), (seed, eid, r)
         walkable_in_region = [t for r, ts in game.region_tiles.items() for t in ts]
         assert set(walkable_in_region) >= {t for t in range(len(w.tiles)) if game.state.region_at(t) >= 0}
+
+
+def test_regions_named_in_answers_go_on_the_map(worlds):
+    for w in worlds[:50]:
+        g = GameState(w)
+        for npc in w.npcs:
+            for _ in range(2):                         # twice: follow-ups appear after the obstacle
+                for topic in g.topics(npc):
+                    g.ask(npc, topic.key)
+            named = {f.data[k] for f in npc.facts for k in ("near", "far", "region") if k in f.data}
+            assert named | {w.finish} <= g.heard, w.seed

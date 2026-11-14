@@ -68,7 +68,7 @@ The pipeline is in `worldgen/__init__.py:generate(seed)`. It is deterministic: e
 ## Decisions for the game
 
 - **Top-down, smooth scrolling.** Region borders are curved and don't line up with the screen edge. The whole world is generated up front.
-- **Fog of war (changed by the user; it replaces "you can see past a border before it opens"):** a region stays black, in the game and on the M map, until the player first steps into it. Its surrounding walls and doors are revealed with it, so you always see the obstacle you're standing at. Items and NPCs on unrevealed tiles aren't drawn. The map labels only visited regions.
+- **Fog of war (changed by the user; it replaces "you can see past a border before it opens"):** a region stays black, in the game and on the M map, until the player first steps into it. Its surrounding walls and doors are revealed with it, so you always see the obstacle you're standing at. Items and NPCs on unrevealed tiles aren't drawn. The map labels visited regions in white, and regions someone has named in an answer in grey, at their real position (`GameState.heard`: an obstacle's two sides, an item's region, and the next region and the tower from "where should I go?").
 - **Look:** minimal NES/Zelda-style tiles, one tile per cell, **no layers**, no autotiling.
 - **Messaging is for discrete verbs only** (use, give, talk, open), sent and handled immediately. Movement and collision are plain code; per-frame messaging is what tangled OrenPrototype.
 - **Language:** the game speaks Ukrainian by default (English with `--lang en`). An LLM rephrasing facts must do it per language, and the cache key becomes (npc, fact, lang).
