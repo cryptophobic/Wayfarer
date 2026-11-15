@@ -51,6 +51,16 @@ The pipeline is in `worldgen/__init__.py:generate(seed)`. It is deterministic: e
 
 `world.py`: dataclasses (`World`, `Edge`, `Npc`, `Fact`) and graph helpers (`adjacency`, `tree_path`, `hops_from`, `interior_cells`).
 
+## Tactical combat: `tactics/` (step 7, in progress)
+
+The rules are in `tactical.md` (Ukrainian, the user's spec); `design_notes.md` §10–11 has the plan (balancing with agents, as in `~/PycharmProjects/duelab`).
+
+- `core.py`: pure and deterministic, no pygame, no randomness yet. `new_battle(placements, first=side)`, `legal(b)`, `step(b, action) -> (new battle, events)`; `step` never mutates its input (search agents rely on it). Actions are tuples: `activate/wait/pass` for the unit whose turn it is (turns go by Initiative, which defaults to Tempo; `in_line(b)`), `move/attack/area/done` inside an activation.
+- Timing: own Tempo resolves at once; when an activation ends, the other side's pending work moves on by the actor's full Tempo and finished actions resolve then, in start order. Allies never move each other on; time isn't banked. A unit with pending work can't Wait or Pass: it must be activated and carry on. A passer is out for the phase; the last in line may pass for free only if someone on its side has gone, otherwise its Tempo moves time (it must Act or Wait). Movement is 4-directional; melee and line attacks go in 8 directions. Available Stamina = base − Tempo spent this activation. One step at most goes pending; the unit stays put and stops if its cell is taken. Area hits everyone in its fixed cells except the attacker. Stagger cancels pending work and costs the next activation (minimal version, `tactical.md` §7).
+- `units.py`: unit specs as data (first guesses, to be tested by agents).
+- `tests/test_tactics.py`: every example in `tactical.md` as a test, plus random play (legal, deterministic, never mutates).
+- Player-facing text for combat events will go through `game/text.py` like everything else.
+
 ## Design rules (decided with the user; don't break them silently)
 
 - **No softlocks:** tools are never used up and sources are unlimited (a bucket refills at any water). If consumables are ever added, the checker must switch to a search over game states.
@@ -81,7 +91,8 @@ The pipeline is in `worldgen/__init__.py:generate(seed)`. It is deterministic: e
 3. ~~Playable: walking, collision, pick up, inventory, use/craft, obstacles, one-way gates, win~~ (done)
 4. ~~Talk: NPC topic popup from facts (template sentences), directions to the tower~~ (done)
 5. ~~Journal of what you've heard; fog of war~~ (done)
-6. **Next ideas:** LLM rephrasing of facts in character (per language, cached per (npc, fact, lang), never new facts); sound.
+6. Later ideas: LLM rephrasing of facts in character (per language, cached per (npc, fact, lang), never new facts); sound.
+7. **Tactical combat** (`tactics/`, `tactical.md`): core done; next a search agent and balance runs, then the pygame battle screen.
 
 Known gaps:
 - About 16% of puzzles fall back to a `locked gate`, because there are only ~10 obstacle types. Adding item/obstacle pairs to `rules.py` reduces this.
@@ -89,6 +100,7 @@ Known gaps:
 
 ## Conventions
 
+- Talk with the user and write design docs (`design_notes.md`, `tactical.md`) in Ukrainian; code, comments, commit messages and this file stay in English.
 - Keep it simple and readable; this is a fun project, not an engine. Use plain functions and dataclasses, and no Protocol for every class.
 - Use dataclasses for data, keep the rules as data in `rules.py`, and keep randomness seeded.
 - Show visual changes by rendering a PNG headlessly (`tools/view.py --png`) and looking at it.
