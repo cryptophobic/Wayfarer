@@ -1,283 +1,306 @@
-# Wayfarer: Design Notes (brainstorm)
+# Wayfarer: дизайн-нотатки (брейншторм)
 
-**Status:** ideas to think about later, not decisions. This collects the discussion that
-followed `lore_concepts.md` (the priest's-perspective concept). Where an idea is only a
-proposal, it says so.
+**Статус:** ідеї, щоб обдумати пізніше, а не рішення. Тут зібрано обговорення, що виросло з
+`lore_concepts.md` (концепція з погляду священника). Якщо ідея лише пропозиція, так і сказано.
+Механіка бою описана окремо в `tactical.md`.
 
 ---
 
-## 1. Pillars
+## 1. Стовпи
 
-- **The truth is fixed; the evidence is procedural.** The metaphysics, the factions, what is
-  being exhausted and how the endings work are the same in every run. Each seed changes
-  where things are, who knows what, which fragments of evidence turn up, and the mission.
-- **Knowledge is the progression** (Outer Wilds, Return of the Obra Dinn, Heaven's Vault).
-  What carries between runs is understanding of the world's rules, not memorised locations.
-  That suits procedural worlds better than fixed ones.
-- **Every world is provable.** The existing guarantee (solvable by construction, with a
-  checker) extends to the new systems: each archetype can finish its mission, the final
-  argument is winnable from each side, and blindness never causes a softlock.
-- **Tactical, in the style of Fallout 1/2 and BG3.** Real-time exploration, turn-based
-  encounters on the same tile map.
+- **Істина незмінна, докази процедурні.** Метафізика, фракції, те, що виснажується, і те, як
+  працюють фінали, однакові в кожному проходженні. Кожен сид змінює, де що лежить, хто що знає,
+  які уривки доказів трапляються і яка місія.
+- **Знання і є прогрес** (Outer Wilds, Return of the Obra Dinn, Heaven's Vault). Між
+  проходженнями переноситься розуміння правил світу, а не завчені місця. Процедурним світам це
+  пасує краще, ніж фіксованим.
+- **Кожен світ доведений.** Наявна гарантія (прохідний за побудовою, з перевіркою) поширюється на
+  нові системи: кожен архетип може завершити свою місію, фінальну суперечку можна виграти з
+  кожного боку, а сліпота ніколи не заводить у глухий кут.
+- **Тактика у стилі Fallout 1/2 і BG3.** Дослідження в реальному часі, сутички покроково.
 
-## 2. The world's secret (proposal, open)
+## 2. Таємниця світу (пропозиція, відкрито)
 
-`lore_concepts.md` §9 asks what is being exhausted. One answer to react to:
+`lore_concepts.md` §9 питає, що саме виснажується. Одна відповідь, щоб було від чого
+відштовхнутися:
 
-- The world's **vitality flows like water**, through springs and rivers (the Empty Cup).
-- **Magic draws** vitality straight out: fast, spectacular, and it burns the source (the
-  Stone of Pure Flame).
-- **The Church binds** the flow with seals: order, harvests, roads, predictability. A bound
-  spring stops moving and slowly dies (the Silver Seal's "resisting" sound).
-- **Deadlock:** both draw on the same finite flow. One drinks it and the other dams it; every
-  compromise only splits a shrinking supply. The deadlock comes from the world's rules, not
-  from stubbornness (Act IV).
-- **Third path:** give back. Unseal springs, stop drawing. It costs the Church's stability and
-  magic's power: a real loss, not a happy button.
-- **The monk's origin (optional):** his remote home kept the old practice of giving back,
-  without knowing what it was.
+- **Життєва сила світу тече, як вода**, джерелами й ріками (Порожня Чаша).
+- **Магія п'є** силу напряму: швидко, ефектно, і вона випалює джерело (Камінь Чистого Полум'я).
+- **Церква зв'язує** потік печатками: лад, урожаї, дороги, передбачуваність. Зв'язане джерело
+  перестає рухатися й повільно вмирає («опір» у звуці Срібної Печатки).
+- **Глухий кут:** обидві сторони беруть з одного скінченного потоку. Одна п'є, друга гатить;
+  кожен компроміс лише ділить меншу частку. Глухий кут іде з правил світу, а не з упертості
+  (Акт IV).
+- **Третій шлях:** віддавати. Розпечатати джерела, перестати пити. Це коштує Церкві стабільності,
+  а магії сили: справжня втрата, а не щаслива кнопка.
+- **Походження ченця (необов'язково):** у його віддаленому краю зберегли стару практику
+  віддавання, не знаючи, що це таке.
 
-Why it's attractive: each part is a **rule the game can simulate** (a vitality value per
-region, springs, seals, drawing), so the secret ending can be checked mechanically.
+Чим приваблює: кожна частина є **правилом, яке гра може симулювати** (життєва сила регіону,
+джерела, печатки, пиття), тож таємний фінал можна перевірити механічно.
 
-## 3. Protagonists: archetypes, lenses, blindness
+## 3. Протагоністи: архетипи, лінзи, сліпота
 
-**Archetypes aren't fixed.** These are examples: monk, mage, mercenary, merchant. Others could
-follow (scholar, peasant, Church inspector...).
+**Архетипи не фіксовані.** Це приклади: чернець, маг, найманець, купець. Можуть бути й інші
+(вчений, селянин, церковний інспектор...).
 
-| Example | Motivation | Temptation / arc |
+| Приклад | Мотивація | Спокуса / арка |
 |---|---|---|
-| Monk | fine with the quest; nothing to gain | the cleanest observer and the blindest; his arc is losing his contentment |
-| Mage | a better life | a Church licence (join the system that dams the flow), or power by drawing (it burns the land) |
-| Mercenary | doubts the moral choices | paid by whichever side hires them; from "whose orders?" to their own judgement |
-| Bankrupt merchant | money | the most profitable trade is selling exhaustion (flame stones, sealed-water rights) |
+| Чернець | задоволений місією; нічого не здобуває | найчистіший спостерігач і найсліпіший; його арка — втрата спокою |
+| Маг | краще життя | ліцензія Церкви (стати частиною системи, що гатить потік) або сила через пиття (випалює землю) |
+| Найманець | сумніви щодо моральних виборів | платить той, хто наймає; від «чиї накази?» до власного судження |
+| Купець-банкрут | гроші | найприбутковіша торгівля — продаж виснаження (камені полум'я, права на запечатану воду) |
 
-**Characteristics are lenses**: ways of reading the world.
+**Характеристики — це лінзи**: способи читати світ.
 
-| Lens | Sees |
+| Лінза | Бачить |
 |---|---|
-| Faith | doctrine, rites, Church history, what seals mean |
-| Arcana | the flow, drawing, residue of spells |
-| Ledger | money, who profits, contracts, prices |
-| Steel | violence, fear, lies, what people hide |
+| Віра | доктрину, обряди, історію Церкви, значення печаток |
+| Таїна | потік, пиття, сліди заклять |
+| Рахунок | гроші, хто має зиск, контракти, ціни |
+| Сталь | насильство, страх, брехню, те, що люди приховують |
 
-**Blindness, three strengths:**
-1. **Misreading (default).** Everyone sees the object; each lens reads it differently. All
-   readings are true and none is complete. Example, a sealed dry spring:
-   - Monk: "Blessed and sealed by the Church; the water was impure."
-   - Mage: "The seal is damming the flow. There's pressure under it, and it's dying."
-   - Merchant: "The seal has the abbey's mark. The mill pays rent to the abbey."
-   - Mercenary: "The villagers won't look at it. Someone was hurt over this."
-   - A lens you lack can leave a hint: *"There's something about this seal you can't quite name."*
-2. **Hidden evidence.** Some clues are invisible without the lens: the mage feels a drained
-   place, the mercenary finds a hidden grave. Use sparingly.
-3. **Hidden world (user's idea).** Blindness can hide *parts of the world*: paths, doors or
-   even regions that exist only for a lens. Fog of war already hides unvisited regions; a lens
-   gate could hide places you'll never reach this run. This is where the parallel travellers
-   part ways (§4).
+**Сліпота, три рівні сили:**
+1. **Хибне прочитання (за замовчуванням).** Усі бачать предмет; кожна лінза читає його
+   по-своєму. Усі прочитання правдиві, і жодне не повне. Приклад, запечатане сухе джерело:
+   - Чернець: «Освячене й запечатане Церквою; вода була нечиста».
+   - Маг: «Печатка гатить потік. Під нею тиск, і воно вмирає».
+   - Купець: «На печатці знак абатства. Млин платить абатству оренду».
+   - Найманець: «Селяни на нього не дивляться. Через це хтось постраждав».
+   - Лінза, якої бракує, може лишити натяк: *«У цій печатці є щось, чого ти не можеш назвати».*
+2. **Приховані докази.** Деякі сліди невидимі без лінзи: маг відчуває висушене місце,
+   найманець знаходить приховану могилу. Скупо.
+3. **Прихований світ (ідея користувача).** Сліпота може ховати *частини світу*: стежки, двері
+   чи навіть регіони, що існують лише для певної лінзи. Туман війни вже ховає невідвідані
+   регіони; лінзова брама могла б ховати місця, куди ти в цьому проходженні не потрапиш. Саме
+   тут розходяться шляхи паралельних мандрівників (§4).
 
-**Knowledge becomes perception.** Reaching a conclusion ("seals stop the flow") lets you see a
-weak version of that lens for the rest of the run: "once you understand, you start to see".
+**Знання стає сприйняттям.** Дійшовши висновку («печатки спиняють потік»), до кінця
+проходження бачиш слабку версію цієї лінзи: «щойно зрозумієш, починаєш бачити».
 
-**Lenses as on/off vs levels:** start with on/off plus "knowledge becomes perception"; add
-levels (0–3) only if needed.
+**Лінзи: так/ні чи рівні:** почати з так/ні плюс «знання стає сприйняттям»; рівні (0–3) додати
+лише за потреби.
 
-## 4. The other wayfarers
+## 4. Інші мандрівники
 
-The other archetypes **travel the same world at the same time**, as simulated rivals and companions.
+Інші архетипи **мандрують тим самим світом одночасно**, як симульовані суперники й супутники.
 
-- **They appear Dark Souls style**: summoned or met at certain places (shared sites like the
-  same ruins, archive or troubled village), not as a full simulation walking the map.
-- **You can travel together for a while**: share a lens ("Mage, what do you make of this
-  seal?") and fight side by side. **At some point the roads split**: a path only one of you
-  can perceive or take. They can't follow you, and you can't follow them. Your blindness
-  hides part of the world from you.
-- **Sharing is a trade-off**: a companion who travels with you sees your evidence too, which
-  makes them stronger in the final argument.
-- **Competing**: race them to a source, or they take what you wanted.
-- This answers "playing alone, then suddenly a team": the party forms gradually, out of
-  relationships built during the run.
+- **Вони з'являються в стилі Dark Souls**: їх кличуть або зустрічають у певних місцях (спільні
+  локації — ті самі руїни, архів чи неспокійне село), а не як повна симуляція на мапі.
+- **Деякий час можна мандрувати разом**: позичити лінзу («Маге, що скажеш про цю печатку?») і
+  битися пліч-о-пліч. **У якийсь момент шляхи розходяться**: стежка, яку бачить чи може пройти
+  лише один із вас. Вони не можуть піти за тобою, а ти за ними. Твоя сліпота ховає від тебе
+  частину світу.
+- **Ділитися — компроміс**: супутник, що мандрує з тобою, теж бачить твої докази, і це робить
+  його сильнішим у фінальній суперечці.
+- **Суперництво**: наввипередки до джерела, або вони забирають те, чого хотів ти.
+- Це відповідь на «весь час сам, а потім раптом команда»: загін складається поступово, зі
+  стосунків, збудованих за проходження.
 
-## 5. Evidence
+## 5. Докази
 
-- **Lore is facts**, the same `Fact` system NPCs already use, plus new kinds: testimony,
-  document, observation, rumour. The journal already records them.
-- **Factions disagree**: different NPCs give conflicting versions of the same fact (unreliable
-  interpretations, `lore_concepts.md` §8).
-- **Conclusions** form a deduction board: a conclusion needs, for example, 3 of 5 supporting
-  facts. Reaching one unlocks topics, lens perception and arguments.
-- **Each truth has evidence for several lenses**, so any archetype can reach it by its own
-  route. This answers "I have to play every archetype": you replay for a new route, not
-  because you're locked out.
-- **Codex across runs**: conclusions persist; perception doesn't. A monk after a mage run
-  *knows* seals dam the flow and can ask about it, but must still find evidence his own way.
+- **Лор — це факти**, та сама система `Fact`, яку вже використовують NPC, плюс нові види:
+  свідчення, документ, спостереження, чутка. Журнал уже їх записує.
+- **Фракції не згодні**: різні NPC дають суперечливі версії того самого факту (ненадійні
+  тлумачення, `lore_concepts.md` §8).
+- **Висновки** складаються на дошці дедукції: висновку потрібні, скажімо, 3 з 5 фактів на
+  підтримку. Досягнутий висновок відкриває теми, сприйняття лінзи й аргументи.
+- **Кожна істина має докази для кількох лінз**, тож будь-який архетип дійде до неї своїм шляхом.
+  Це відповідь на «мушу пройти кожним архетипом»: переграєш заради нового шляху, а не тому, що
+  тебе не пустили.
+- **Кодекс між проходженнями**: висновки зберігаються, сприйняття ні. Чернець після проходження
+  магом *знає*, що печатки гатять потік, і може про це питати, але докази мусить знайти по-своєму.
 
-## 6. Impacting the world
+## 6. Вплив на світ
 
-- **Several ways through every obstacle**, one per lens or ability: feed the troll, curse it
-  (mage), scare it (mercenary), pay it (merchant). The rules engine supports this: an
-  archetype's abilities *emit* messages (mercenary HIT/FEAR, merchant GOLD, monk AUTHORITY).
-  The checker would prove solvability per archetype, and must handle "either A or B".
-- **Visible cost on the map**: drawing makes a region wither (grass to dirt, water to mud);
-  sealing makes it orderly and still. The player watches the map change because of them.
-- **NPCs remember** which way you used, and their answers change.
+- **Кілька способів пройти кожну перешкоду**, по одному на лінзу чи вміння: нагодувати троля,
+  прокляти його (маг), налякати (найманець), заплатити (купець). Рушій правил це підтримує:
+  вміння архетипу *випромінюють* повідомлення (найманець HIT/FEAR, купець GOLD, чернець
+  AUTHORITY). Перевірка має доводити прохідність для кожного архетипу й уміти «або A, або B».
+- **Видима ціна на мапі**: пиття висушує регіон (трава стає землею, вода — багном); печатки
+  роблять його впорядкованим і нерухомим. Гравець бачить, як мапа змінюється через нього.
+- **NPC пам'ятають**, яким способом ти скористався, і їхні відповіді змінюються.
 
-## 7. The final arc
+## 7. Фінальна арка
 
-1. **The party gathers** (the wayfarers you met, travelled with, or competed with) and
-   **challenges something together**: a tactical battle.
-2. **Then the allies turn on each other** (Japanese and Korean RPG style). Whoever collected
-   the evidence that convinces is right. Violence is open: maybe it's fought out only against
-   non-intelligent things, or the argument itself is the battle (below).
-3. **The argument as a tactical battle** (proposal; Disco Elysium and Ace Attorney as
-   references): evidence pieces are your actions; each opposing claim is a target; a piece
-   beats a claim only if it actually contradicts it. One decisive piece beats ten weak ones.
-   Companions add their evidence and lens.
-4. **The game asks**: *"Is this what you truly wanted to happen? Are you sure you're right,
-   that you're not missing something?"*
-5. **When you lose, the losses are concrete**: opponents play evidence you never saw ("The
-   merchant puts a ledger on the table. *Where did she get that?*"). Each piece goes into the
-   codex as **rumoured evidence** with a hint of its source, so the next run starts with a goal.
-6. **Tie**: choose the ending, or walk away and collect more.
-7. **Secret finale**: you have an answer for everything, and can fix the world (the third path).
-8. **Endings are reports.** The monk was sent to report; each archetype writes its own
-   document (to the abbey, to creditors, a mage's diary) from the journal and its actions.
+1. **Загін збирається** (мандрівники, яких ти зустрів, з якими мандрував чи змагався) і
+   **разом кидає комусь виклик**: тактичний бій.
+2. **Потім союзники повстають одне проти одного** (у стилі японських і корейських RPG). Правий
+   той, хто зібрав переконливі докази. Насильство під питанням: можливо, битва точиться лише з
+   нерозумними істотами, або сама суперечка є битвою (нижче).
+3. **Суперечка як тактичний бій** (пропозиція; орієнтири Disco Elysium і Ace Attorney): докази —
+   це твої дії; кожне твердження суперника — ціль; доказ б'є твердження, лише якщо справді йому
+   суперечить. Один вирішальний доказ кращий за десять слабких. Супутники додають свої докази й
+   лінзи.
+4. **Гра питає**: *«Це справді те, чого ти хотів? Ти певен, що правий, що нічого не пропустив?»*
+5. **Програш конкретний**: суперники викладають докази, яких ти ніколи не бачив («Купчиха кладе
+   на стіл гросбух. *Звідки він у неї?*»). Кожен такий доказ потрапляє в кодекс як **чутка про
+   доказ** з натяком на джерело, тож наступне проходження починається з мети.
+6. **Нічия**: обрати фінал або піти й зібрати більше.
+7. **Таємний фінал**: у тебе є відповідь на все, і ти можеш виправити світ (третій шлях).
+8. **Фінали — це звіти.** Ченця послали зі звітом; кожен архетип пише свій документ (абатству,
+   кредиторам, щоденник мага) із журналу та своїх дій.
 
-## 8. Replay: problems and answers
+## 8. Повторне проходження: проблеми й відповіді
 
-| Problem | Answer |
+| Проблема | Відповідь |
 |---|---|
-| Obliged to play every archetype | companions lend their lens; every truth has evidence for several lenses; lenses grow during a run |
-| Alone all game, then a sudden team finale | the party forms gradually: parallel travellers, travelling together, splits, rivalry |
-| Only losers replay; boring after catharsis | losing shows concrete missed evidence; winning reveals an unforeseen consequence (Hades, Outer Wilds); plan an end (about 5–10 runs to the third path), after which replay is for builds, challenges and new worlds |
+| Мушу пройти кожним архетипом | супутники позичають лінзу; кожна істина має докази для кількох лінз; лінзи ростуть за проходження |
+| Весь час сам, а у фіналі раптом команда | загін складається поступово: паралельні мандрівники, спільні мандри, розходження, суперництво |
+| Переграють лише ті, хто програв; нудно після катарсису | програш показує конкретні пропущені докази; перемога відкриває непередбачений наслідок (Hades, Outer Wilds); запланувати кінець (близько 5–10 проходжень до третього шляху), після якого переграють заради збірок, викликів і нових світів |
 
-Runs are short (30–40 min) with different missions per seed (report on a magician, find a
-missing inspector, recover a seal, deliver a letter); the tower becomes one destination of many.
+Проходження короткі (30–40 хв), з різними місіями на кожен сид (звіт про мага, знайти
+зниклого інспектора, повернути печатку, доставити листа); вежа стає одним з багатьох місць
+призначення.
 
-## 9. Tactical combat (the current focus)
+## 9. Тактичний бій (поточний фокус)
 
-- **Exploration stays real-time; encounters switch to turns** on the same tile map (Fallout,
-  BG3). Trees and rocks are cover; water and walls block.
-- **Action points** (Fallout): move, attack, use, ability.
-- **Environmental combat comes from the rules engine**: abilities and items emit messages and
-  terrain behaviours handle them. A fire spell burns a bramble the way the torch does; a
-  bucket of water puts out a bonfire; an axe fells a tree into cover. That interaction is
-  BG3's best feature, and `emits`/`handles` already describes it.
-- **First slice**: one character against 2–3 enemies, with move, attack and one ability, on a
-  real region. Then companions, then the argument battle.
+- **Дослідження лишається в реальному часі; сутички покрокові** (Fallout, BG3). Дерева й каміння
+  дають укриття; вода й стіни блокують.
+- **Механіка — у `tactical.md`** (документ користувача): командні фази, Витривалість і Темп
+  замість очок дій, телеграфовані атаки, Рівновага й Приголомшення, Вага й Сила. Як вона лягає
+  на код — §11.
+- **Бій з оточенням іде з рушія правил**: уміння й предмети випромінюють повідомлення, а
+  поведінки місцевості їх обробляють. Вогняне закляття палить ожину так само, як факел; відро
+  води гасить вогнище; сокира валить дерево в укриття. Ця взаємодія — найкраще в BG3, і
+  `emits`/`handles` її вже описує. Не для першого прототипу (`tactical.md` §8.3).
 
-## 10. Balancing with agents (the duelab approach)
+## 10. Балансування агентами (підхід duelab)
 
-The user's diploma project (`~/PycharmProjects/duelab`, reference only) trains agents for a
-1D duel and uses them to find exploits and dead options in the rules. What carries over:
+Дипломний проєкт користувача (`~/PycharmProjects/duelab`, лише як орієнтир) тренує агентів для
+одновимірної дуелі й шукає ними експлойти та мертві опції в правилах. Що переноситься:
 
-- **Pure deterministic core**: `step(state, action) -> (state, events)`, integer maths, the
-  RNG inside the state. Training, replays, tests and analysis pages all depend on it.
-- **Enemies are data** (like duelab's BotSpec): stats, attacks, behaviours and the parameters
-  of one parametric policy. A new creature is a data entry, not code.
-- **Exploit hunting drives rule changes.** Agents found duelab's jab lock, stamina-debt
-  attacks, the backstab loop and the dominant armoured heavy; each became a rule change in
-  `RULES_HISTORY.md`. Tactics are full of cheese (endless kiting, one dominant item, terrain
-  abuse), so Wayfarer keeps its own `RULES_HISTORY.md` from the first combat rule.
-- **Honest opponents**: enemies try to win under fair limits; no scripted "worthy losers".
-- **Analysis pages generated from the core**: creature x archetype win rates, ability x enemy
-  effectiveness, damage per AP. Tests fail when they're stale.
-- **Statistics**: several seeds, confidence intervals, held-out creatures. Hit rolls make
-  turn-based results noisy, so this matters more than in the duel.
+- **Чисте детерміноване ядро**: `step(state, action) -> (state, events)`, цілочисельна
+  арифметика, генератор випадковості всередині стану. На цьому тримаються тренування, повтори,
+  тести й сторінки аналізу.
+- **Вороги — це дані** (як BotSpec у duelab): характеристики, атаки, поведінки й параметри однієї
+  параметричної політики. Нова істота — це запис даних, а не код.
+- **Пошук експлойтів веде до змін правил.** Агенти duelab знайшли jab lock, атаки в борг
+  витривалості, петлю ударів у спину й домінантного броньованого важкого; кожне стало зміною в
+  `RULES_HISTORY.md`. Тактика повна сиру (нескінченний кайтинг, один домінантний предмет,
+  зловживання місцевістю), тож Wayfarer веде свій `RULES_HISTORY.md` з першого бойового правила.
+- **Чесні суперники**: вороги намагаються перемогти за чесних обмежень; жодних заскриптованих
+  «гідних переможених».
+- **Сторінки аналізу генеруються з ядра**: відсоток перемог істота × архетип, ефективність
+  уміння × ворог, шкода на одиницю Темпу. Тести падають, коли вони застаріли.
+- **Статистика**: кілька сидів, довірчі інтервали, відкладені (held-out) істоти.
 
-What's different in turn-based play:
+Що інакше в покроковій грі:
 
-- **Search first, RL second.** With cheap state copies, a reference player can search
-  (greedy lookahead, expectimax over rolls, MCTS) with no training. RL (MaskablePPO) comes in
-  where search is too shallow to find long-term cheese.
-- **Observations are harder** than duelab's fixed vector: a grid, terrain, several units.
-  Another reason to start with search.
-- **Action masks come for free**: AP, range and line of sight define what's legal.
-- **The human limit is information, not reaction time**: the agent sees only what the player
-  sees (fog, hidden stats, lens blindness), or it finds exploits no human could.
+- **Спершу пошук, потім RL.** Якщо стан дешево копіювати, еталонний гравець може шукати
+  (жадібний перегляд уперед, MCTS) без жодного тренування. RL (MaskablePPO) з'являється там, де
+  пошук надто мілкий, щоб знайти довгий сир.
+- **Спостереження складніші**, ніж фіксований вектор duelab: сітка, місцевість, кілька юнітів.
+  Ще одна причина почати з пошуку.
+- **Маски дій майже даром**: Витривалість, Темп, дальність і лінія зору визначають, що дозволено.
+- **Людське обмеження — це інформація, а не час реакції**: агент бачить лише те, що бачить
+  гравець (туман, приховані характеристики, сліпота лінз), інакше знайде експлойти, недоступні
+  людині.
 
-**Encounter checker (the best fit).** The solver already knows what the player carries when
-they reach each region (`region_round` and the walkthrough). The generator places an
-encounter, then the reference agent fights it with exactly that inventory and archetype. Each
-encounter is provably winnable and its difficulty is *measured* ("wolves in Тихий луг: 85% for
-a monk with a stick at round 2"). Target win rates falling with depth give a difficulty curve
-by construction. The same runs check archetype parity, that non-violent answers are neither
-dominant nor useless, and that no single item answers everything.
+**Перевірка сутичок (найкраще поєднання).** Розв'язувач уже знає, що несе гравець, коли
+доходить до кожного регіону (`region_round` і проходження). Генератор ставить сутичку, а
+еталонний агент б'ється в ній саме з таким інвентарем і архетипом. Кожна сутичка доведено
+виграшна, а її складність *виміряна* («вовки в Тихому лузі: 85% для ченця з палицею на 2-му
+раунді»). Цільовий відсоток перемог, що спадає з глибиною, дає криву складності за побудовою.
+Ті самі прогони перевіряють паритет архетипів, те, що мирні рішення не домінують і не марні, і
+те, що жоден предмет не є відповіддю на все.
 
-## 11. Tactical core: a sketch (proposal)
+## 11. Тактичне ядро: як `tactical.md` лягає на код (пропозиція)
 
-A new package `tactics/`, pure Python with no pygame, like `GameState`.
+**Правила (коротко, за `tactical.md` і уточненнями користувача):**
+- Команди діють фазами; у своїй фазі гравець активує юнітів у будь-якому порядку. Кожен юніт
+  **Діє**, **Чекає** або **Передає ініціативу**; хоча б один має Діяти чи Чекати.
+- **Витривалість** — скільки роботи юніт може запланувати; відновлюється до максимуму, коли
+  попередні дії завершено. **Темп** — скільки роботи юніт виконує за свою активацію; рівно
+  стільки ж часу отримують дії суперника в очікуванні (правило повного Темпу).
+- **Незавершена дія просувається з двох боків**: власними активаціями юніта (до його Темпу:
+  юніт із незавершеною дією теж активується й продовжує її) і активаціями суперника. Дії
+  союзників її не просувають. Тож глухого кута, коли обидва боки чекають, немає.
+- **Звичайні атаки вкладаються в Темп юніта.** Довго готуються лише особливі дії (важкий удар,
+  удар по площі, ритуал), і саме вони телеграфуються.
+- **Рівновага** → **Приголомшення** скасовує дію, що готується. **Вага** проти **Сили** —
+  для поштовхів і притягувань.
 
-**State** (`Battle`, a dataclass that's cheap to copy):
-- `grid`: a crop of `world.tiles` around the encounter, plus cover and blocking per tile read
-  from `MATERIALS` (tree and rock: full cover; bush: half cover and concealment; water and
-  walls: block movement; water doesn't block sight).
-- `units`: id, side, kind, tile, hp, ap, status (calm, asleep, fleeing, scared), and the
-  behaviours it's built from.
-- `order` and `active`: initiative order and whose turn it is.
-- `rng`: one integer (e.g. splitmix64), so copying and saving the state is trivial. Not
-  `random.Random`, and never the global one.
+**Модель тіків (пропозиція, відповідає на питання 1, 2, 5, 6, 7 з `tactical.md` §11):**
+- Активація з Темпом T — це T тіків.
+- На кожному тіку актор виконує одиницю своєї роботи (якщо вона є), а кожна дія суперника в
+  очікуванні просувається на одиницю.
+- Події, що припадають на один тік, вирішуються у фіксованому порядку (наприклад, приголомшення
+  раніше за шкоду). Нічого не стається по-справжньому одночасно.
+- Невикористаний Темп згорає; час супернику все одно передається повністю.
 
-**Actions** (one at a time, by the active unit):
-- `Move(path)`: 1 AP per tile, 4-directional (diagonals are an open question).
-- `Attack(target, attack)`: AP cost, range, hit chance in integer percent = base − cover −
-  distance penalty; damage is an integer range.
-- `Use(item, target)`: the item's `emits` go to the target unit or tile through `rules.send`,
-  the same path as obstacles. FIRE on a bush burns it (cover is gone), WATER on a bonfire puts
-  it out, FOOD to a Hungry wolf calms it, FEAR makes a Fearful boar flee, MUSIC puts a Sleepy
-  giant to sleep.
-- `Ability(id, target)`: archetype abilities, which also emit messages (§6).
-- `EndTurn`.
+По суті це ядро duelab на кадрах з одним поворотом: годинник іде лише для того боку, що не діє.
 
-`legal(state)` lists the legal actions (the action mask). `step(state, action)` returns the
-new state and events (`moved`, `hit`, `missed`, `calmed`, `burned`, `fled`, `downed`), which
-the UI animates and `text.py` turns into lines.
+**Код:** пакет `tactics/`, чистий Python без pygame, як `GameState`.
+- Стан `Battle` (dataclass, дешево копіювати): сітка (перешкоди, укриття, небезпеки), юніти
+  (бік, вид, клітинка, HP, Витривалість, Темп, Рівновага, Вага, дія в очікуванні: що саме,
+  скільки роботи лишилось, цільові клітинки), чия фаза, хто вже діяв чи передав,
+  генератор випадковості одним цілим числом (наприклад splitmix64; не `random.Random` і ніколи
+  не глобальний).
+- Дії: `Move(path)`, `Attack(id, target)`, `Telegraph(id, cells)`, `Push(target, dir)`, `Wait`,
+  `Pass`.
+- `legal(state)` — список дозволених дій (маска). `step(state, action)` повертає новий стан і
+  події (`moved`, `progressed`, `hit`, `staggered`, `interrupted`, `pushed`, `collided`,
+  `died`); інтерфейс їх анімує, а `text.py` перетворює на рядки.
 
-**Creatures as data** (entries next to `rules.py`):
+**Істоти як дані** (записи поруч із `rules.py`):
 
 ```python
-"wolf": dict(hp=8, ap=6, defence=0, sight=8,
-             attacks=[dict(name="bite", ap=3, range=1, hit=70, dmg=(2, 4))],
-             behaviours=["Hungry", "Fearful"],          # FOOD calms it, FEAR makes it flee
+"вовк": dict(hp=8, stamina=120, tempo=60, poise=4, weight=1,
+             actions=[dict(name="укус", work=40, range=1, dmg=3, poise_dmg=2),
+                      dict(name="стрибок", work=110, cells="лінія 3", dmg=5, poise_dmg=4)],
+             behaviours=["Hungry", "Fearful"],          # FOOD заспокоює, FEAR змушує тікати
              policy=dict(aggression=0.8, preferred_range=1, flee_hp=3, pack=True)),
 ```
 
-**Enemy AI**: one parametric policy shared by every creature (approach, keep range, flank to
-beat cover, retreat under `flee_hp`, stick to the pack), tuned through `policy` parameters, as
-in duelab. Later, an RL policy can replace it for some creatures.
+Один параметричний ШІ для всіх істот (наблизитись, тримати дистанцію, вийти з телеграфованої
+зони, збити Рівновагу тому, хто готує удар, відступити нижче `flee_hp`), налаштований
+параметрами `policy`, як у duelab. Згодом для деяких істот його може замінити RL.
 
-**Starting and ending a battle**: exploration stays real-time. When a hostile creature sees
-the player (sight radius plus line of sight), the game switches to turns on the crop around
-the trigger, with everyone at their current tiles. The battle ends when no hostile is left
-able to fight (downed, calmed, asleep or fled). Defeat means you wake in the village with
-everything you carried, so the no-softlock rule holds. The first slice has no consumables
-(no potions, no ammo), so the checker stays exact.
+**Перший зріз — за `tactical.md` §12:** одне поле 15×9, 1–2 юніти на команду, рух, одна
+звичайна атака, одна телеграфована, Приголомшення й переривання, командні фази, Діяти / Чекати
+/ Передати, детерміноване вирішення, мінімальне відображення прогресу дій.
 
-**Tools**: `tools/balance.py` runs N battles per (creature group, archetype, inventory) with
-the reference agent and prints win rates with confidence intervals; an HTML page comes later.
-Tests: determinism (same seed and actions give the same events), every action in `legal` is
-accepted by `step`, and every placed encounter beats its target win rate.
+**Інструменти:** `tools/balance.py` проганяє N боїв на кожну пару (склад ворогів, склад загону)
+еталонним агентом і друкує відсоток перемог із довірчими інтервалами; HTML-сторінка пізніше.
+Тести: детермінізм (ті самі сид і дії дають ті самі події), кожна дія з `legal` приймається
+`step`, кожна розміщена сутичка досягає цільового відсотка перемог.
 
-## 12. Guarantees to extend
+**Що перевірити агентами першочергово** (і записати в `RULES_HISTORY.md`):
+1. **«Жалити й тікати».** Юніт із Темпом 10 жалить і відходить, поки важкий лицар готує удар.
+   Чи це цікава контргра, чи домінантна стратегія?
+2. **Чи не мертва кнопка телеграфована атака**, якщо від неї завжди можна вийти, а звичайна
+   атака вкладається в Темп (як щитовий удар у duelab).
+3. **Високий Темп**: чи не стає він завжди кращим або завжди гіршим.
+4. **Соло-бос проти загону з чотирьох**: хто контролює час, коли бос не може Передати.
+5. **Повторне Приголомшення** не має блокувати сильного ворога назавжди (`tactical.md`, пит. 17).
+6. **Передача ініціативи**: чи не стає «всі передають, діє найповільніший» стандартом.
 
-- Solvable per archetype (blindness costs understanding, never progress on the mission).
-- Every encounter is winnable with what the player carries when they reach it, at a measured
-  win rate (§10); defeat never loses items.
-- The final argument is winnable from each side; the secret finale is reachable across runs.
-- No softlocks: if consumables arrive (ammo, potions), the checker must search game states.
+## 12. Гарантії, які треба поширити
 
-## 13. Open questions
+- Прохідність для кожного архетипу (сліпота коштує розуміння, але ніколи не прогресу місії).
+- Кожну сутичку можна виграти з тим, що гравець несе, коли до неї доходить, з виміряним
+  відсотком перемог (§10).
+- Фінальну суперечку можна виграти з кожного боку; таємний фінал досяжний через кілька
+  проходжень.
+- Жодних глухих кутів: якщо з'являться витратні предмети (набої, зілля), перевірка має шукати
+  по станах гри.
 
-1. What is exhausted: vitality, springs and seals (§2), or something else?
-2. Does knowledge persist between runs (codex), or does each run stand alone?
-3. Is this the Wayfarer setting, or does it become Oren?
-4. Violence: who can be fought? Only non-intelligent things, or anyone? Is the final fight
-   between allies lethal?
-5. Is the argument its own battle, or a simpler evidence comparison?
-6. Does a motivation have its own ending (the merchant gets rich, or doesn't), separate from
-   the world ending?
-7. How much of the parallel travellers is simulated, and how much is scripted appearances?
-8. Hit rolls (Fallout) or deterministic damage with visible outcomes (Into the Breach)?
-   Deterministic damage makes search and balancing much easier.
-9. Grid: 4-directional movement, or diagonals (and at what cost)? One unit per tile?
-10. Does a battle happen on a crop of the region, or on the whole region?
+## 13. Відкриті питання
+
+1. Що виснажується: життєва сила, джерела й печатки (§2) чи щось інше?
+2. Чи зберігається знання між проходженнями (кодекс), чи кожне проходження окреме?
+3. Це світ Wayfarer чи він стає Ореном?
+4. Насильство: з ким можна битися? Лише з нерозумними істотами чи з будь-ким? Чи смертельна
+   фінальна битва між союзниками?
+5. Суперечка — окремий бій чи простіше порівняння доказів?
+6. Чи має мотивація свій фінал (купець розбагатів чи ні), окремо від фіналу світу?
+7. Скільки в паралельних мандрівниках симуляції, а скільки заскриптованих появ?
+8. ~~Платформа~~ **Вирішено:** поки що pygame-ce на десктопі, мобільну платформу не враховуємо.
+   Згодом гру перенесемо на Unity, і тоді почнеться робота над інтерфейсом, спрайтами й
+   графікою загалом. Тому ядро (`worldgen/`, `GameState`, `tactics/`) лишається чистою логікою
+   без pygame, яку легко перенести.
+9. **Арена**: фіксоване поле 15×9 чи виріз 15×9 з регіону, де стоїш (тоді укриття й вода
+   беруться з мапи світу)?
+10. **Смерть**: «на нулі HP юніт помирає» — для ворогів так, а для героїв? Правило «прокинутися в
+    селі з усім, що ніс» зберігає гарантію без глухих кутів.
