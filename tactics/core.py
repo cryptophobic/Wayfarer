@@ -192,8 +192,9 @@ def legal(b):
 
 
 # --- step ---------------------------------------------------------------------------------
-def step(b, action):
-    if action not in legal(b):
+def step(b, action, check=True):
+    """check=False skips the legality test, for callers that took the action from legal(b)."""
+    if check and action not in legal(b):
         raise ValueError(f"illegal action {action!r}")
     b = b.clone()
     ev = []

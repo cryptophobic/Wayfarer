@@ -23,6 +23,9 @@ Ideas come from two earlier projects by the user (reference only, don't import f
 .venv/bin/python tools/explore.py 42 --png x.png  # full tile map, 2880x2112
 .venv/bin/python -m game [seed] [--lang en]    # play (Ukrainian by default): arrows/WASD walk, Space talk/use/open, Q/E item, C craft, M map
 .venv/bin/python -m game 42 --shot x.png [--at-lock | --at-npc] [--keys space,down,space]  # headless screenshot; warp to the first puzzle or its hint NPC, then press keys
+.venv/bin/python -m game.battle [--scenario roster_4v4] [--agent search|greedy] [--watch|--hotseat]  # tactical battle: DualSense or keyboard
+.venv/bin/python -m game.battle --shot x.png --keys right,square,cross   # headless battle screenshot
+.venv/bin/python tools/balance.py [scenario ...] -n 100 [--agent greedy|search]  # tactical balance runs
 .venv/bin/python -m pytest -q tests            # 300 seeds, ~75 s (includes a bot playing every world)
 ```
 
@@ -58,8 +61,11 @@ The rules are in `tactical.md` (Ukrainian, the user's spec); `design_notes.md` Â
 - `core.py`: pure and deterministic, no pygame, no randomness yet. `new_battle(placements, first=side)`, `legal(b)`, `step(b, action) -> (new battle, events)`; `step` never mutates its input (search agents rely on it). Actions are tuples: `activate/wait/pass` for the unit whose turn it is (turns go by Initiative, which defaults to Tempo; `in_line(b)`), `move/attack/area/done` inside an activation.
 - Timing: own Tempo resolves at once; when an activation ends, the other side's pending work moves on by the actor's full Tempo and finished actions resolve then, in start order. Allies never move each other on; time isn't banked. A unit with pending work can't Wait or Pass: it must be activated and carry on. A passer is out for the phase; the last in line may pass for free only if someone on its side has gone, otherwise its Tempo moves time (it must Act or Wait). Movement is 4-directional; melee and line attacks go in 8 directions. Available Stamina = base âˆ’ Tempo spent this activation. One step at most goes pending; the unit stays put and stops if its cell is taken. Area hits everyone in its fixed cells except the attacker. Stagger cancels pending work and costs the next activation (minimal version, `tactical.md` Â§7).
 - `units.py`: unit specs as data (first guesses, to be tested by agents).
+- `agents.py`: reference players for balance runs. `macros(b)` lists every distinct whole activation (DFS over actions, deduplicated by state); `GreedyAgent` picks the best by `evaluate` right after it, `SearchAgent` runs minimax over macros (depth 2, width 4). `evaluate` is antisymmetric except the `aggression` policy parameter (without it nobody steps into reach and battles stall). `play_battle(b, {side: agent})`.
+- `tools/balance.py`: scenarios Ã— random placements, both sides first; win rates with Wilson intervals and per-action started/hits/missed/interrupted. Findings and rule changes go into `RULES_HISTORY.md` (Ukrainian).
 - `tests/test_tactics.py`: every example in `tactical.md` as a test, plus random play (legal, deterministic, never mutates).
-- Player-facing text for combat events will go through `game/text.py` like everything else.
+- `scenarios.py`: teams for balance runs and the battle screen, `placement(team_a, team_b, seed)`.
+- `game/battle.py` (BattleScreen): the 15x9 board drawn in code (teams as numbered circles, HP and Poise bars, reachable cells, pending actions as zones/lines with the work left, targeting preview), a human against an agent (`--watch`, `--hotseat`). Input goes through logical buttons: a DualSense via SDL's game controller API (D-pad move; Square/Triangle, L2/R2 attacks 1-4; L1 pass initiative; R1 wait or end the activation; Cross confirm; Circle cancel) or the keyboard (arrows, A S D F, Q, E, Enter, Backspace). **Every action but movement asks for confirmation**; the first move or attack activates the unit whose turn it is. Strings are `BattleText` / `UkrainianBattle` in `game/text.py` (unit kinds and action names must be in both; `tests/test_battle_screen.py` checks).
 
 ## Design rules (decided with the user; don't break them silently)
 
@@ -92,7 +98,7 @@ The rules are in `tactical.md` (Ukrainian, the user's spec); `design_notes.md` Â
 4. ~~Talk: NPC topic popup from facts (template sentences), directions to the tower~~ (done)
 5. ~~Journal of what you've heard; fog of war~~ (done)
 6. Later ideas: LLM rephrasing of facts in character (per language, cached per (npc, fact, lang), never new facts); sound.
-7. **Tactical combat** (`tactics/`, `tactical.md`): core done; next a search agent and balance runs, then the pygame battle screen.
+7. **Tactical combat** (`tactics/`, `tactical.md`): core and search agents done, first balance findings in `RULES_HISTORY.md`; battle screen done (`game/battle.py`); next: decide on the findings.
 
 Known gaps:
 - About 16% of puzzles fall back to a `locked gate`, because there are only ~10 obstacle types. Adding item/obstacle pairs to `rules.py` reduces this.
