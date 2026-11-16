@@ -1,4 +1,4 @@
-"""The tactical core against the examples and rules in tactical.md."""
+"""The tactical core against the examples and rules in tempo_system.md."""
 import random
 
 import pytest

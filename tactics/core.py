@@ -1,8 +1,8 @@
-"""Tactical combat core (tactical.md): team phases, Stamina, Tempo, pending work, Poise.
+"""Tactical combat core (tempo_system.md): team phases, Stamina, Tempo, pending work, Poise.
 
 Pure and deterministic, no pygame: `step(battle, action) -> (battle, events)` returns a new
 battle and never changes the old one, so a search agent can try actions on copies.
-`legal(battle)` lists every action `step` accepts. No randomness yet (tactical.md §12 asks
+`legal(battle)` lists every action `step` accepts. No randomness yet (tempo_system.md §12 asks
 for deterministic resolution); when it arrives, its state goes inside Battle.
 
 Actions are plain tuples:
@@ -12,7 +12,7 @@ Actions are plain tuples:
   inside an activation  ("move", (dx, dy))  ("attack", name, target uid)
                         ("area", name, (dx, dy) or None)  ("done",)
 
-Timing (tactical.md §5):
+Timing (tempo_system.md §5):
 - What a unit does within its own Tempo resolves at once.
 - When an activation ends (Act or Wait), every pending action of the *other* side moves on
   by the actor's full Tempo; the ones that finish resolve right then, in the order they were
@@ -298,7 +298,7 @@ def _resolve(b, u, p, ev):
         targets = [t for t in b.units if t.alive and t.id != u.id and t.cell in p.cells]
         if not targets:
             ev.append(("missed", u.id, p.name))
-        for t in targets:                              # allies too (tactical.md §6.3)
+        for t in targets:                              # allies too (tempo_system.md §6.3)
             _damage(b, u, t, a, ev)
 
 

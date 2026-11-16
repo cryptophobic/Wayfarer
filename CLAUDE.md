@@ -56,14 +56,14 @@ The pipeline is in `worldgen/__init__.py:generate(seed)`. It is deterministic: e
 
 ## Tactical combat: `tactics/` (step 7, in progress)
 
-The rules are in `tactical.md` (Ukrainian, the user's spec); `design_notes.md` §10–11 has the plan (balancing with agents, as in `~/PycharmProjects/duelab`).
+The current code implements the Tempo system in `tempo_system.md` (Ukrainian, the user's spec), which is **set aside for Wayfarer** and kept only as a description for a possible separate game (too chess-like after calm exploration). New rules are being decided in `RULES_HISTORY.md` §1–2 (shared Initiative queue, separate move and action); the core will be rewritten for them. `design_notes.md` §10–11 has the plan (balancing with agents, as in `~/PycharmProjects/duelab`).
 
 - `core.py`: pure and deterministic, no pygame, no randomness yet. `new_battle(placements, first=side)`, `legal(b)`, `step(b, action) -> (new battle, events)`; `step` never mutates its input (search agents rely on it). Actions are tuples: `activate/wait/pass` for the unit whose turn it is (turns go by Initiative, which defaults to Tempo; `in_line(b)`), `move/attack/area/done` inside an activation.
-- Timing: own Tempo resolves at once; when an activation ends, the other side's pending work moves on by the actor's full Tempo and finished actions resolve then, in start order. Allies never move each other on; time isn't banked. A unit with pending work can't Wait or Pass: it must be activated and carry on. A passer is out for the phase; the last in line may pass for free only if someone on its side has gone, otherwise its Tempo moves time (it must Act or Wait). Movement is 4-directional; melee and line attacks go in 8 directions. Available Stamina = base − Tempo spent this activation. One step at most goes pending; the unit stays put and stops if its cell is taken. Area hits everyone in its fixed cells except the attacker. Stagger cancels pending work and costs the next activation (minimal version, `tactical.md` §7).
+- Timing: own Tempo resolves at once; when an activation ends, the other side's pending work moves on by the actor's full Tempo and finished actions resolve then, in start order. Allies never move each other on; time isn't banked. A unit with pending work can't Wait or Pass: it must be activated and carry on. A passer is out for the phase; the last in line may pass for free only if someone on its side has gone, otherwise its Tempo moves time (it must Act or Wait). Movement is 4-directional; melee and line attacks go in 8 directions. Available Stamina = base − Tempo spent this activation. One step at most goes pending; the unit stays put and stops if its cell is taken. Area hits everyone in its fixed cells except the attacker. Stagger cancels pending work and costs the next activation (minimal version, `tempo_system.md` §7).
 - `units.py`: unit specs as data (first guesses, to be tested by agents).
 - `agents.py`: reference players for balance runs. `macros(b)` lists every distinct whole activation (DFS over actions, deduplicated by state); `GreedyAgent` picks the best by `evaluate` right after it, `SearchAgent` runs minimax over macros (depth 2, width 4). `evaluate` is antisymmetric except the `aggression` policy parameter (without it nobody steps into reach and battles stall). `play_battle(b, {side: agent})`.
 - `tools/balance.py`: scenarios × random placements, both sides first; win rates with Wilson intervals and per-action started/hits/missed/interrupted. Findings and rule changes go into `RULES_HISTORY.md` (Ukrainian).
-- `tests/test_tactics.py`: every example in `tactical.md` as a test, plus random play (legal, deterministic, never mutates).
+- `tests/test_tactics.py`: every example in `tempo_system.md` as a test, plus random play (legal, deterministic, never mutates).
 - `scenarios.py`: teams for balance runs and the battle screen, `placement(team_a, team_b, seed)`.
 - `game/battle.py` (BattleScreen): the 15x9 board drawn in code (teams as numbered circles, HP and Poise bars, reachable cells, pending actions as zones/lines with the work left, targeting preview), a human against an agent (`--watch`, `--hotseat`). Input goes through logical buttons: a DualSense via SDL's game controller API (D-pad move; Square/Triangle, L2/R2 attacks 1-4; L1 pass initiative; R1 wait or end the activation; Cross confirm; Circle cancel) or the keyboard (arrows, A S D F, Q, E, Enter, Backspace). **Every action but movement asks for confirmation**; the first move or attack activates the unit whose turn it is. Strings are `BattleText` / `UkrainianBattle` in `game/text.py` (unit kinds and action names must be in both; `tests/test_battle_screen.py` checks).
 
@@ -98,7 +98,7 @@ The rules are in `tactical.md` (Ukrainian, the user's spec); `design_notes.md` �
 4. ~~Talk: NPC topic popup from facts (template sentences), directions to the tower~~ (done)
 5. ~~Journal of what you've heard; fog of war~~ (done)
 6. Later ideas: LLM rephrasing of facts in character (per language, cached per (npc, fact, lang), never new facts); sound.
-7. **Tactical combat** (`tactics/`, `tactical.md`): core and search agents done, first balance findings in `RULES_HISTORY.md`; battle screen done (`game/battle.py`); next: decide on the findings.
+7. **Tactical combat** (`tactics/`, `tempo_system.md`): core and search agents done, first balance findings in `RULES_HISTORY.md`; battle screen done (`game/battle.py`); next: decide on the findings.
 
 Known gaps:
 - About 16% of puzzles fall back to a `locked gate`, because there are only ~10 obstacle types. Adding item/obstacle pairs to `rules.py` reduces this.
@@ -106,7 +106,7 @@ Known gaps:
 
 ## Conventions
 
-- Talk with the user and write design docs (`design_notes.md`, `tactical.md`) in Ukrainian; code, comments, commit messages and this file stay in English.
+- Talk with the user and write design docs (`design_notes.md`, `tempo_system.md`) in Ukrainian; code, comments, commit messages and this file stay in English.
 - Keep it simple and readable; this is a fun project, not an engine. Use plain functions and dataclasses, and no Protocol for every class.
 - Use dataclasses for data, keep the rules as data in `rules.py`, and keep randomness seeded.
 - Show visual changes by rendering a PNG headlessly (`tools/view.py --png`) and looking at it.

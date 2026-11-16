@@ -2,7 +2,7 @@
 from .core import ActionSpec as A, UnitSpec as U
 
 SPECS = {s.kind: s for s in (
-    # the hero from the tactical.md examples: Stamina 120, Tempo 50, heavy attack 100
+    # the hero from the tempo_system.md examples: Stamina 120, Tempo 50, heavy attack 100
     U("hero", hp=24, stamina=120, tempo=50, poise=8, actions=(
         A("jab", work=30, dmg=3, poise_dmg=2),
         A("heavy", work=100, dmg=10, poise_dmg=6))),
