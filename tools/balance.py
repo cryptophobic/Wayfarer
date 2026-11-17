@@ -2,10 +2,11 @@
 
     .venv/bin/python tools/balance.py                                  # every scenario, greedy
     .venv/bin/python tools/balance.py knight_rogue_vs_troll -n 50 --depth 2
-    .venv/bin/python tools/balance.py --rules hypothesis               # the rules as first imagined
-    .venv/bin/python tools/balance.py --rules opportunity=0,guard=defend --set troll.initiative=12
+    .venv/bin/python tools/balance.py hypothesis                       # the rules as first imagined
+    .venv/bin/python tools/balance.py --rules opportunity=0,unseen=any --set troll.initiative=12
 
-Each seed gives a random placement (heroes left, enemies right, rocks in the middle). Printed per
+Scenarios, units and abilities are JSON in tactics/data/ (tactics/config.py). Each seed gives a
+random placement unless the scenario fixes it (heroes left, enemies right, rocks between). Printed per
 scenario: hero win rate with a 95% Wilson interval, rounds, deaths, damage dealt and taken by
 unit and action, how often each action was used, and how often enemies changed their target.
 """
@@ -13,19 +14,12 @@ import argparse
 import math
 import sys
 from collections import Counter
-from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from tactics.agents import Planner, play_battle  # noqa: E402
-from tactics.core import Rules, new_battle  # noqa: E402
-from tactics.scenarios import SCENARIOS, placement  # noqa: E402
-
-PRESETS = {
-    "default": "",
-    "hypothesis": "opportunity=0,backstab=any,guard=defend,dash=0",
-}
+from tactics.config import build, load, parse_rules  # noqa: E402
 
 
 def wilson(k, n, z=1.96):
@@ -38,36 +32,11 @@ def wilson(k, n, z=1.96):
     return max(0.0, c - h), min(1.0, c + h)
 
 
-def parse_rules(text):
-    text = PRESETS.get(text, text)
-    kw = {}
-    for item in filter(None, text.split(",")):
-        k, v = item.split("=")
-        default = getattr(Rules(), k)
-        kw[k] = bool(int(v)) if isinstance(default, bool) else type(default)(v)
-    return Rules(**kw)
-
-
-def override(units, sets):
-    """--set troll.initiative=12,rogue.hp=50: change unit specs for this run."""
-    out = []
-    for spec, side, pos in units:
-        for item in sets:
-            kind, rest = item.split(".")
-            field, value = rest.split("=")
-            if spec.kind == kind:
-                spec = replace(spec, **{field: int(value)})
-        out.append((spec, side, pos))
-    return out
-
-
-def run(name, n, depth, width, rules, sets, max_rounds):
+def run(cfg, name, n, depth, width, rules, sets, max_rounds):
     wins, rounds = Counter(), []
     deaths, used, dealt, taken, switches = Counter(), Counter(), Counter(), Counter(), []
     for seed in range(n):
-        units, blocked, focus = placement(name, seed)
-        units = override(units, sets)
-        b = new_battle(units, rules=rules, blocked=blocked, focus=focus)
+        b = build(cfg, name, seed, rules, sets)
         kind = {u.id: u.spec.kind for u in b.units}
         f, log = play_battle(b, Planner(depth, width), max_rounds)
         wins[f.winner] += 1
@@ -81,13 +50,15 @@ def run(name, n, depth, width, rules, sets, max_rounds):
                 taken[kind[e[3]]] += e[4]
             elif e[0] == "died":
                 deaths[kind[e[1]]] += 1
-            elif e[0] in ("challenged", "defended", "dashed"):
-                used[kind[e[1]], e[0]] += 1
-            if e[0] in ("challenged", "turned"):
+            elif e[0] == "used" and not cfg.abilities[e[2]].damage:
+                used[kind[e[1]], e[2]] += 1
+            elif e[0] == "dashed":
+                used[kind[e[1]], "dash"] += 1
+            if e[0] == "turned":
                 sw += 1
         switches.append(sw)
 
-    print(f"\n== {name}  ({n} placements, planner depth {depth})  rules: {rules}"
+    print(f"\n== {name}  ({n} placements, planner depth {depth})  rules: {b.rules}"
           + (f"  set: {','.join(sets)}" if sets else ""))
     lo, hi = wilson(wins[0], n)
     print(f"  heroes win {wins[0] / n:4.0%} [{lo:.0%}-{hi:.0%}]   lose {wins[1] / n:4.0%}"
@@ -104,18 +75,19 @@ def run(name, n, depth, width, rules, sets, max_rounds):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("scenarios", nargs="*", default=list(SCENARIOS))
+    cfg = load()
+    ap.add_argument("scenarios", nargs="*", default=list(cfg.scenarios))
     ap.add_argument("-n", type=int, default=100, help="placements")
     ap.add_argument("--depth", type=int, default=1, help="planner depth in own turns (1 = greedy)")
     ap.add_argument("--width", type=int, default=5)
-    ap.add_argument("--rules", default="default", help=f"preset {list(PRESETS)} or k=v,k=v")
+    ap.add_argument("--rules", default="", help="on top of the scenario's: opportunity=0,unseen=any,dash=0")
     ap.add_argument("--set", default="", help="unit overrides: troll.initiative=12,rogue.hp=50")
     ap.add_argument("--max-rounds", type=int, default=40)
     args = ap.parse_args()
     rules = parse_rules(args.rules)
     sets = [s for s in args.set.split(",") if s]
     for name in args.scenarios:
-        run(name, args.n, args.depth, args.width, rules, sets, args.max_rounds)
+        run(cfg, name, args.n, args.depth, args.width, rules, sets, args.max_rounds)
 
 
 if __name__ == "__main__":

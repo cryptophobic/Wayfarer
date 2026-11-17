@@ -1,0 +1,29 @@
+{
+  "sword": {
+    "name": {"uk": "меч", "en": "sword"},
+    "damage": 18
+  },
+  "club": {
+    "name": {"uk": "дубина", "en": "club"},
+    "damage": 22
+  },
+  "bow": {
+    "name": {"uk": "лук", "en": "bow"},
+    "damage": 8, "range": 5
+  },
+  "backstab": {
+    "name": {"uk": "удар у спину", "en": "backstab"},
+    "about": "Only if the target is looking at someone else; then it turns to the rogue.",
+    "damage": 32, "requires": "unseen", "turns": true
+  },
+  "challenge": {
+    "name": {"uk": "виклик", "en": "challenge"},
+    "about": "The target turns to the knight; the knight takes half damage until its next turn.",
+    "range": 3, "turns": true, "guard": true
+  },
+  "defend": {
+    "name": {"uk": "захист", "en": "defend"},
+    "about": "Half damage until your next turn.",
+    "target": "self", "guard": true
+  }
+}

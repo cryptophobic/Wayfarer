@@ -1,20 +1,25 @@
 """Tactical skirmish core (design_notes.md §9, RULES_HISTORY.md §1-3). Pure and deterministic.
 
 One shared queue: every round, all living units take one turn each, by Initiative (ties: side 0
-first, then id). A turn has movement points (1 per orthogonal step) and one action: an attack, a
-dash (the move again), or the knight's guard (defend, or challenge). Rules that are being
-compared live in `Rules` so balance runs can switch them:
+first, then id). A turn has movement points (1 per orthogonal step) and one action: an ability
+or a dash (the move again). Abilities are data (tactics/data/abilities.json), each a few effects:
 
-- opportunity: stepping out of an enemy's melee reach (8 neighbours) lets it hit you once; one
-  such reaction per unit per round, refreshed at its own turn.
-- backstab "attention": only against a target whose attention (`focus`) is on someone else;
-  "any": always. A backstab turns the target's attention to the attacker.
-- guard "challenge": the target (within `challenge_range`) turns to the knight and the knight
-  takes half damage until its next turn; "defend": half damage only.
+- damage N to the target (halved, rounded up, if the target is guarded);
+- requires "unseen": only against a target whose attention (`focus`) is on someone else;
+- turns: the target turns its attention to the user;
+- guard: the user takes half damage until its next turn.
+
+Rules that are being compared live in `Rules` so balance runs can switch them:
+- opportunity: stepping out of an enemy's melee reach (8 neighbours) lets it hit you once with
+  its strongest plain melee ability; one reaction per unit per round, refreshed at its own turn.
+- unseen "attention" (as above) or "any" (the requirement is ignored).
+- dash: whether dashing is allowed.
+
+A unit attends to whomever it last used an ability on, or who turned it; the attention clears
+when that unit dies. Units with a `script` are played by tactics/script.py.
 
 `step(b, action)` returns (new battle, events) and never mutates `b`. Actions:
-("move", dir), ("dash",), ("attack", name, target_id), ("defend",), ("challenge", target_id),
-("end",).
+("move", dir), ("dash",), ("use", ability, target_id), ("end",).
 """
 from dataclasses import dataclass, replace
 
@@ -22,11 +27,18 @@ DIRS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
 
 
 @dataclass(frozen=True)
-class Attack:
+class Ability:
     name: str
-    damage: int
+    damage: int = 0
     range: int = 1                       # Chebyshev distance; 1 = melee, 8 directions
-    backstab: bool = False
+    target: str = "enemy"                # "enemy" | "self"
+    requires: str | None = None          # "unseen"
+    turns: bool = False
+    guard: bool = False
+
+    @property
+    def plain_melee(self):
+        return self.damage > 0 and self.range == 1 and self.target == "enemy" and not self.requires
 
 
 @dataclass(frozen=True)
@@ -35,16 +47,17 @@ class UnitSpec:
     hp: int
     move: int
     initiative: int
-    attacks: tuple
-    guard: bool = False                  # has the knight's defend/challenge action
+    abilities: tuple
+    script: str | None = None            # None: played by a person or a planner
+
+    def ability(self, name):
+        return next(a for a in self.abilities if a.name == name)
 
 
 @dataclass(frozen=True)
 class Rules:
     opportunity: bool = True
-    backstab: str = "attention"          # "attention" | "any"
-    guard: str = "challenge"             # "challenge" | "defend"
-    challenge_range: int = 3
+    unseen: str = "attention"            # "attention" | "any"
     dash: bool = True
 
 
@@ -87,10 +100,11 @@ def dist(a, b):
 
 def new_battle(placements, rules=Rules(), width=15, height=9, blocked=(), focus=None):
     """placements: [(spec, side, (x, y))]. focus: {unit index: target index} to start with."""
-    units = tuple(Unit(i, side, spec, pos, spec.hp) for i, (spec, side, pos) in enumerate(placements))
+    units = tuple(Unit(i, side, spec, tuple(pos), spec.hp)
+                  for i, (spec, side, pos) in enumerate(placements))
     if focus:
         units = tuple(replace(u, focus=focus.get(u.id)) for u in units)
-    b = Battle(width, height, frozenset(blocked), units, rules, queue=())
+    b = Battle(width, height, frozenset(map(tuple, blocked)), units, rules, queue=())
     return _new_round(b, first=True)
 
 
@@ -119,13 +133,17 @@ def free(b, cell):
             and all(u.pos != cell for u in b.units))
 
 
-def can_backstab(b, attacker, target):
-    return b.rules.backstab == "any" or target.focus != attacker.id
+def can_use(b, user, ability, target):
+    if ability.target == "self":
+        return target.id == user.id
+    if target.side == user.side or dist(user.pos, target.pos) > ability.range:
+        return False
+    return not (ability.requires == "unseen" and b.rules.unseen == "attention"
+                and target.focus == user.id)
 
 
-def targets(b, u, attack):
-    return [t for t in b.units if t.side != u.side and dist(u.pos, t.pos) <= attack.range
-            and (not attack.backstab or can_backstab(b, u, t))]
+def targets(b, user, ability):
+    return [t for t in b.units if can_use(b, user, ability, t)]
 
 
 def legal(b):
@@ -140,14 +158,8 @@ def legal(b):
     if not b.acted:
         if b.rules.dash:
             out.append(("dash",))
-        for a in u.spec.attacks:
-            out += [("attack", a.name, t.id) for t in targets(b, u, a)]
-        if u.spec.guard:
-            if b.rules.guard == "defend":
-                out.append(("defend",))
-            else:
-                out += [("challenge", t.id) for t in b.units
-                        if t.side != u.side and dist(u.pos, t.pos) <= b.rules.challenge_range]
+        for a in u.spec.abilities:
+            out += [("use", a.name, t.id) for t in targets(b, u, a)]
     out.append(("end",))
     return out
 
@@ -160,34 +172,35 @@ def step(b, action, check=True):
     kind = action[0]
     if kind == "move":
         dx, dy = DIRS[action[1]]
-        new = (u.pos[0] + dx, u.pos[1] + dy)
+        old, new = u.pos, (u.pos[0] + dx, u.pos[1] + dy)
         b = replace(_set(b, u.id, pos=new), mp=b.mp - 1)
         events.append(("moved", u.id, new))
         if b.rules.opportunity:
             for e in sorted(b.units, key=lambda e: e.id):
-                melee = [a for a in e.spec.attacks if a.range == 1 and not a.backstab]
+                melee = [a for a in e.spec.abilities if a.plain_melee]
                 if (e.side != u.side and e.reaction and melee and b.unit(u.id)
-                        and dist(e.pos, u.pos) == 1 and dist(e.pos, new) > 1):
+                        and dist(e.pos, old) == 1 and dist(e.pos, new) > 1):
                     a = max(melee, key=lambda a: a.damage)
                     b = _set(b, e.id, reaction=False)
                     b = _hit(b, e, b.unit(u.id), a, events, "opportunity")
     elif kind == "dash":
         b = replace(b, mp=b.mp + u.spec.move, acted=True)
         events.append(("dashed", u.id))
-    elif kind == "attack":
-        a = next(a for a in u.spec.attacks if a.name == action[1])
+    elif kind == "use":
+        a = u.spec.ability(action[1])
         t = b.unit(action[2])
-        b = replace(_set(b, u.id, focus=t.id), acted=True)
-        b = _hit(b, b.unit(u.id), t, a, events, "hit")
-        if a.backstab and b.unit(t.id):
+        b = replace(b, acted=True)
+        events.append(("used", u.id, a.name, t.id))
+        if t.id != u.id:
+            b = _set(b, u.id, focus=t.id)
+        if a.guard:
+            b = _set(b, u.id, guarded=True)
+            events.append(("guarded", u.id))
+        if a.damage:
+            b = _hit(b, b.unit(u.id), b.unit(t.id), a, events, "hit")
+        if a.turns and b.unit(t.id) and b.winner is None:
             b = _set(b, t.id, focus=u.id)
             events.append(("turned", t.id, u.id))
-    elif kind == "defend":
-        b = replace(_set(b, u.id, guarded=True), acted=True)
-        events.append(("defended", u.id))
-    elif kind == "challenge":
-        b = replace(_set(_set(b, u.id, guarded=True), action[1], focus=u.id), acted=True)
-        events.append(("challenged", u.id, action[1]))
     elif kind == "end":
         events.append(("ended", u.id))
     if b.winner is None and (kind == "end" or b.unit(u.id) is None):
@@ -195,12 +208,12 @@ def step(b, action, check=True):
     return b, events
 
 
-def _hit(b, attacker, target, attack, events, how):
-    dmg = attack.damage
+def _hit(b, attacker, target, ability, events, how):
+    dmg = ability.damage
     if target.guarded:
         dmg -= dmg // 2
     hp = target.hp - dmg
-    events.append((how, attacker.id, attack.name, target.id, dmg))
+    events.append((how, attacker.id, ability.name, target.id, dmg))
     if hp > 0:
         return _set(b, target.id, hp=hp)
     b = replace(b, units=tuple(replace(x, focus=None) if x.focus == target.id else x

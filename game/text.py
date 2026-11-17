@@ -370,6 +370,142 @@ class Ukrainian(Text):
                 f"Дорога туди веде до {self.region(next_region, 'gen')}.")
 
 
+# --- tactical battles (game/battle.py) -------------------------------------------------------
+class BattleText:
+    """English. Unit and ability names come from tactics/data/*.json (`name: {uk, en}`); events
+    come from tactics.core as tuples and `event` turns one into a log line (None: not logged)."""
+    lang = "en"
+    round = "Round {}"
+    queue = "Queue:"
+    hp, moves = "Health", "Moves"
+    action_used, action_free = "action used", "action ready"
+    guarded = "guarded"
+    thinking = "planning..."
+    your_turn = "your turn"
+    confirm, cancel = "confirm", "cancel"
+    unavailable = "Nothing to use it on"
+    no_action = "The action is already used this turn"
+    won = ("Heroes win", "Enemies win")
+    new_battle = "Cross / Enter: next battle    Options / R: reload data"
+    reloaded = "Data reloaded from tactics/data/"
+    rules_line = "opportunity: {o} · backstab: {u} · dash: {d}"
+    yes, no = "on", "off"
+    unseen_rule = {"attention": "when unseen", "any": "any time"}
+    controls = (("dpad", "move", "arrows"), ("square", "ability 1-4", "A S D F"),
+                ("l1", "dash", "Q"), ("r1", "end turn", "E"),
+                ("cross", "confirm", "Enter"), ("circle", "cancel", "Backspace"),
+                ("start", "reload data", "R"))
+
+    def ask_end(self):
+        return "End the turn?"
+
+    def ask_dash(self, move):
+        return f"Dash: +{move} moves instead of an action?"
+
+    def ask_provoke(self, hits):
+        return "Leave reach? " + ", ".join(f"{w} hits you for {d}" for w, d in hits)
+
+    def describe(self, a):
+        bits = []
+        if a.damage:
+            bits.append(f"damage {a.damage}")
+        if a.range > 1:
+            bits.append(f"range {a.range}")
+        if a.target == "self":
+            bits.append("on yourself")
+        if a.requires == "unseen":
+            bits.append("only if it looks away")
+        if a.turns:
+            bits.append("it turns to you")
+        if a.guard:
+            bits.append("half damage till your turn")
+        return ", ".join(bits)
+
+    def event(self, e, who, word):
+        k = e[0]
+        if k == "hit":
+            return f"{who(e[1])}: {word(e[2])} » {who(e[3])}  -{e[4]}"
+        if k == "opportunity":
+            return f"{who(e[1])}: hits {who(e[3])} as it leaves  -{e[4]}"
+        if k == "used" and e[1] == e[3]:
+            return f"{who(e[1])}: {word(e[2])}"
+        if k == "turned":
+            return f"{who(e[1])} now looks at {who(e[2])}"
+        if k == "dashed":
+            return f"{who(e[1])}: dash"
+        if k == "died":
+            return f"{who(e[1])} falls"
+        return None
+
+
+class UkrainianBattle(BattleText):
+    lang = "uk"
+    round = "Раунд {}"
+    queue = "Черга:"
+    hp, moves = "Здоров'я", "Рух"
+    action_used, action_free = "дію використано", "дія доступна"
+    guarded = "у захисті"
+    thinking = "думає..."
+    your_turn = "твій хід"
+    confirm, cancel = "так", "скасувати"
+    unavailable = "Нема на кого"
+    no_action = "Дію в цьому ході вже використано"
+    won = ("Герої перемогли", "Вороги перемогли")
+    new_battle = "Хрестик / Enter: наступний бій    Options / R: перечитати дані"
+    reloaded = "Дані перечитано з tactics/data/"
+    rules_line = "навздогін: {o} · у спину: {u} · ривок: {d}"
+    yes, no = "так", "ні"
+    unseen_rule = {"attention": "коли не бачить", "any": "будь-коли"}
+    controls = (("dpad", "рух", "стрілки"), ("square", "уміння 1-4", "A S D F"),
+                ("l1", "ривок", "Q"), ("r1", "кінець ходу", "E"),
+                ("cross", "так", "Enter"), ("circle", "скасувати", "Backspace"),
+                ("start", "перечитати дані", "R"))
+
+    def ask_end(self):
+        return "Закінчити хід?"
+
+    def ask_dash(self, move):
+        return f"Ривок: +{move} руху замість дії?"
+
+    def ask_provoke(self, hits):
+        return "Вийти з досяжності? " + ", ".join(f"{w} вдарить на {d}" for w, d in hits)
+
+    def describe(self, a):
+        bits = []
+        if a.damage:
+            bits.append(f"шкода {a.damage}")
+        if a.range > 1:
+            bits.append(f"дальність {a.range}")
+        if a.target == "self":
+            bits.append("на себе")
+        if a.requires == "unseen":
+            bits.append("коли не дивиться на тебе")
+        if a.turns:
+            bits.append("повертає до тебе")
+        if a.guard:
+            bits.append("пів шкоди до свого ходу")
+        return ", ".join(bits)
+
+    def event(self, e, who, word):
+        k = e[0]
+        if k == "hit":
+            return f"{who(e[1])}: {word(e[2])} » {who(e[3])}  -{e[4]}"
+        if k == "opportunity":
+            return f"{who(e[1])}: навздогін » {who(e[3])}  -{e[4]}"
+        if k == "used" and e[1] == e[3]:
+            return f"{who(e[1])}: {word(e[2])}"
+        if k == "turned":
+            return f"{who(e[1])}: увага » {who(e[2])}"
+        if k == "dashed":
+            return f"{who(e[1])}: ривок"
+        if k == "died":
+            return f"{who(e[1])} падає"
+        return None
+
+
+BATTLE_LANGUAGES = {"en": BattleText, "uk": UkrainianBattle}
+
+
 LANGUAGES = {"en": Text, "uk": Ukrainian}
 DEFAULT = "uk"
 

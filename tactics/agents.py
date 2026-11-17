@@ -1,14 +1,18 @@
-"""Players for balance runs. Enemies are scripted (tactics/script.py), so for the heroes a battle
-is a planning problem, not a two-player game: a planner looks ahead over whole turns of its own
-side, with the script answering in between.
+"""Players for balance runs and the battle screen. Units with a `script` are played by it
+(tactics/script.py), so for the others a battle is a planning problem, not a two-player game: a
+planner looks ahead over whole turns of its own side, with the scripts answering in between.
 
 `turns(b)` lists every distinct whole turn of the active unit (DFS over its actions, keeping for
 each intermediate state only the visit with the most movement left). `advance(b)` plays scripted
-units until a planned unit's turn or the end. `Planner(depth, width)` picks the turn whose
+units until an unscripted unit's turn or the end. `Planner(depth, width)` picks the turn whose
 outcome after `depth` own turns evaluates best, keeping the `width` best at each level.
 """
 from tactics.core import legal, step
-from tactics.script import brute
+from tactics.script import SCRIPTS
+
+
+def scripted_action(b):
+    return SCRIPTS[b.active.spec.script](b)
 
 
 def turns(b, limit=20000):
@@ -34,9 +38,9 @@ def _key(b):
     return (b.units, b.queue, b.round, b.winner)
 
 
-def advance(b, planned_side=0, log=None):
-    while b.winner is None and b.active.side != planned_side:
-        b, ev = step(b, brute(b), check=False)
+def advance(b, log=None):
+    while b.winner is None and b.active.spec.script is not None:
+        b, ev = step(b, scripted_action(b), check=False)
         if log is not None:
             log.extend(ev)
     return b
@@ -63,7 +67,7 @@ class Planner:
 
     def choose(self, b):
         """The actions of the best whole turn for the active unit."""
-        options = [(p, advance(n, self.side)) for p, n in turns(b)]
+        options = [(p, advance(n)) for p, n in turns(b)]
         if self.depth > 1:                      # keep the search affordable: best few by eye first
             options.sort(key=lambda o: evaluate(o[1], self.side, self.aggression), reverse=True)
             options = options[:3 * self.width]
@@ -72,18 +76,18 @@ class Planner:
     def _value(self, b, depth):
         if depth == 0 or b.winner is not None:
             return evaluate(b, self.side, self.aggression)
-        nexts = [advance(n, self.side) for _, n in turns(b)]
+        nexts = [advance(n) for _, n in turns(b)]
         nexts.sort(key=lambda n: evaluate(n, self.side, self.aggression), reverse=True)
         return max(self._value(n, depth - 1) for n in nexts[:self.width])
 
 
 def play_battle(b, planner, max_rounds=40):
-    """Heroes (side 0) by the planner, everyone else by script. Returns (final battle, events)."""
+    """Unscripted units by the planner, the rest by script. Returns (final battle, events)."""
     log = []
-    b = advance(b, planner.side, log)
+    b = advance(b, log)
     while b.winner is None and b.round <= max_rounds:
         for a in planner.choose(b):
             b, ev = step(b, a, check=False)
             log.extend(ev)
-        b = advance(b, planner.side, log)
+        b = advance(b, log)
     return b, log

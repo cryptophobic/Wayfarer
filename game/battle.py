@@ -1,0 +1,525 @@
+"""Tactical battle screen: a scenario from tactics/data/ played by you, or watched (planner).
+
+    .venv/bin/python -m game.battle [--scenario knight_rogue_vs_troll] [--seed 0]
+                                    [--watch | --ai rogue] [--depth 1] [--lang en]
+    .venv/bin/python -m game.battle --shot x.png --keys right,square,cross   # headless picture
+
+Units with a `script` (the troll) are played by it; you play the others (--watch: the planner
+plays them all; --ai rogue: the planner plays the rogue, you the rest).
+
+Controls (Sony DualSense through SDL's game controller API, or the keyboard):
+  D-pad / arrows         move one cell (asks first only if an enemy will hit you as you leave)
+  Square, Triangle, L2, R2 / A S D F   abilities 1-4: choose a target with the D-pad, confirm
+  L1 / Q                 dash               R1 / E   end the turn
+  Cross / Enter          confirm            Circle / Backspace   cancel
+  Options / R            reload tactics/data/*.json and restart this battle
+  after a battle: Cross / Enter for the next seed
+Every action but a plain step asks for confirmation. The rules live in tactics/; this file only
+draws and reads buttons; words come from game/text.py (BattleText) and the JSON names.
+"""
+import argparse
+import os
+import sys
+from collections import deque
+
+import pygame
+
+from tactics.agents import Planner, scripted_action
+from tactics.config import build, load
+from tactics.core import DIRS, dist, free, legal, step
+
+from .text import BATTLE_LANGUAGES, DEFAULT
+
+W, H = 1280, 720
+BOARD_W, BOARD_H = 870, 522
+BX, BY = 28, 28
+
+BG = (16, 26, 24)
+FRAME = (31, 53, 48)
+CELL_A, CELL_B = (58, 90, 76), (51, 81, 66)
+ROCK = (125, 125, 112)
+TEAM = ((121, 174, 196), (205, 122, 106))
+TEAM_DARK = ((42, 74, 92), (96, 44, 36))
+INK = (29, 42, 47)
+WHITE, GREY, DIM = (236, 240, 236), (160, 172, 166), (96, 110, 104)
+HP_C, MOVE_C, GUARD_C = (120, 200, 120), (140, 180, 240), (230, 196, 90)
+WARN = (240, 150, 120)
+
+ABILITY_BUTTONS = ("square", "triangle", "l2", "r2")
+KEYS = {pygame.K_UP: "up", pygame.K_DOWN: "down", pygame.K_LEFT: "left", pygame.K_RIGHT: "right",
+        pygame.K_a: "square", pygame.K_s: "triangle", pygame.K_d: "l2", pygame.K_f: "r2",
+        pygame.K_RETURN: "cross", pygame.K_z: "cross", pygame.K_BACKSPACE: "circle",
+        pygame.K_x: "circle", pygame.K_q: "l1", pygame.K_e: "r1", pygame.K_r: "start"}
+PAD = {pygame.CONTROLLER_BUTTON_DPAD_UP: "up", pygame.CONTROLLER_BUTTON_DPAD_DOWN: "down",
+       pygame.CONTROLLER_BUTTON_DPAD_LEFT: "left", pygame.CONTROLLER_BUTTON_DPAD_RIGHT: "right",
+       pygame.CONTROLLER_BUTTON_A: "cross", pygame.CONTROLLER_BUTTON_B: "circle",
+       pygame.CONTROLLER_BUTTON_X: "square", pygame.CONTROLLER_BUTTON_Y: "triangle",
+       pygame.CONTROLLER_BUTTON_LEFTSHOULDER: "l1", pygame.CONTROLLER_BUTTON_RIGHTSHOULDER: "r1",
+       pygame.CONTROLLER_BUTTON_START: "start"}
+TRIGGERS = {pygame.CONTROLLER_AXIS_TRIGGERLEFT: "l2", pygame.CONTROLLER_AXIS_TRIGGERRIGHT: "r2"}
+AGENT_STEP = 0.25                                  # seconds between a planner's or script's actions
+
+
+class BattleScreen:
+    def __init__(self, scenario, seed=0, watch=False, ai=(), depth=1, lang=DEFAULT):
+        self.t = BATTLE_LANGUAGES[lang]()
+        self.scenario, self.watch, self.ai = scenario, watch, set(ai)
+        self.planner = Planner(depth)
+        self.cfg = load()
+        self.new(seed)
+
+    def new(self, seed):
+        self.seed = seed
+        self.b = build(self.cfg, self.scenario, seed)
+        self.cell = min(BOARD_W // self.b.width, BOARD_H // self.b.height)
+        kinds = [u.spec.kind for u in self.b.units]
+        self.label = {}
+        for u in self.b.units:                      # "Троль", or "Троль 2" when there are several
+            same = [x for x in self.b.units if x.spec.kind == u.spec.kind]
+            n = same.index(u) + 1
+            self.label[u.id] = self.word(u.spec.kind) + (f" {n}" if kinds.count(u.spec.kind) > 1 else "")
+        self.mode, self.prompt, self.target = "idle", None, None
+        self.log, self.plan, self.floaters = [], [], []
+        self.toast, self.clock, self.timer = None, 0.0, 0.0
+        self.pos = {u.id: self.center(u.pos) for u in self.b.units}
+
+    def reload(self):
+        try:
+            self.cfg = load()
+        except (ValueError, KeyError) as err:       # a typo in the JSON: say so, keep playing
+            self.say(str(err))
+            return
+        self.new(self.seed)
+        self.say(self.t.reloaded)
+
+    # --- geometry and words --------------------------------------------------------------------
+    def center(self, c):
+        return BX + c[0] * self.cell + self.cell / 2, BY + c[1] * self.cell + self.cell / 2
+
+    def rect(self, c, inset=3):
+        return pygame.Rect(BX + c[0] * self.cell + inset, BY + c[1] * self.cell + inset,
+                           self.cell - 2 * inset, self.cell - 2 * inset)
+
+    def word(self, key):
+        return self.cfg.word(key, self.t.lang)
+
+    def who(self, uid):
+        return self.label.get(uid, "?")
+
+    # --- whose turn ------------------------------------------------------------------------------
+    def human_turn(self):
+        u = self.b.active
+        return (u is not None and u.spec.script is None and not self.watch
+                and u.spec.kind not in self.ai)
+
+    def apply(self, actions):
+        for a in actions:
+            self.b, events = step(self.b, a)
+            for e in events:
+                line = self.t.event(e, self.who, self.word)
+                if line:
+                    self.log.append(line)
+                if e[0] in ("hit", "opportunity"):
+                    self.floaters.append([e[3], f"-{e[4]}", self.clock])
+        self.mode, self.prompt, self.target = "idle", None, None
+
+    def say(self, text):
+        self.toast = (text, self.clock)
+
+    def provoked(self, direction):
+        """Who would hit the active unit if it stepped this way, and how hard."""
+        n, events = step(self.b, ("move", direction), check=False)
+        return [(self.who(e[1]), e[4]) for e in events if e[0] == "opportunity"]
+
+    # --- input -----------------------------------------------------------------------------------
+    def press(self, button):
+        if button == "start":
+            return self.reload()
+        if self.b.winner is not None or self.b.active is None:
+            if button == "cross":
+                self.new(self.seed + 1)
+            return
+        if not self.human_turn():
+            return
+        if self.mode == "confirm":
+            if button == "cross":
+                self.apply(self.prompt[1])
+            elif button == "circle":
+                self.mode, self.prompt = "idle", None
+            return
+        if self.mode == "target":
+            options, i, origin = self.target
+            if button in DIRS:
+                self.target = (options, (i + (1 if button in ("right", "down") else -1)) % len(options), origin)
+            elif button in ("cross", origin):
+                self.apply([options[i]])
+            elif button == "circle":
+                self.mode, self.target = "idle", None
+            return
+        u, b = self.b.active, self.b
+        if button in DIRS:
+            if ("move", button) not in legal(b):
+                return
+            hits = self.provoked(button)
+            if hits:
+                self.ask(self.t.ask_provoke(hits), [("move", button)])
+            else:
+                self.apply([("move", button)])
+        elif button in ABILITY_BUTTONS:
+            k = ABILITY_BUTTONS.index(button)
+            if k >= len(u.spec.abilities):
+                return
+            if b.acted:
+                return self.say(self.t.no_action)
+            name = u.spec.abilities[k].name
+            options = [a for a in legal(b) if a[0] == "use" and a[1] == name]
+            if not options:
+                return self.say(self.t.unavailable)
+            self.mode, self.target = "target", (options, 0, button)
+        elif button == "l1":
+            if ("dash",) in legal(b):
+                self.ask(self.t.ask_dash(u.spec.move), [("dash",)])
+            else:
+                self.say(self.t.no_action)
+        elif button == "r1":
+            self.ask(self.t.ask_end(), [("end",)])
+
+    def ask(self, text, actions):
+        self.mode, self.prompt = "confirm", (text, actions)
+
+    # --- time ------------------------------------------------------------------------------------
+    def update(self, dt, instant=False):
+        self.clock += dt
+        self.timer -= dt
+        while (self.b.winner is None and self.b.active is not None and not self.human_turn()
+               and (self.timer <= 0 or instant)):
+            if not self.plan:
+                if self.b.active.spec.script is not None:
+                    self.plan = [scripted_action(self.b)]
+                else:
+                    self.plan = list(self.planner.choose(self.b))
+            self.apply([self.plan.pop(0)])
+            self.timer = AGENT_STEP
+            if not instant:
+                break
+        k = 1 if instant else min(1.0, dt * 12)
+        for u in self.b.units:
+            tx, ty = self.center(u.pos)
+            x, y = self.pos.get(u.id, (tx, ty))
+            self.pos[u.id] = (x + (tx - x) * k, y + (ty - y) * k)
+        self.floaters = [f for f in self.floaters if self.clock - f[2] < 1.2]
+
+    # --- drawing ---------------------------------------------------------------------------------
+    def draw(self, s, fonts):
+        big, mid, small = fonts
+        b = self.b
+        s.fill(BG)
+        pygame.draw.rect(s, FRAME, (BX - 12, BY - 12, b.width * self.cell + 24, b.height * self.cell + 24),
+                         border_radius=18)
+        for y in range(b.height):
+            for x in range(b.width):
+                color = ROCK if (x, y) in b.blocked else (CELL_A, CELL_B)[(x + y) % 2]
+                pygame.draw.rect(s, color, self.rect((x, y)), border_radius=6)
+        if self.human_turn() and self.mode == "idle":
+            self.draw_reach(s)
+        self.draw_attention(s)
+        if self.mode == "target":
+            self.draw_targeting(s, mid)
+        for u in b.units:
+            self.draw_unit(s, u, mid, b.active is not None and u.id == b.active.id)
+        for uid, text, t0 in self.floaters:
+            if uid in self.pos:
+                x, y = self.pos[uid]
+                _text(s, mid, text, (x, y - 34 - 30 * (self.clock - t0)), WARN, center=True)
+        self.draw_panel(s, fonts)
+        self.draw_log(s, small)
+        if b.winner is not None:
+            box = pygame.Rect(0, 0, 560, 130)
+            box.center = (BX + b.width * self.cell / 2, BY + b.height * self.cell / 2)
+            pygame.draw.rect(s, FRAME, box, border_radius=16)
+            pygame.draw.rect(s, TEAM[b.winner], box, 3, border_radius=16)
+            _text(s, big, self.t.won[b.winner], (box.centerx, box.y + 30), TEAM[b.winner], center=True)
+            _text(s, small, self.t.new_battle, (box.centerx, box.y + 84), GREY, center=True)
+
+    def threats(self, cell):
+        """Enemies (ready to react) whose reach this cell is in."""
+        u = self.b.active
+        return {e.id for e in self.b.units if e.side != u.side and e.reaction
+                and any(a.plain_melee for a in e.spec.abilities) and dist(e.pos, cell) == 1}
+
+    def draw_reach(self, s):
+        """Cells this turn's moves reach: dots, red where every way there draws a hit."""
+        b, u = self.b, self.b.active
+        best = {u.pos: 0}
+        todo = deque([(u.pos, 0, 0)])
+        while todo:
+            c, steps, hits = todo.popleft()
+            if steps == b.mp:
+                continue
+            for dx, dy in DIRS.values():
+                n = (c[0] + dx, c[1] + dy)
+                if not free(b, n):
+                    continue
+                left = len(self.threats(c) - self.threats(n)) if b.rules.opportunity else 0
+                h = hits + left
+                if h < best.get(n, 99):
+                    best[n] = h
+                    todo.append((n, steps + 1, h))
+        for c, h in best.items():
+            if c != u.pos:
+                pygame.draw.circle(s, WARN if h else TEAM[u.side], self.center(c), 5 if h else 4)
+
+    def draw_attention(self, s):
+        """Scripted units' attention: an arrow to whom they look at."""
+        overlay = pygame.Surface((W, H), pygame.SRCALPHA)
+        for u in self.b.units:
+            t = self.b.unit(u.focus) if u.focus is not None else None
+            if u.spec.script is None or t is None:
+                continue
+            a, z = pygame.Vector2(self.pos[u.id]), pygame.Vector2(self.pos[t.id])
+            if a == z:
+                continue
+            d = (z - a).normalize()
+            a, z = a + d * 24, z - d * 26
+            pygame.draw.line(overlay, (*TEAM[u.side], 170), a, z, 3)
+            side = pygame.Vector2(-d.y, d.x)
+            pygame.draw.polygon(overlay, (*TEAM[u.side], 210), [z, z - d * 12 + side * 7, z - d * 12 - side * 7])
+        s.blit(overlay, (0, 0))
+
+    def draw_targeting(self, s, font):
+        options, i, _ = self.target
+        u = self.b.active
+        overlay = pygame.Surface((W, H), pygame.SRCALPHA)
+        for k, a in enumerate(options):
+            t = self.b.unit(a[2])
+            chosen = k == i
+            if chosen:
+                pygame.draw.rect(overlay, (255, 255, 255, 80), self.rect(t.pos), border_radius=6)
+                if t.id != u.id:
+                    pygame.draw.line(overlay, (255, 255, 255, 160), self.pos[u.id], self.pos[t.id], 2)
+            pygame.draw.rect(overlay, (255, 255, 255, 230 if chosen else 90), self.rect(t.pos),
+                             3 if chosen else 1, border_radius=6)
+        s.blit(overlay, (0, 0))
+        a = options[i]
+        ab = u.spec.ability(a[1])
+        t = self.b.unit(a[2])
+        if ab.damage:
+            dmg = ab.damage - (ab.damage // 2 if t.guarded else 0)
+            x, y = self.pos[t.id]
+            _text(s, font, f"-{dmg}", (x, y - 44), WARN, center=True)
+
+    def draw_unit(self, s, u, font, current):
+        x, y = self.pos[u.id]
+        r = max(12, int(self.cell * 0.34))
+        if current:
+            pulse = r + 6 + 2 * abs(((self.clock * 2) % 2) - 1)
+            pygame.draw.circle(s, WHITE, (x, y), pulse, 3)
+        pygame.draw.circle(s, TEAM[u.side], (x, y), r)
+        _text(s, font, self.who(u.id)[0], (x, y), INK, center=True, middle=True)
+        if u.guarded:
+            pygame.draw.circle(s, GUARD_C, (x + r - 2, y - r + 2), 7)
+        _bar(s, (x - r, y + r + 2, 2 * r, 5), u.hp / u.spec.hp, HP_C)
+
+    def draw_panel(self, s, fonts):
+        big, mid, small = fonts
+        t, b = self.t, self.b
+        x = BX + b.width * self.cell + 40
+        y = BY - 8
+        _text(s, big, t.round.format(b.round), (x, y), WHITE)
+        u = b.active
+        if u is not None and b.winner is None:
+            note = t.your_turn if self.human_turn() else t.thinking
+            _text(s, small, note, (x + 190, y + 10), GREY)
+        y += 40
+        _text(s, small, self.scenario, (x, y), DIM)
+        y += 20
+        r = b.rules
+        rules = t.rules_line.format(o=t.yes if r.opportunity else t.no,
+                                    u=t.unseen_rule[r.unseen], d=t.yes if r.dash else t.no)
+        for line in _wrap(small, rules, W - x - 14):
+            _text(s, small, line, (x, y), DIM)
+            y += 20
+        y += 10
+        if b.winner is not None or u is None:
+            return
+        _text(s, small, t.queue, (x, y + 2), GREY)
+        qx = x + small.size(t.queue)[0] + 18
+        for i, uid in enumerate(b.queue):
+            q = b.unit(uid)
+            pygame.draw.circle(s, TEAM[q.side], (qx, y + 10), 11, 0 if i == 0 else 2)
+            _text(s, small, self.who(uid)[0], (qx, y + 10), INK if i == 0 else TEAM[q.side],
+                  center=True, middle=True)
+            qx += 28
+        y += 34
+        _text(s, mid, self.who(u.id), (x, y), TEAM[u.side])
+        y += 32
+        for label, value, top, color in ((t.hp, u.hp, u.spec.hp, HP_C), (t.moves, b.mp, u.spec.move, MOVE_C)):
+            _text(s, small, label, (x, y), GREY)
+            _bar(s, (x + 100, y + 4, 140, 8), min(1, value / top), color)
+            _text(s, small, f"{value}/{top}", (x + 250, y), WHITE)
+            y += 22
+        status = t.action_used if b.acted else t.action_free
+        if u.guarded:
+            status += f", {t.guarded}"
+        _text(s, small, status, (x, y), GUARD_C if u.guarded else GREY)
+        y += 30
+        for k, a in enumerate(u.spec.abilities[:4]):
+            ok = not b.acted and any(o[0] == "use" and o[1] == a.name for o in legal(b))
+            _glyph(s, small, ABILITY_BUTTONS[k], (x + 10, y + 9))
+            _text(s, small, self.word(a.name), (x + 28, y), WHITE if ok else DIM)
+            y += 20
+            for line in _wrap(small, t.describe(a), W - x - 42):
+                _text(s, small, line, (x + 28, y), GREY if ok else DIM)
+                y += 20
+            y += 4
+        y += 6
+        if self.mode in ("confirm", "target") and self.human_turn():
+            if self.mode == "confirm":
+                text = self.prompt[0]
+            else:
+                options, i, _ = self.target
+                a = options[i]
+                text = f"{self.word(a[1])} » {self.who(a[2])}  ({i + 1}/{len(options)})"
+            box = pygame.Rect(x - 10, y, W - x - 8, 84)
+            pygame.draw.rect(s, FRAME, box, border_radius=10)
+            pygame.draw.rect(s, WHITE, box, 2, border_radius=10)
+            for j, line in enumerate(_wrap(small, text, box.width - 20)[:2]):
+                _text(s, small, line, (x, y + 8 + j * 20), WHITE)
+            _glyph(s, small, "cross", (x + 10, y + 64))
+            _text(s, small, t.confirm, (x + 26, y + 55), GREY)
+            _glyph(s, small, "circle", (x + 150, y + 64))
+            _text(s, small, t.cancel, (x + 166, y + 55), GREY)
+
+    def draw_log(self, s, small):
+        x, y = BX, BY + self.b.height * self.cell + 18
+        if self.toast and self.clock - self.toast[1] < 3:
+            _text(s, small, self.toast[0][:110], (x, y), WARN)
+        y += 26
+        lines = self.log[-5:]
+        for i, line in enumerate(lines):
+            _text(s, small, line, (x, y + i * 21), WHITE if i == len(lines) - 1 else GREY)
+        cx = BX + self.b.width * self.cell + 40
+        cy = H - len(self.t.controls) * 22 - 14
+        for k, (g, label, key) in enumerate(self.t.controls):
+            _glyph(s, small, g, (cx + 12, cy + k * 22 + 8))
+            _text(s, small, label, (cx + 40, cy + k * 22), GREY)
+            _text(s, small, key, (W - 14 - small.size(key)[0], cy + k * 22), DIM)
+
+
+# --- small drawing helpers ----------------------------------------------------------------------
+def _text(s, font, text, pos, color=WHITE, center=False, middle=False):
+    img = font.render(text, True, color)
+    x, y = pos
+    if center:
+        x -= img.get_width() / 2
+    if middle:
+        y -= img.get_height() / 2
+    s.blit(img, (x, y))
+
+
+def _wrap(font, text, width):
+    lines, line = [], ""
+    for word in text.split():
+        trial = f"{line} {word}".strip()
+        if font.size(trial)[0] > width and line:
+            lines.append(line)
+            line = word
+        else:
+            line = trial
+    return lines + [line]
+
+
+def _bar(s, rect, frac, color):
+    x, y, w, h = rect
+    pygame.draw.rect(s, (20, 30, 28), (x, y, w, h), border_radius=2)
+    if frac > 0:
+        pygame.draw.rect(s, color, (x, y, max(1, round(w * frac)), h), border_radius=2)
+
+
+def _glyph(s, font, kind, center, r=8):
+    x, y = center
+    if kind == "cross":
+        c = (124, 178, 232)
+        pygame.draw.line(s, c, (x - r + 2, y - r + 2), (x + r - 2, y + r - 2), 3)
+        pygame.draw.line(s, c, (x - r + 2, y + r - 2), (x + r - 2, y - r + 2), 3)
+    elif kind == "circle":
+        pygame.draw.circle(s, (232, 110, 110), (x, y), r - 1, 3)
+    elif kind == "square":
+        pygame.draw.rect(s, (226, 140, 200), (x - r + 1, y - r + 1, 2 * r - 2, 2 * r - 2), 3)
+    elif kind == "triangle":
+        pygame.draw.polygon(s, (80, 200, 170), [(x, y - r), (x + r, y + r - 2), (x - r, y + r - 2)], 3)
+    elif kind == "dpad":
+        c = (190, 196, 192)
+        pygame.draw.rect(s, c, (x - 3, y - r, 6, 2 * r))
+        pygame.draw.rect(s, c, (x - r, y - 3, 2 * r, 6))
+    else:                                          # l1 r1 l2 r2 start
+        box = pygame.Rect(0, 0, 30 if kind == "start" else 26, 16)
+        box.center = (x + 3, y)
+        pygame.draw.rect(s, (190, 196, 192), box, 2, border_radius=5)
+        label = "OPT" if kind == "start" else kind.upper()
+        _text(s, font, label, box.center, (190, 196, 192), center=True, middle=True)
+
+
+# --- main -----------------------------------------------------------------------------------------
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--scenario", default="knight_rogue_vs_troll")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--watch", action="store_true", help="the planner plays every unscripted unit")
+    ap.add_argument("--ai", default="", help="unit kinds the planner plays, e.g. rogue")
+    ap.add_argument("--depth", type=int, default=1, help="planner depth (1 = greedy)")
+    ap.add_argument("--lang", default=DEFAULT)
+    ap.add_argument("--shot", help="save a screenshot after --keys and exit (headless)")
+    ap.add_argument("--keys", default="", help="buttons to press first, e.g. right,square,cross")
+    args = ap.parse_args()
+    if args.shot:
+        os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+
+    pygame.init()
+    screen = pygame.display.set_mode((W, H))
+    pygame.display.set_caption("Wayfarer: battle")
+    fonts = (pygame.font.Font(None, 40), pygame.font.Font(None, 30), pygame.font.Font(None, 24))
+    game = BattleScreen(args.scenario, args.seed, args.watch, filter(None, args.ai.split(",")),
+                        args.depth, args.lang)
+
+    if args.shot:
+        game.update(0, instant=True)
+        for key in filter(None, args.keys.split(",")):
+            game.press(key)
+            game.update(0, instant=True)
+        game.clock = 0.0
+        game.draw(screen, fonts)
+        pygame.image.save(screen, args.shot)
+        return
+
+    from pygame._sdl2 import controller
+    controller.init()
+    pads = [controller.Controller(i) for i in range(controller.get_count()) if controller.is_controller(i)]
+    held = set()                                   # triggers are axes: fire once per pull
+    clock = pygame.time.Clock()
+    while True:
+        dt = clock.tick(60) / 1000
+        for e in pygame.event.get():
+            if e.type == pygame.QUIT or e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE:
+                pygame.quit()
+                return
+            if e.type == pygame.KEYDOWN and e.key in KEYS:
+                game.press(KEYS[e.key])
+            elif e.type == pygame.CONTROLLERDEVICEADDED:
+                pads.append(controller.Controller(e.device_index))
+            elif e.type == pygame.CONTROLLERBUTTONDOWN and e.button in PAD:
+                game.press(PAD[e.button])
+            elif e.type == pygame.CONTROLLERAXISMOTION and e.axis in TRIGGERS:
+                name = TRIGGERS[e.axis]
+                if e.value > 16000 and name not in held:
+                    held.add(name)
+                    game.press(name)
+                elif e.value < 8000:
+                    held.discard(name)
+        game.update(dt)
+        game.draw(screen, fonts)
+        pygame.display.flip()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

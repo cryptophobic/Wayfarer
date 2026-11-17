@@ -1,0 +1,132 @@
+"""Abilities, units (archetypes) and scenarios as JSON in tactics/data/, so they can be changed
+and tried without touching code (the battle screen reloads them with R / Options).
+
+abilities.json  name -> {name: {uk, en}, damage, range, target, requires, turns, guard, about}
+units.json      name -> {name: {uk, en}, hp, move, initiative, abilities: [...], script, about}
+scenarios.json  name -> {rules: {...}, board: {width, height, rocks: [min, max] | blocked: [[x, y]]},
+                         heroes: [entry], enemies: [entry], about}
+                entry = {unit, at: [x, y], focus: unit name of a hero, plus any unit field to override}
+
+`about` is a free comment anywhere. Unknown keys are errors, so typos don't pass silently.
+"""
+import json
+import random
+from dataclasses import dataclass, fields, replace
+from pathlib import Path
+
+from tactics.core import Ability, Rules, UnitSpec, new_battle
+from tactics.script import SCRIPTS
+
+DATA = Path(__file__).parent / "data"
+ABILITY_KEYS = {f.name for f in fields(Ability)} - {"name"} | {"name", "about"}
+UNIT_KEYS = {"name", "hp", "move", "initiative", "abilities", "script", "about"}
+ENTRY_KEYS = UNIT_KEYS - {"name", "about"} | {"unit", "at", "focus"}
+SCENARIO_KEYS = {"rules", "board", "heroes", "enemies", "about"}
+BOARD_KEYS = {"width", "height", "rocks", "blocked"}
+RULE_KEYS = {f.name for f in fields(Rules)}
+
+
+@dataclass
+class Config:
+    abilities: dict          # name -> Ability
+    units: dict              # name -> raw dict
+    scenarios: dict          # name -> raw dict
+    names: dict              # unit or ability name -> {lang: word}
+
+    def word(self, key, lang):
+        return self.names.get(key, {}).get(lang, key)
+
+
+def _check(where, d, allowed):
+    extra = set(d) - allowed
+    if extra:
+        raise ValueError(f"{where}: unknown keys {sorted(extra)}; allowed {sorted(allowed)}")
+
+
+def load(folder=DATA):
+    folder = Path(folder)
+    raw = {n: json.loads((folder / f"{n}.json").read_text(encoding="utf-8"))
+           for n in ("abilities", "units", "scenarios")}
+    names, abilities = {}, {}
+    for key, a in raw["abilities"].items():
+        _check(f"abilities.json {key}", a, ABILITY_KEYS)
+        names[key] = a.get("name", {})
+        kw = {k: v for k, v in a.items() if k not in ("name", "about")}
+        if kw.get("target", "enemy") not in ("enemy", "self"):
+            raise ValueError(f"abilities.json {key}: target must be 'enemy' or 'self'")
+        if kw.get("requires") not in (None, "unseen"):
+            raise ValueError(f"abilities.json {key}: requires must be 'unseen'")
+        abilities[key] = Ability(key, **kw)
+    for key, u in raw["units"].items():
+        _check(f"units.json {key}", u, UNIT_KEYS)
+        names[key] = u.get("name", {})
+    cfg = Config(abilities, raw["units"], raw["scenarios"], names)
+    for key, s in cfg.scenarios.items():
+        _check(f"scenarios.json {key}", s, SCENARIO_KEYS)
+        _check(f"scenarios.json {key} rules", s.get("rules", {}), RULE_KEYS)
+        _check(f"scenarios.json {key} board", s.get("board", {}), BOARD_KEYS)
+        for e in s["heroes"] + s["enemies"]:
+            _check(f"scenarios.json {key} {e.get('unit')}", e, ENTRY_KEYS)
+            spec(cfg, e["unit"], e, where=f"scenarios.json {key}")
+    return cfg
+
+
+def spec(cfg, unit, overrides=(), where="units.json"):
+    if unit not in cfg.units:
+        raise ValueError(f"{where}: unknown unit {unit!r}")
+    d = {k: v for k, v in cfg.units[unit].items() if k not in ("name", "about")}
+    d.update({k: v for k, v in dict(overrides).items() if k in UNIT_KEYS})
+    for a in d["abilities"]:
+        if a not in cfg.abilities:
+            raise ValueError(f"{where}: {unit} has unknown ability {a!r}")
+    if d.get("script") is not None and d["script"] not in SCRIPTS:
+        raise ValueError(f"{where}: {unit} has unknown script {d['script']!r}; know {list(SCRIPTS)}")
+    d["abilities"] = tuple(cfg.abilities[a] for a in d["abilities"])
+    return UnitSpec(unit, **d)
+
+
+def build(cfg, name, seed=0, rules=None, sets=()):
+    """A new battle for scenario `name`. Positions without `at` and rocks are seeded random:
+    heroes in the left three columns, enemies in the right three, rocks in between.
+    rules: overrides on top of the scenario's; sets: ["troll.hp=220", ...]."""
+    s = cfg.scenarios[name]
+    board = s.get("board", {})
+    w, h = board.get("width", 15), board.get("height", 9)
+    rng = random.Random(seed)
+    taken = {tuple(e["at"]) for e in s["heroes"] + s["enemies"] if "at" in e}
+    if "blocked" in board:
+        blocked = [tuple(c) for c in board["blocked"]]
+    else:
+        lo, hi = board.get("rocks", [3, 8])
+        middle = [(x, y) for x in range(4, w - 4) for y in range(h) if (x, y) not in taken]
+        blocked = rng.sample(middle, rng.randint(lo, hi))
+    placements, focus_names = [], []
+    for side, team, cols in ((0, s["heroes"], range(0, 3)), (1, s["enemies"], range(w - 3, w))):
+        free_cells = [(x, y) for x in cols for y in range(h) if (x, y) not in taken]
+        for e in team:
+            pos = tuple(e["at"]) if "at" in e else free_cells.pop(rng.randrange(len(free_cells)))
+            sp = spec(cfg, e["unit"], e)
+            for item in sets:
+                kind, rest = item.split(".", 1)
+                field, value = rest.split("=")
+                if kind == sp.kind:
+                    sp = replace(sp, **{field: int(value)})
+            placements.append((sp, side, pos))
+            focus_names.append(e.get("focus"))
+    hero_ids = {}
+    for i, (sp, side, _) in enumerate(placements):
+        if side == 0:
+            hero_ids.setdefault(sp.kind, i)
+    focus = {i: hero_ids[f] for i, f in enumerate(focus_names) if f in hero_ids}
+    r = {**s.get("rules", {}), **(rules or {})}
+    return new_battle(placements, Rules(**r), w, h, blocked, focus)
+
+
+def parse_rules(text):
+    """'opportunity=0,unseen=any' -> {'opportunity': False, 'unseen': 'any'}"""
+    out = {}
+    for item in filter(None, text.split(",")):
+        k, v = item.split("=")
+        default = getattr(Rules(), k)
+        out[k] = bool(int(v)) if isinstance(default, bool) else type(default)(v)
+    return out
