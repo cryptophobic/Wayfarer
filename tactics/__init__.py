@@ -1,2 +1,1 @@
-"""Turn-based tactical combat (tempo_system.md). Pure logic, no pygame."""
-from .core import (ActionSpec, Battle, Pending, Unit, UnitSpec, legal, new_battle, step)  # noqa: F401
+"""Turn-based tactical skirmishes (design_notes.md §9). Pure logic, no pygame."""

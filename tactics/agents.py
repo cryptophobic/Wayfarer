@@ -1,158 +1,89 @@
-"""Reference players for balance runs (design_notes.md §10): search, no training.
+"""Players for balance runs. Enemies are scripted (tactics/script.py), so for the heroes a battle
+is a planning problem, not a two-player game: a planner looks ahead over whole turns of its own
+side, with the script answering in between.
 
-A decision is a whole activation (a "macro"): `macros(b)` lists every distinct way the unit
-whose turn it is can finish its activation (activate + any sequence of moves and actions +
-done, or wait, or pass), with the state each one leads to. Agents pick a macro:
-
-- RandomAgent: any macro.
-- GreedyAgent: the best macro by `evaluate` right after it (the other side's pending work
-  that it finished has already resolved by then, so threats are priced in).
-- SearchAgent: minimax over macros, `depth` macros deep, keeping the `width` best at each
-  level after the first. Both sides use the same evaluation (zero-sum).
-
-The battle is deterministic and fully visible, so agents see the whole state; there's no fog
-inside an arena yet.
+`turns(b)` lists every distinct whole turn of the active unit (DFS over its actions, keeping for
+each intermediate state only the visit with the most movement left). `advance(b)` plays scripted
+units until a planned unit's turn or the end. `Planner(depth, width)` picks the turn whose
+outcome after `depth` own turns evaluates best, keeping the `width` best at each level.
 """
-import random
-
-from .core import distance, legal, step
-
-WIN = 1_000_000
+from tactics.core import legal, step
+from tactics.script import brute
 
 
-# --- macros ---------------------------------------------------------------------------------
+def turns(b, limit=20000):
+    out = {}
+    best_mp = {}
+    stack = [(b, ())]
+    while stack and len(best_mp) < limit:
+        s, path = stack.pop()
+        for a in legal(s):
+            n, _ = step(s, a, check=False)
+            if a[0] == "end" or n.active is None or n.active.id != s.active.id:
+                out.setdefault(_key(n), (path + (a,), n))
+                continue
+            k = (n.units, n.acted)
+            if best_mp.get(k, -1) >= n.mp:
+                continue
+            best_mp[k] = n.mp
+            stack.append((n, path + (a,)))
+    return list(out.values())
+
+
 def _key(b):
-    return (b.side, b.active, b.winner,
-            tuple((u.cell, u.hp, u.poise, u.pending, u.done, u.spent, u.staggered, u.recover)
-                  for u in b.units))
+    return (b.units, b.queue, b.round, b.winner)
 
 
-def macros(b, limit=4000):
-    """[(actions, state)] for the unit whose turn it is, one entry per distinct outcome."""
-    out, seen = [], set()
-    for a in legal(b):
-        nb, _ = step(b, a, check=False)
-        if nb.active is None or nb.winner is not None:
-            out.append(([a], nb))
-            continue
-        stack = [([a], nb)]
-        while stack and len(seen) < limit:
-            acts, s = stack.pop()
-            for x in legal(s):
-                ns, _ = step(s, x, check=False)
-                k = _key(ns)
-                if k in seen:
-                    continue
-                seen.add(k)
-                if ns.active is None or ns.winner is not None:
-                    out.append((acts + [x], ns))
-                else:
-                    stack.append((acts + [x], ns))
-    return out
+def advance(b, planned_side=0, log=None):
+    while b.winner is None and b.active.side != planned_side:
+        b, ev = step(b, brute(b), check=False)
+        if log is not None:
+            log.extend(ev)
+    return b
 
 
-# --- evaluation -------------------------------------------------------------------------------
-def _threat(b, u):
-    """Damage u's pending action would deal to each side if it resolved now, and how close it is."""
-    p = u.pending
-    if p is None or p.kind == "move":
-        return {}, 0.0
-    a = u.spec.action(p.name)
-    if p.kind == "attack":
-        t = b.unit(p.target)
-        victims = [t] if t.alive and distance(u.cell, t.cell) <= a.range else []
-    else:
-        victims = [t for t in b.units if t.alive and t.id != u.id and t.cell in p.cells]
-    dmg = {}
-    for t in victims:
-        dmg[t.side] = dmg.get(t.side, 0) + min(a.dmg, t.hp)
-    return dmg, 1 - p.left / a.work
-
-
-def evaluate(b, me, aggression=1.0):
-    """Score of the battle for side `me`. Everything but `aggression` is antisymmetric (the other
-    side's score is minus it). Aggression is a policy parameter: a cost for *my* distance to the
-    nearest enemy. Without it, approaching costs both sides equally, so nobody steps into reach
-    (whoever does gets hit first) and the battle stalls."""
+def evaluate(b, side=0, aggression=1.0):
     if b.winner is not None:
-        return WIN - b.phase if b.winner == me else -WIN + b.phase
+        return (10000 - 10 * b.round) if b.winner == side else -10000
     score = 0.0
-    for side, sign in ((me, 1), (1 - me, -1)):
-        team = [u for u in b.units if u.side == side]
-        maxhp = sum(u.spec.hp for u in team)
-        hp = sum(u.hp for u in team if u.alive)
-        s = 100 * hp / maxhp + 30 * sum(u.alive for u in team)
-        for u in team:                                   # lost Poise, staggered
-            if u.alive:
-                s -= 3 * (1 - u.poise / u.spec.poise) + 8 * u.staggered
-        for o in b.units:                                # pending threats against this side
-            if o.alive and o.side != side:
-                dmg, urgency = _threat(b, o)
-                s -= 100 * dmg.get(side, 0) / maxhp * (0.5 + 0.5 * urgency)
-        score += sign * s
-    enemies = [o for o in b.units if o.alive and o.side != me]
-    for u in b.units:
-        if u.alive and u.side == me:
-            score -= aggression * min(distance(u.cell, o.cell) for o in enemies)
+    mine = [u for u in b.units if u.side == side]
+    theirs = [u for u in b.units if u.side != side]
+    for u in mine:
+        score += 150 + 100 * u.hp / u.spec.hp
+        score -= aggression * min(max(abs(u.pos[0] - e.pos[0]), abs(u.pos[1] - e.pos[1]))
+                                  for e in theirs)
+    for e in theirs:
+        score -= 150 + 300 * e.hp / e.spec.hp
     return score
 
 
-# --- agents -------------------------------------------------------------------------------------
-class RandomAgent:
-    def __init__(self, seed=0):
-        self.rng = random.Random(seed)
+class Planner:
+    def __init__(self, depth=1, width=5, side=0, aggression=1.0):
+        self.depth, self.width, self.side, self.aggression = depth, width, side, aggression
 
     def choose(self, b):
-        return self.rng.choice(macros(b))[0]
+        """The actions of the best whole turn for the active unit."""
+        options = [(p, advance(n, self.side)) for p, n in turns(b)]
+        if self.depth > 1:                      # keep the search affordable: best few by eye first
+            options.sort(key=lambda o: evaluate(o[1], self.side, self.aggression), reverse=True)
+            options = options[:3 * self.width]
+        return max(options, key=lambda o: self._value(o[1], self.depth - 1))[0]
 
-
-class GreedyAgent:
-    def __init__(self, aggression=1.0):
-        self.aggression = aggression
-
-    def choose(self, b):
-        me = b.side
-        return max(macros(b), key=lambda m: evaluate(m[1], me, self.aggression))[0]
-
-
-class SearchAgent:
-    def __init__(self, depth=2, width=6, aggression=1.0):
-        self.depth, self.width, self.aggression = depth, width, aggression
-
-    def choose(self, b):
-        me = b.side
-        ms = macros(b)
-        ms.sort(key=lambda m: evaluate(m[1], me, self.aggression), reverse=True)
-        best, best_v = ms[0][0], -float("inf")
-        for acts, s in ms[:self.width * 2]:
-            v = self._value(s, me, self.depth - 1, best_v, float("inf"))
-            if v > best_v:
-                best, best_v = acts, v
-        return best
-
-    def _value(self, b, me, depth, alpha, beta):
+    def _value(self, b, depth):
         if depth == 0 or b.winner is not None:
-            return evaluate(b, me, self.aggression)
-        maximize = b.side == me
-        ms = macros(b)
-        ms.sort(key=lambda m: evaluate(m[1], me, self.aggression), reverse=maximize)
-        v = -float("inf") if maximize else float("inf")
-        for _, s in ms[:self.width]:
-            x = self._value(s, me, depth - 1, alpha, beta)
-            if maximize:
-                v, alpha = max(v, x), max(alpha, x)
-            else:
-                v, beta = min(v, x), min(beta, x)
-            if alpha >= beta:
-                break
-        return v
+            return evaluate(b, self.side, self.aggression)
+        nexts = [advance(n, self.side) for _, n in turns(b)]
+        nexts.sort(key=lambda n: evaluate(n, self.side, self.aggression), reverse=True)
+        return max(self._value(n, depth - 1) for n in nexts[:self.width])
 
 
-def play_battle(b, agents, max_phases=200):
-    """Run a battle: agents = {side: agent}. Returns (final battle, events)."""
+def play_battle(b, planner, max_rounds=40):
+    """Heroes (side 0) by the planner, everyone else by script. Returns (final battle, events)."""
     log = []
-    while b.winner is None and b.phase <= max_phases:
-        for a in agents[b.side].choose(b):
-            b, ev = step(b, a)
-            log += ev
+    b = advance(b, planner.side, log)
+    while b.winner is None and b.round <= max_rounds:
+        for a in planner.choose(b):
+            b, ev = step(b, a, check=False)
+            log.extend(ev)
+        b = advance(b, planner.side, log)
     return b, log

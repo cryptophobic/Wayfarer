@@ -1,52 +1,26 @@
-"""Battle scenarios: teams of unit specs and random placements, shared by tools/balance.py and
-the battle screen (game/battle.py)."""
+"""Scenarios for balance runs: teams, starting attention, and seeded random placements."""
 import random
 
-from .core import ActionSpec as A, UnitSpec as U
-from .units import SPECS
+from tactics.units import KNIGHT, ROGUE, TROLL
 
-# --- experimental units (only for these runs; real ones live in tactics/units.py) -------------
-FAST = U("fast", hp=20, stamina=100, tempo=70, poise=6, actions=(A("cut", work=35, dmg=3, poise_dmg=2),))
-SLOW = U("slow", hp=20, stamina=100, tempo=35, poise=6, actions=(A("cut", work=35, dmg=3, poise_dmg=2),))
-SLOW_HEAVY = U("slow_heavy", hp=20, stamina=100, tempo=35, poise=6, actions=(
-    A("cut", work=35, dmg=3, poise_dmg=2),
-    A("crush", work=90, dmg=12, poise_dmg=6)))
-SLOW_SWEEP = U("slow_sweep", hp=20, stamina=100, tempo=35, poise=6, actions=(
-    A("cut", work=35, dmg=3, poise_dmg=2),
-    A("sweep", work=90, area="around", dmg=9, poise_dmg=6)))
-
-S = SPECS
+# name -> (heroes, enemies, {enemy index in team: hero index it starts attending to})
 SCENARIOS = {
-    # Without telegraphs, does higher Tempo simply win?
-    "tempo_1v1": ([FAST], [SLOW]),
-    "tempo_2v2": ([FAST, FAST], [SLOW, SLOW]),
-    # A slow unit with a heavy single-target blow: does it ever land against a fast one?
-    "slow_heavy": ([FAST], [SLOW_HEAVY]),
-    # The same with an area sweep (fixed cells around it)
-    "slow_sweep": ([FAST, FAST], [SLOW_SWEEP]),
-    # the current roster
-    "knight_rogue_vs_wolf_hero": ([S["knight"], S["rogue"]], [S["wolf"], S["hero"]]),
-    "knight_vs_2_rogues": ([S["knight"]], [S["rogue"], S["rogue"]]),
-    # mirrors: the only difference is who goes first
-    "mirror_hero": ([S["hero"]], [S["hero"]]),
-    "mirror_fast_2v2": ([FAST, FAST], [FAST, FAST]),
-    "mirror_knight_rogue": ([S["knight"], S["rogue"]], [S["knight"], S["rogue"]]),
-    "roster_4v4": ([S["knight"], S["hero"], S["rogue"], S["wolf"]],
-                   [S["knight"], S["hero"], S["rogue"], S["wolf"]]),
+    "knight_rogue_vs_troll": ([KNIGHT, ROGUE], [TROLL], {0: 0}),
+    "knight_vs_troll": ([KNIGHT], [TROLL], {0: 0}),
+    "rogue_vs_troll": ([ROGUE], [TROLL], {0: 0}),
 }
 
 
-def placement(team_a, team_b, seed, width=15, height=9):
+def placement(name, seed, width=15, height=9):
+    """(placements, blocked, focus) for new_battle: heroes on the left, enemies on the right,
+    a few rocks in the middle."""
+    heroes, enemies, focus = SCENARIOS[name]
     rng = random.Random(seed)
-    taken = set()
-
-    def spot(cols):
-        while True:
-            c = (rng.choice(cols), rng.randrange(height))
-            if c not in taken:
-                taken.add(c)
-                return c
-
-    units = [(s, 0, spot(range(0, 3))) for s in team_a] + [(s, 1, spot(range(12, 15))) for s in team_b]
-    blocked = {spot(range(5, 10)) for _ in range(rng.randrange(0, 7))}
-    return units, blocked
+    left = [(x, y) for x in range(0, 3) for y in range(height)]
+    right = [(x, y) for x in range(width - 3, width) for y in range(height)]
+    units = ([(s, 0, p) for s, p in zip(heroes, rng.sample(left, len(heroes)))]
+             + [(s, 1, p) for s, p in zip(enemies, rng.sample(right, len(enemies)))])
+    middle = [(x, y) for x in range(4, width - 4) for y in range(height)]
+    blocked = rng.sample(middle, rng.randint(3, 8))
+    n = len(heroes)
+    return units, blocked, {n + e: h for e, h in focus.items()}

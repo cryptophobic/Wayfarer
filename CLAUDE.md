@@ -23,9 +23,7 @@ Ideas come from two earlier projects by the user (reference only, don't import f
 .venv/bin/python tools/explore.py 42 --png x.png  # full tile map, 2880x2112
 .venv/bin/python -m game [seed] [--lang en]    # play (Ukrainian by default): arrows/WASD walk, Space talk/use/open, Q/E item, C craft, M map
 .venv/bin/python -m game 42 --shot x.png [--at-lock | --at-npc] [--keys space,down,space]  # headless screenshot; warp to the first puzzle or its hint NPC, then press keys
-.venv/bin/python -m game.battle [--scenario roster_4v4] [--agent search|greedy] [--watch|--hotseat]  # tactical battle: DualSense or keyboard
-.venv/bin/python -m game.battle --shot x.png --keys right,square,cross   # headless battle screenshot
-.venv/bin/python tools/balance.py [scenario ...] -n 100 [--agent greedy|search]  # tactical balance runs
+.venv/bin/python tools/balance.py [scenario ...] -n 100 [--depth 2] [--rules hypothesis|k=v,...] [--set troll.hp=200]  # tactical balance runs
 .venv/bin/python -m pytest -q tests            # 300 seeds, ~75 s (includes a bot playing every world)
 ```
 
@@ -56,16 +54,14 @@ The pipeline is in `worldgen/__init__.py:generate(seed)`. It is deterministic: e
 
 ## Tactical combat: `tactics/` (step 7, in progress)
 
-The current code implements the Tempo system in `tempo_system.md` (Ukrainian, the user's spec), which is **set aside for Wayfarer** and kept only as a description for a possible separate game (too chess-like after calm exploration). New rules are being decided in `RULES_HISTORY.md` §1–2 (shared Initiative queue, separate move and action); the core will be rewritten for them. `design_notes.md` §10–11 has the plan (balancing with agents, as in `~/PycharmProjects/duelab`).
+Design: `design_notes.md` §9 (combat is part of the world: lenses are the stats, battles on the world map, a companion most of the way). Rule decisions and agent findings: `RULES_HISTORY.md` (Ukrainian). The earlier Tempo system is set aside: its spec is `tempo_system.md`, its code was deleted (last in commit 700bc5d). The user's battle hypotheses live in `hypothesis/` (intuitive numbers, not binding).
 
-- `core.py`: pure and deterministic, no pygame, no randomness yet. `new_battle(placements, first=side)`, `legal(b)`, `step(b, action) -> (new battle, events)`; `step` never mutates its input (search agents rely on it). Actions are tuples: `activate/wait/pass` for the unit whose turn it is (turns go by Initiative, which defaults to Tempo; `in_line(b)`), `move/attack/area/done` inside an activation.
-- Timing: own Tempo resolves at once; when an activation ends, the other side's pending work moves on by the actor's full Tempo and finished actions resolve then, in start order. Allies never move each other on; time isn't banked. A unit with pending work can't Wait or Pass: it must be activated and carry on. A passer is out for the phase; the last in line may pass for free only if someone on its side has gone, otherwise its Tempo moves time (it must Act or Wait). Movement is 4-directional; melee and line attacks go in 8 directions. Available Stamina = base − Tempo spent this activation. One step at most goes pending; the unit stays put and stops if its cell is taken. Area hits everyone in its fixed cells except the attacker. Stagger cancels pending work and costs the next activation (minimal version, `tempo_system.md` §7).
-- `units.py`: unit specs as data (first guesses, to be tested by agents).
-- `agents.py`: reference players for balance runs. `macros(b)` lists every distinct whole activation (DFS over actions, deduplicated by state); `GreedyAgent` picks the best by `evaluate` right after it, `SearchAgent` runs minimax over macros (depth 2, width 4). `evaluate` is antisymmetric except the `aggression` policy parameter (without it nobody steps into reach and battles stall). `play_battle(b, {side: agent})`.
-- `tools/balance.py`: scenarios × random placements, both sides first; win rates with Wilson intervals and per-action started/hits/missed/interrupted. Findings and rule changes go into `RULES_HISTORY.md` (Ukrainian).
-- `tests/test_tactics.py`: every example in `tempo_system.md` as a test, plus random play (legal, deterministic, never mutates).
-- `scenarios.py`: teams for balance runs and the battle screen, `placement(team_a, team_b, seed)`.
-- `game/battle.py` (BattleScreen): the 15x9 board drawn in code (teams as numbered circles, HP and Poise bars, reachable cells, pending actions as zones/lines with the work left, targeting preview), a human against an agent (`--watch`, `--hotseat`). Input goes through logical buttons: a DualSense via SDL's game controller API (D-pad move; Square/Triangle, L2/R2 attacks 1-4; L1 pass initiative; R1 wait or end the activation; Cross confirm; Circle cancel) or the keyboard (arrows, A S D F, Q, E, Enter, Backspace). **Every action but movement asks for confirmation**; the first move or attack activates the unit whose turn it is. Strings are `BattleText` / `UkrainianBattle` in `game/text.py` (unit kinds and action names must be in both; `tests/test_battle_screen.py` checks).
+- `core.py`: pure and deterministic, frozen dataclasses, no pygame, no randomness yet. `new_battle(placements, rules, blocked, focus)`, `legal(b)`, `step(b, action) -> (new battle, events)`; `step` never mutates its input. One shared queue per round by Initiative (ties: heroes, then id). A turn has movement points (orthogonal steps) and one action: attack (melee reaches 8 neighbours, `range` is Chebyshev), dash (move again), defend/challenge. `Rules` holds the switchable rules: `opportunity` (leaving an enemy's reach draws one hit, one reaction per round), `backstab` ("attention": only if the target's `focus` is someone else; it turns the target), `guard` ("challenge": target turns to the knight, knight takes half damage until its next turn; "defend": half damage only), `dash`. A unit's focus is whom it last attacked or was turned to; it clears when that unit dies.
+- `script.py`: scripted enemies (`brute`): hit the focus (or nearest) if in reach, else walk the shortest path to it, dash if walking won't reach. Enemies are scripted, so for heroes a battle is planning, not a two-player game.
+- `agents.py`: `turns(b)` lists every distinct whole turn (DFS, keeps the visit with the most movement left); `advance(b)` plays scripted units; `Planner(depth, width)` looks ahead over its own side's turns (depth 1 = greedy, still sees the script's answers before its next turn); `evaluate`; `play_battle(b, planner)`.
+- `units.py`, `scenarios.py`: specs as data and seeded placements (`placement(name, seed) -> (units, blocked, focus)`).
+- `tools/balance.py`: scenarios × placements; hero win rate (Wilson), rounds, deaths, damage dealt/taken per unit and action, action use, target switches. Rule variants via `--rules hypothesis` or `--rules k=v,...`, spec overrides via `--set troll.initiative=12`.
+- No battle screen yet (the Tempo one was deleted with its core).
 
 ## Design rules (decided with the user; don't break them silently)
 
@@ -98,7 +94,7 @@ The current code implements the Tempo system in `tempo_system.md` (Ukrainian, th
 4. ~~Talk: NPC topic popup from facts (template sentences), directions to the tower~~ (done)
 5. ~~Journal of what you've heard; fog of war~~ (done)
 6. Later ideas: LLM rephrasing of facts in character (per language, cached per (npc, fact, lang), never new facts); sound.
-7. **Tactical combat** (`tactics/`, `tempo_system.md`): core and search agents done, first balance findings in `RULES_HISTORY.md`; battle screen done (`game/battle.py`); next: decide on the findings.
+7. **Tactical combat** (`tactics/`): skirmish core (shared Initiative queue, move + action), scripted enemies and planner agents done; first findings on knight + rogue vs troll in `RULES_HISTORY.md` §3; next: numbers and scenarios, then a battle screen.
 
 Known gaps:
 - About 16% of puzzles fall back to a `locked gate`, because there are only ~10 obstacle types. Adding item/obstacle pairs to `rules.py` reduces this.
@@ -106,7 +102,7 @@ Known gaps:
 
 ## Conventions
 
-- Talk with the user and write design docs (`design_notes.md`, `tempo_system.md`) in Ukrainian; code, comments, commit messages and this file stay in English.
+- Talk with the user and write design docs (`design_notes.md`, `RULES_HISTORY.md`, `hypothesis/`) in Ukrainian; code, comments, commit messages and this file stay in English.
 - Keep it simple and readable; this is a fun project, not an engine. Use plain functions and dataclasses, and no Protocol for every class.
 - Use dataclasses for data, keep the rules as data in `rules.py`, and keep randomness seeded.
 - Show visual changes by rendering a PNG headlessly (`tools/view.py --png`) and looking at it.
