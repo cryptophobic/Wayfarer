@@ -2,6 +2,7 @@
 
     .venv/bin/python tools/balance.py                                  # every scenario, greedy
     .venv/bin/python tools/balance.py knight_rogue_vs_troll -n 50 --depth 2
+    .venv/bin/python tools/balance.py knight_rogue_vs_troll -n 20 --mcts 300   # Monte Carlo tree search
     .venv/bin/python tools/balance.py hypothesis                       # the rules as first imagined
     .venv/bin/python tools/balance.py --rules opportunity=0,unseen=any --set troll.initiative=12
 
@@ -19,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from tactics.agents import Planner, play_battle  # noqa: E402
+from tactics.mcts import MCTS  # noqa: E402
 from tactics.config import build, load, parse_rules  # noqa: E402
 
 
@@ -32,13 +34,14 @@ def wilson(k, n, z=1.96):
     return max(0.0, c - h), min(1.0, c + h)
 
 
-def run(cfg, name, n, depth, width, rules, sets, max_rounds):
+def run(cfg, name, n, depth, width, mcts, rules, sets, max_rounds):
     wins, rounds = Counter(), []
     deaths, used, dealt, taken, switches = Counter(), Counter(), Counter(), Counter(), []
     for seed in range(n):
         b = build(cfg, name, seed, rules, sets)
         kind = {u.id: u.spec.kind for u in b.units}
-        f, log = play_battle(b, Planner(depth, width), max_rounds)
+        agent = MCTS(mcts, seed=seed) if mcts else Planner(depth, width)
+        f, log = play_battle(b, agent, max_rounds)
         wins[f.winner] += 1
         rounds.append(f.round)
         sw = 0
@@ -58,7 +61,8 @@ def run(cfg, name, n, depth, width, rules, sets, max_rounds):
                 sw += 1
         switches.append(sw)
 
-    print(f"\n== {name}  ({n} placements, planner depth {depth})  rules: {b.rules}"
+    who = f"MCTS {mcts} iterations" if mcts else f"planner depth {depth}"
+    print(f"\n== {name}  ({n} placements, {who})  rules: {b.rules}"
           + (f"  set: {','.join(sets)}" if sets else ""))
     lo, hi = wilson(wins[0], n)
     print(f"  heroes win {wins[0] / n:4.0%} [{lo:.0%}-{hi:.0%}]   lose {wins[1] / n:4.0%}"
@@ -79,6 +83,7 @@ def main():
     ap.add_argument("scenarios", nargs="*", default=list(cfg.scenarios))
     ap.add_argument("-n", type=int, default=100, help="placements")
     ap.add_argument("--depth", type=int, default=1, help="planner depth in own turns (1 = greedy)")
+    ap.add_argument("--mcts", type=int, default=0, help="use MCTS with this many iterations per turn")
     ap.add_argument("--width", type=int, default=5)
     ap.add_argument("--rules", default="", help="on top of the scenario's: opportunity=0,unseen=any,dash=0")
     ap.add_argument("--set", default="", help="unit overrides: troll.initiative=12,rogue.hp=50")
@@ -87,7 +92,7 @@ def main():
     rules = parse_rules(args.rules)
     sets = [s for s in args.set.split(",") if s]
     for name in args.scenarios:
-        run(cfg, name, args.n, args.depth, args.width, rules, sets, args.max_rounds)
+        run(cfg, name, args.n, args.depth, args.width, args.mcts, rules, sets, args.max_rounds)
 
 
 if __name__ == "__main__":

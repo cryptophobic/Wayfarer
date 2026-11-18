@@ -8,10 +8,15 @@ that feels good, then teach an enemy (RL) to behave like that depending on circu
   ability if it's in reach; otherwise walk the shortest path towards it, dashing if walking alone
   won't get there. It ignores opportunity attacks.
 - guard: stay put; hit the strongest-hitting enemy in reach (for watchmen and turrets).
+- tactician: a hero's rule of thumb, built on effects rather than names (MCTS rollouts use it):
+  if an enemy is looking at an ally and you can turn it to yourself, do; else hit the hardest you
+  can reach (a blow from behind first, being the strongest); else walk like the brute.
 """
 from collections import deque
 
 from tactics.core import DIRS, can_use, dist, free
+
+STEPS = tuple(DIRS.values())
 
 
 def target_of(b, u):
@@ -23,16 +28,20 @@ def target_of(b, u):
 
 def distances(b, u, t, reach):
     """Steps from every cell to a cell within `reach` of t, walking around units and walls."""
-    goals = [(x, y) for x in range(b.width) for y in range(b.height)
-             if dist((x, y), t.pos) <= reach and ((x, y) == u.pos or free(b, (x, y)))]
-    d = {g: 0 for g in goals}
+    taken = set(b.blocked) | {x.pos for x in b.units if x.id != u.id}
+    w, h = b.width, b.height
+    tx, ty = t.pos
+    goals = [(x, y) for x in range(max(0, tx - reach), min(w, tx + reach + 1))
+             for y in range(max(0, ty - reach), min(h, ty + reach + 1)) if (x, y) not in taken]
+    d = dict.fromkeys(goals, 0)
     todo = deque(goals)
     while todo:
         c = todo.popleft()
-        for dx, dy in DIRS.values():
+        nd = d[c] + 1
+        for dx, dy in STEPS:
             n = (c[0] + dx, c[1] + dy)
-            if n not in d and (n == u.pos or free(b, n)):
-                d[n] = d[c] + 1
+            if n not in d and 0 <= n[0] < w and 0 <= n[1] < h and n not in taken:
+                d[n] = nd
                 todo.append(n)
     return d
 
@@ -73,4 +82,21 @@ def guard(b):
     return ("end",)
 
 
-SCRIPTS = {"brute": brute, "guard": guard}
+def tactician(b):
+    u = b.active
+    if not b.acted:
+        for a in u.spec.abilities:
+            if a.turns and not a.damage:
+                for e in b.units:
+                    if (e.side != u.side and e.focus not in (None, u.id) and b.unit(e.focus)
+                            and b.unit(e.focus).side == u.side and can_use(b, u, a, e)):
+                        return ("use", a.name, e.id)
+        options = [(a.damage, -e.id, a, e) for e in b.units if e.side != u.side
+                   for a in [_strongest_on(b, u, e)] if a]
+        if options:
+            _, _, a, e = max(options, key=lambda o: o[:2])
+            return ("use", a.name, e.id)
+    return brute(b)
+
+
+SCRIPTS = {"brute": brute, "guard": guard, "tactician": tactician}

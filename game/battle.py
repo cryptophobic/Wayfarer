@@ -1,7 +1,7 @@
 """Tactical battle screen: a scenario from tactics/data/ played by you, or watched (planner).
 
     .venv/bin/python -m game.battle [--scenario knight_rogue_vs_troll] [--seed 0]
-                                    [--watch | --ai rogue] [--depth 1] [--lang en]
+                                    [--watch | --ai rogue] [--depth 1 | --mcts 300] [--lang en]
     .venv/bin/python -m game.battle --shot x.png --keys right,square,cross   # headless picture
 
 Units with a `script` (the troll) are played by it; you play the others (--watch: the planner
@@ -25,6 +25,7 @@ from collections import deque
 import pygame
 
 from tactics.agents import Planner, scripted_action
+from tactics.mcts import MCTS
 from tactics.config import build, load
 from tactics.core import DIRS, dist, free, legal, step
 
@@ -61,10 +62,10 @@ AGENT_STEP = 0.25                                  # seconds between a planner's
 
 
 class BattleScreen:
-    def __init__(self, scenario, seed=0, watch=False, ai=(), depth=1, lang=DEFAULT):
+    def __init__(self, scenario, seed=0, watch=False, ai=(), depth=1, lang=DEFAULT, mcts=0):
         self.t = BATTLE_LANGUAGES[lang]()
         self.scenario, self.watch, self.ai = scenario, watch, set(ai)
-        self.planner = Planner(depth)
+        self.planner = MCTS(mcts, seed=seed) if mcts else Planner(depth)
         self.cfg = load()
         self.new(seed)
 
@@ -468,6 +469,7 @@ def main():
     ap.add_argument("--watch", action="store_true", help="the planner plays every unscripted unit")
     ap.add_argument("--ai", default="", help="unit kinds the planner plays, e.g. rogue")
     ap.add_argument("--depth", type=int, default=1, help="planner depth (1 = greedy)")
+    ap.add_argument("--mcts", type=int, default=0, help="MCTS iterations per turn instead of the planner")
     ap.add_argument("--lang", default=DEFAULT)
     ap.add_argument("--shot", help="save a screenshot after --keys and exit (headless)")
     ap.add_argument("--keys", default="", help="buttons to press first, e.g. right,square,cross")
@@ -480,7 +482,7 @@ def main():
     pygame.display.set_caption("Wayfarer: battle")
     fonts = (pygame.font.Font(None, 40), pygame.font.Font(None, 30), pygame.font.Font(None, 24))
     game = BattleScreen(args.scenario, args.seed, args.watch, filter(None, args.ai.split(",")),
-                        args.depth, args.lang)
+                        args.depth, args.lang, args.mcts)
 
     if args.shot:
         game.update(0, instant=True)

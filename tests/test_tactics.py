@@ -182,3 +182,24 @@ def test_config_typos_are_errors(tmp_path):
 
 
 from tactics.config import DATA as CFG_DIR  # noqa: E402
+
+
+def test_mcts_is_seeded_and_finishes_a_battle():
+    from tactics.mcts import MCTS
+    b = build(CFG, "duel_close", 0)
+    f1, log1 = play_battle(b, MCTS(30, seed=1))
+    f2, log2 = play_battle(b, MCTS(30, seed=1))
+    assert f1.winner is not None and log1 == log2
+
+
+def test_mcts_takes_a_winning_blow():
+    """One hit left on the troll: any search worth its name finishes it now."""
+    from dataclasses import replace
+    from tactics.mcts import MCTS
+    b = build(CFG, "duel_close", 0)                        # rogue first, troll next to the knight
+    b = replace(b, units=tuple(replace(u, hp=5) if u.spec.kind == "troll" else u for u in b.units))
+    path = MCTS(40, seed=0).choose(b)
+    after = b
+    for a in path:
+        after, _ = step(after, a)
+    assert after.winner == 0

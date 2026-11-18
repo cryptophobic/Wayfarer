@@ -21,7 +21,16 @@ when that unit dies. Units with a `script` are played by tactics/script.py.
 `step(b, action)` returns (new battle, events) and never mutates `b`. Actions:
 ("move", dir), ("dash",), ("use", ability, target_id), ("end",).
 """
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, replace as _slow_replace  # noqa: F401
+
+
+def replace(obj, **changes):
+    """dataclasses.replace for our frozen dataclasses, several times faster: copy the fields and
+    override some. No __post_init__ or validation runs, which none of them have."""
+    new = object.__new__(obj.__class__)
+    new.__dict__.update(obj.__dict__)
+    new.__dict__.update(changes)
+    return new
 
 DIRS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
 
@@ -41,8 +50,10 @@ class Ability:
         return self.damage > 0 and self.range == 1 and self.target == "enemy" and not self.requires
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class UnitSpec:
+    # compared and hashed by identity: specs are shared and never change, and hashing every
+    # ability on every state comparison made search several times slower
     kind: str
     hp: int
     move: int
