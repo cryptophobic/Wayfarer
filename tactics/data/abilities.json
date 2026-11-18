@@ -1,25 +1,25 @@
 {
   "sword": {
     "name": {"uk": "меч", "en": "sword"},
-    "damage": 18
+    "damage": 2
   },
   "club": {
     "name": {"uk": "дубина", "en": "club"},
-    "damage": 22
+    "damage": 2
   },
   "bow": {
     "name": {"uk": "лук", "en": "bow"},
-    "damage": 8,
+    "damage": 1,
     "range": 5
   },
   "dagger": {
     "name": {"uk": "кинджал", "en": "dagger"},
-    "damage": 10
+    "damage": 1
   },
   "backstab": {
     "name": {"uk": "удар у спину", "en": "backstab"},
     "about": "Only from the cell right behind the target; knowing its weak spots, also from the rear diagonals for 3/4 damage. The target turns to the rogue.",
-    "damage": 32,
+    "damage": 4,
     "requires": "behind",
     "weak_spot": 0.75,
     "turns": true

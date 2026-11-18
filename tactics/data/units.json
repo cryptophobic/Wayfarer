@@ -1,14 +1,14 @@
 {
   "knight": {
     "name": {"uk": "Лицар", "en": "Knight"},
-    "hp": 100,
+    "hp": 8,
     "move": 3,
     "initiative": 10,
     "abilities": ["sword", "challenge"]
   },
   "rogue": {
     "name": {"uk": "Розбійник", "en": "Rogue"},
-    "hp": 45,
+    "hp": 3,
     "move": 5,
     "initiative": 15,
     "abilities": ["bow", "backstab", "dagger"]
@@ -16,7 +16,7 @@
   "troll": {
     "name": {"uk": "Троль", "en": "Troll"},
     "about": "Scripted: goes for whoever it is looking at.",
-    "hp": 160,
+    "hp": 16,
     "move": 3,
     "initiative": 8,
     "abilities": ["club"],

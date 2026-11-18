@@ -50,7 +50,7 @@ def test_round_ends_after_everyone_has_gone():
 def test_leaving_reach_draws_an_opportunity_attack_once_per_round():
     b = battle((ROGUE, 0, (5, 5)), (TROLL, 1, (6, 5)))
     b, ev = step(b, ("move", "left"))
-    assert ("opportunity", 1, "club", 0, 22) in ev
+    assert ("opportunity", 1, "club", 0, 2) in ev
     assert b.unit(1).reaction is False
     b, _ = step(b, ("move", "right"))                      # back in reach, then out again
     b, _ = step(b, ("move", "up"))
@@ -88,7 +88,7 @@ def test_backstab_only_from_right_behind_and_it_turns_the_target():
         assert (("use", "backstab", 2) in legal(b)) == ok, cell
     b = battle((ROGUE, 0, (7, 4)), (KNIGHT, 0, (5, 4)), (TROLL, 1, (6, 4)), focus={2: 1})
     b, ev = step(b, ("use", "backstab", 2))
-    assert ("hit", 0, "backstab", 2, 32) in ev and ("turned", 2, 0) in ev
+    assert ("hit", 0, "backstab", 2, 4) in ev and ("turned", 2, 0) in ev
     assert b.unit(2).focus == 0 and b.unit(2).facing == (1, 0)   # now it looks at the rogue
     anywhere = battle((ROGUE, 0, (6, 3)), (TROLL, 1, (6, 4)), focus={1: 0}, rules=Rules(behind="any"))
     assert ("use", "backstab", 1) in legal(anywhere)
@@ -99,7 +99,7 @@ def test_knowing_the_weak_spots_opens_the_rear_diagonals_for_three_quarters():
     b = battle((sly, 0, (7, 5)), (KNIGHT, 0, (5, 4)), (TROLL, 1, (6, 4)), focus={2: 1})
     assert ("use", "backstab", 2) in legal(b)
     _, ev = step(b, ("use", "backstab", 2))
-    assert ("hit", 0, "backstab", 2, 24) in ev
+    assert ("hit", 0, "backstab", 2, 3) in ev
     side = battle((sly, 0, (6, 5)), (KNIGHT, 0, (5, 4)), (TROLL, 1, (6, 4)), focus={2: 1})
     assert ("use", "backstab", 2) not in legal(side)         # the flank is not the back
 
@@ -112,7 +112,7 @@ def test_challenge_turns_the_target_and_halves_damage_until_the_knights_next_tur
     b, _ = step(b, ("move", "left"))
     b, _ = step(b, ("move", "left"))
     b, ev = step(b, ("use", "club", 0))
-    assert ("hit", 1, "club", 0, 11) in ev
+    assert ("hit", 1, "club", 0, 1) in ev
     b, _ = step(b, ("end",))
     assert not b.unit(0).guarded                           # wears off at its own turn
     far = battle((KNIGHT, 0, (0, 0)), (TROLL, 1, (8, 5)))
@@ -128,7 +128,7 @@ def test_defend_is_on_yourself():
 
 
 def test_death_ends_the_battle_and_clears_attention():
-    weak = plain("weak", 5, 1)
+    weak = plain("weak", 2, 1)
     b = battle((KNIGHT, 0, (5, 5)), (weak, 1, (6, 5)), (TROLL, 1, (12, 5)), focus={2: 0})
     b, ev = step(b, ("use", "sword", 1))
     assert ("died", 1) in ev and b.winner is None and 1 not in b.queue
@@ -223,7 +223,7 @@ def test_mcts_takes_a_winning_blow():
     from dataclasses import replace
     from tactics.mcts import MCTS
     b = build(CFG, "duel_close", 0)                        # rogue first, troll next to the knight
-    b = replace(b, units=tuple(replace(u, hp=5) if u.spec.kind == "troll" else u for u in b.units))
+    b = replace(b, units=tuple(replace(u, hp=1) if u.spec.kind == "troll" else u for u in b.units))
     path = MCTS(40, seed=0).choose(b)
     after = b
     for a in path:

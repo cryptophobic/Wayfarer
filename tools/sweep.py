@@ -1,0 +1,237 @@
+"""Overnight parameter sweep (RULES_HISTORY.md §4 and §6, stage 2).
+
+    .venv/bin/python tools/sweep.py --preset smoke --out runs/smoke      # a few minutes
+    caffeinate -i .venv/bin/python tools/sweep.py --preset night --out runs/night
+    .venv/bin/python tools/sweep.py --report runs/night                  # rewrite report.md only
+
+Numbers, enemy behaviour and turn order are all variables. Every config of the grid is a set of
+overrides on tactics/data/*.json ("troll.hp" changes a unit, "club.damage" an ability) for the
+scenario `knight_rogue_vs_troll`. Three stages, each on all cores:
+
+  A  weak player (greedy, guessing the enemy script) on every config: a cheap first look.
+  B  strong honest player (2 turns ahead, guessing) on configs picked from A: where the weak
+     player wins sometimes but not always, spread over every (script, initiative) pair.
+  C  the ladder for the best of B: the exploit finder (2 turns ahead, knows the script) and MCTS.
+
+Goals (for the strong honest player, B): heroes win 80-95%; 6-10 rounds; a win costs a teammate
+in 20-50% of wins; every hero ability is used. The ladder (C): the weak player wins clearly less
+than the strong one, the exploit finder no less. `distance` = how far a config is from the goals
+(0 = all met). Results go to <out>/A.jsonl, B.jsonl, C.jsonl as they come, so a stopped run
+resumes where it left off; <out>/report.md is rewritten after every stage.
+"""
+import argparse
+import hashlib
+import itertools
+import json
+import os
+import sys
+import time
+from collections import Counter, defaultdict
+from dataclasses import replace
+from multiprocessing import Pool
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from tactics.agents import Planner, play_battle  # noqa: E402
+from tactics.config import Config, build, load  # noqa: E402
+from tactics.mcts import MCTS  # noqa: E402
+from tactics.script import GUESSES  # noqa: E402
+
+SCENARIO = "knight_rogue_vs_troll"
+PRESETS = {
+    "smoke": dict(grid={"troll.hp": [12, 16], "troll.initiative": [8, 12],
+                        "troll.script": ["brute", "steady"]},
+                  n=(4, 2, 2), b_max=4, c_max=2),
+    "night": dict(grid={"troll.hp": [10, 12, 14, 16, 18, 20, 22, 24],
+                        "club.damage": [1, 2, 3],
+                        "troll.move": [2, 3, 4],
+                        "troll.initiative": [8, 12, 16],
+                        "troll.script": ["brute", "steady", "finisher", "nearest", "weakest"],
+                        "knight.hp": [6, 8, 10],
+                        "rogue.hp": [2, 3, 4]},
+                  n=(12, 10, 10), b_max=600, c_max=60),
+}
+GOALS = {"win": (0.80, 0.95), "rounds": (6.0, 10.0), "costly": (0.20, 0.50)}
+HERO_ABILITIES = (("knight", "sword"), ("knight", "challenge"), ("rogue", "backstab"),
+                  ("rogue", "dagger"), ("rogue", "bow"))
+AGENTS = {
+    "weak": lambda seed: Planner(1, guesses=GUESSES),
+    "strong": lambda seed: Planner(2, guesses=GUESSES),
+    "exploit": lambda seed: Planner(2),
+    "mcts": lambda seed: MCTS(300, seed=seed, guesses=GUESSES),
+}
+MAX_ROUNDS = 30
+
+_BASE = None
+
+
+def configure(base, params):
+    """A Config with the overrides applied: 'unit.field' for units, 'ability.field' for abilities."""
+    abilities, units = dict(base.abilities), {k: dict(v) for k, v in base.units.items()}
+    for key, value in params.items():
+        name, field = key.split(".")
+        if name in abilities:
+            abilities[name] = replace(abilities[name], **{field: value})
+        elif name in units:
+            units[name][field] = value
+        else:
+            raise ValueError(f"unknown unit or ability in {key!r}")
+    return Config(abilities, units, base.scenarios, base.names)
+
+
+def config_id(params):
+    return hashlib.sha1(json.dumps(params, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def play(task):
+    """One config, one agent, n placements: the summary of those battles."""
+    global _BASE
+    if _BASE is None:
+        _BASE = load()
+    params, agent, n = task
+    cfg = configure(_BASE, params)
+    wins, costly, rounds, unfinished = 0, 0, [], 0
+    used, taken = Counter(), Counter()
+    for seed in range(n):
+        b = build(cfg, SCENARIO, seed)
+        kind = {u.id: u.spec.kind for u in b.units}
+        f, log = play_battle(b, AGENTS[agent](seed), MAX_ROUNDS)
+        rounds.append(f.round)
+        dead = {kind[e[1]] for e in log if e[0] == "died"}
+        if f.winner == 0:
+            wins += 1
+            costly += bool(dead & {"knight", "rogue"})
+        elif f.winner is None:
+            unfinished += 1
+        for e in log:
+            if e[0] == "used":
+                used[f"{kind[e[1]]}.{e[2]}"] += 1
+            elif e[0] in ("hit", "opportunity"):
+                taken[kind[e[3]]] += e[4]
+    return {"id": config_id(params), "params": params, "agent": agent, "n": n,
+            "win": wins / n, "costly": costly / wins if wins else 0.0,
+            "rounds": sum(rounds) / n, "unfinished": unfinished / n,
+            "used": {k: v / n for k, v in used.items()}, "taken": {k: v / n for k, v in taken.items()}}
+
+
+def distance(r):
+    """How far a strong player's result is from the goals; 0 means every goal is met."""
+    d = 0.0
+    for key, (lo, hi) in GOALS.items():
+        v = r[key]
+        d += max(0.0, lo - v, v - hi) / (hi - lo)
+    for kind, ability in HERO_ABILITIES:
+        d += max(0.0, 0.3 - r["used"].get(f"{kind}.{ability}", 0.0))
+    return round(d, 3)
+
+
+def read(path):
+    out = {}
+    if path.exists():
+        for line in path.read_text().splitlines():
+            r = json.loads(line)
+            out[(r["id"], r["agent"])] = r
+    return out
+
+
+def run_stage(name, tasks, path, workers):
+    done = read(path)
+    todo = [t for t in tasks if (config_id(t[0]), t[1]) not in done]
+    print(f"stage {name}: {len(tasks)} tasks, {len(tasks) - len(todo)} already done", flush=True)
+    if todo:
+        start = time.time()
+        with Pool(workers) as pool, path.open("a") as f:
+            for i, r in enumerate(pool.imap_unordered(play, todo, chunksize=1), 1):
+                f.write(json.dumps(r) + "\n")
+                f.flush()
+                done[(r["id"], r["agent"])] = r
+                if i % 25 == 0 or i == len(todo):
+                    el = time.time() - start
+                    print(f"  {name}: {i}/{len(todo)}  {el / 60:.0f} min, about "
+                          f"{el / i * (len(todo) - i) / 60:.0f} min left", flush=True)
+    return done
+
+
+def pick_for_b(a_results, b_max):
+    """Configs where the weak player wins sometimes but not always, spread evenly over every
+    (script, initiative) pair, closest to a coin flip first."""
+    groups = defaultdict(list)
+    for r in a_results:
+        if 0.2 <= r["win"] <= 0.9 and 4 <= r["rounds"] <= 14:
+            p = r["params"]
+            groups[p.get("troll.script"), p.get("troll.initiative")].append(r)
+    for g in groups.values():
+        g.sort(key=lambda r: abs(r["win"] - 0.55))
+    picked = []
+    for i in itertools.count():
+        layer = [g[i] for g in groups.values() if i < len(g)]
+        if not layer or len(picked) >= b_max:
+            break
+        picked += layer[:b_max - len(picked)]
+    return picked
+
+
+def report(out, preset):
+    A, B, C = (read(out / f"{s}.jsonl") for s in "ABC")
+    by_id = defaultdict(dict)
+    for res in (A, B, C):
+        for (cid, agent), r in res.items():
+            by_id[cid][agent] = r
+    rows = [(distance(v["strong"]), cid, v) for cid, v in by_id.items() if "strong" in v]
+    rows.sort(key=lambda x: x[0])
+    lines = [f"# Sweep report: {out.name}", "",
+             f"Scenario `{SCENARIO}`, preset `{preset}`. Configs: A {len(A)}, B {len(B)}, "
+             f"C {len(C) // 2 if C else 0}.", "",
+             "Goals for the strong honest player (2 turns ahead, guessing the script): "
+             "win 80-95%, 6-10 rounds, a teammate lost in 20-50% of wins, every hero ability used. "
+             "`dist` 0 = all met.", "",
+             "| dist | params | weak win | strong win | rounds | costly wins | exploit win | MCTS win |",
+             "|---|---|---|---|---|---|---|---|"]
+    for d, cid, v in rows[:30]:
+        p = ", ".join(f"{k}={x}" for k, x in sorted(v["strong"]["params"].items()))
+        s = v["strong"]
+        cell = lambda agent: f"{v[agent]['win']:.0%}" if agent in v else "-"
+        lines.append(f"| {d} | {p} | {cell('weak')} | {s['win']:.0%} | {s['rounds']:.1f} | "
+                     f"{s['costly']:.0%} | {cell('exploit')} | {cell('mcts')} |")
+    good = [v["strong"]["params"] for d, _, v in rows if d == 0]
+    lines += ["", f"Configs meeting every goal: {len(good)} of {len(rows)} tried by the strong player."]
+    if good:
+        lines += ["", "How often each value appears among them:", ""]
+        for key in sorted(good[0]):
+            counts = Counter(p[key] for p in good)
+            lines.append(f"- {key}: " + ", ".join(f"{k} x{c}" for k, c in sorted(counts.items(), key=str)))
+    (out / "report.md").write_text("\n".join(lines) + "\n")
+    print(f"report: {out / 'report.md'} ({len(good)} configs meet every goal)")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--preset", default="smoke", choices=PRESETS)
+    ap.add_argument("--out", default="runs/smoke")
+    ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
+    ap.add_argument("--report", metavar="DIR", help="only rewrite the report of a run")
+    args = ap.parse_args()
+    if args.report:
+        return report(Path(args.report), "?")
+    pre = PRESETS[args.preset]
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    keys = sorted(pre["grid"])
+    grid = [dict(zip(keys, vals)) for vals in itertools.product(*(pre["grid"][k] for k in keys))]
+    na, nb, nc = pre["n"]
+    print(f"{len(grid)} configs, {args.workers} workers", flush=True)
+
+    A = run_stage("A", [(p, "weak", na) for p in grid], out / "A.jsonl", args.workers)
+    report(out, args.preset)
+    chosen = pick_for_b([r for (cid, ag), r in A.items() if ag == "weak"], pre["b_max"])
+    B = run_stage("B", [(r["params"], "strong", nb) for r in chosen], out / "B.jsonl", args.workers)
+    report(out, args.preset)
+    best = sorted((r for r in B.values()), key=distance)[:pre["c_max"]]
+    tasks = [(r["params"], agent, nc) for r in best for agent in ("exploit", "mcts")]
+    run_stage("C", tasks, out / "C.jsonl", args.workers)
+    report(out, args.preset)
+
+
+if __name__ == "__main__":
+    main()
