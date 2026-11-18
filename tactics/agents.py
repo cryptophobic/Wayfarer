@@ -6,13 +6,21 @@ planner looks ahead over whole turns of its own side, with the scripts answering
 each intermediate state only the visit with the most movement left). `advance(b)` plays scripted
 units until an unscripted unit's turn or the end. `Planner(depth, width)` picks the turn whose
 outcome after `depth` own turns evaluates best, keeping the `width` best at each level.
+
+Not knowing the enemy's script (RULES_HISTORY.md §6, stage 1): with `guesses` (script names, e.g.
+script.GUESSES) the planner doesn't use the enemies' real scripts in its head. It looks at every
+candidate turn under each guess (keeping the same guess down that line: one hypothesis of how
+the enemy behaves) and scores it `blend` x the worst guess + (1 - blend) x the average. The real
+enemies still play their own scripts. Without guesses it knows the scripts exactly, which lets
+it exploit a particular script's holes.
 """
 from tactics.core import legal, step
 from tactics.script import SCRIPTS
 
 
-def scripted_action(b):
-    return SCRIPTS[b.active.spec.script](b)
+def scripted_action(b, guess=None):
+    """The active scripted unit's action: by its own script, or by `guess` if given."""
+    return SCRIPTS[guess or b.active.spec.script](b)
 
 
 def turns(b, limit=20000):
@@ -38,9 +46,9 @@ def _key(b):
     return (b.units, b.queue, b.round, b.winner)
 
 
-def advance(b, log=None):
+def advance(b, log=None, guess=None):
     while b.winner is None and b.active.spec.script is not None:
-        b, ev = step(b, scripted_action(b), check=False)
+        b, ev = step(b, scripted_action(b, guess), check=False)
         if log is not None:
             log.extend(ev)
     return b
@@ -62,23 +70,29 @@ def evaluate(b, side=0, aggression=1.0):
 
 
 class Planner:
-    def __init__(self, depth=1, width=5, side=0, aggression=1.0):
+    def __init__(self, depth=1, width=5, side=0, aggression=1.0, guesses=None, blend=0.5):
         self.depth, self.width, self.side, self.aggression = depth, width, side, aggression
+        self.guesses, self.blend = tuple(guesses or (None,)), blend
 
     def choose(self, b):
         """The actions of the best whole turn for the active unit."""
-        options = [(p, advance(n)) for p, n in turns(b)]
+        options = turns(b)
         if self.depth > 1:                      # keep the search affordable: best few by eye first
-            options.sort(key=lambda o: evaluate(o[1], self.side, self.aggression), reverse=True)
+            options.sort(key=lambda o: sum(evaluate(advance(o[1], guess=g), self.side, self.aggression)
+                                           for g in self.guesses), reverse=True)
             options = options[:3 * self.width]
-        return max(options, key=lambda o: self._value(o[1], self.depth - 1))[0]
+        return max(options, key=lambda o: self._score(o[1]))[0]
 
-    def _value(self, b, depth):
+    def _score(self, n):
+        values = [self._value(advance(n, guess=g), self.depth - 1, g) for g in self.guesses]
+        return self.blend * min(values) + (1 - self.blend) * sum(values) / len(values)
+
+    def _value(self, b, depth, guess):
         if depth == 0 or b.winner is not None:
             return evaluate(b, self.side, self.aggression)
-        nexts = [advance(n) for _, n in turns(b)]
+        nexts = [advance(n, guess=guess) for _, n in turns(b)]
         nexts.sort(key=lambda n: evaluate(n, self.side, self.aggression), reverse=True)
-        return max(self._value(n, depth - 1) for n in nexts[:self.width])
+        return max(self._value(n, depth - 1, guess) for n in nexts[:self.width])
 
 
 def play_battle(b, planner, max_rounds=40):

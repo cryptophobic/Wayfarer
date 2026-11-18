@@ -20,6 +20,9 @@ the battle and prefer the turn after which the heroes win more often and lose le
   standing and 0.2 for their health; a loss or an unfinished battle is worth up to 0.3 for
   damage done to the enemies (so losing while fighting beats losing while running).
 - The move is the most visited child of the root. Seeded, so a battle replays the same way.
+- With `guesses` (script names) it doesn't know the enemies' scripts: each expansion and each
+  rollout picks one guess at random for how the enemies behave. The tree is then only reused if
+  the real enemies did what that branch assumed.
 """
 import math
 import random
@@ -39,9 +42,11 @@ class Node:
 
 
 class MCTS:
-    def __init__(self, iterations=300, c=0.7, widen=2.0, horizon=20, explore=0.2, seed=0, side=0):
+    def __init__(self, iterations=300, c=0.7, widen=2.0, horizon=20, explore=0.2, seed=0, side=0,
+                 guesses=None):
         self.iterations, self.c, self.widen = iterations, c, widen
         self.horizon, self.explore, self.side = horizon, explore, side
+        self.guesses = tuple(guesses) if guesses else None
         self.rng = random.Random(seed)
 
     def choose(self, b):
@@ -85,20 +90,24 @@ class MCTS:
         room = 1 + int(self.widen * math.sqrt(node.visits))
         if node.pending and len(node.children) < room:
             path, nb = node.pending.pop(0)
-            child = Node(advance(nb), path)
+            child = Node(advance(nb, guess=self._guess()), path)
             node.children.append(child)
             return child
         if not node.children:                             # nothing to try: a leaf
             return node
         return None
 
+    def _guess(self):
+        return self.rng.choice(self.guesses) if self.guesses else None
+
     def _rollout(self, b):
         stop = b.round + self.horizon
         rng = self.rng
+        guess = self._guess()
         while b.winner is None and b.round < stop:
             u = b.active
             if u.spec.script is not None:
-                a = SCRIPTS[u.spec.script](b)
+                a = SCRIPTS[guess or u.spec.script](b)
             elif rng.random() < self.explore:
                 a = rng.choice(legal(b))
             else:

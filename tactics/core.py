@@ -6,21 +6,29 @@ or a dash (the move again). Abilities are data (tactics/data/abilities.json), ea
 
 - damage N to the target (halved, rounded up, if the target is guarded);
 - requires "unseen": only against a target whose attention (`focus`) is on someone else;
-- turns: the target turns its attention to the user;
+- requires "behind": only from the cell right behind the target (see facing below); if the user
+  knows the target's weak spots (`knows` lists unit kinds), also from the two rear diagonals,
+  for `weak_spot` x damage (rounded down);
+- turns: the target turns its attention (and its face) to the user;
 - guard: the user takes half damage until its next turn.
 
 Rules that are being compared live in `Rules` so balance runs can switch them:
 - opportunity: stepping out of an enemy's melee reach (8 neighbours) lets it hit you once with
   its strongest plain melee ability; one reaction per unit per round, refreshed at its own turn.
 - unseen "attention" (as above) or "any" (the requirement is ignored).
+- behind "facing" (as above) or "any" (any adjacent cell will do).
 - dash: whether dashing is allowed.
 
 A unit attends to whomever it last used an ability on, or who turned it; the attention clears
-when that unit dies. Units with a `script` are played by tactics/script.py.
+when that unit dies. Facing (one of 8 directions) follows what a unit does on its own turn: a
+step faces the way it went, an ability faces the target, and at the end of its turn it faces whom
+it attends to. Between its turns it keeps looking that way, unless something turns it (a
+challenge, a blow from behind); a quick opportunity hit doesn't turn it. Units with a `script` are played by tactics/script.py.
 
 `step(b, action)` returns (new battle, events) and never mutates `b`. Actions:
 ("move", dir), ("dash",), ("use", ability, target_id), ("end",).
 """
+import math
 from dataclasses import dataclass, replace as _slow_replace  # noqa: F401
 
 
@@ -32,7 +40,26 @@ def replace(obj, **changes):
     new.__dict__.update(changes)
     return new
 
+
 DIRS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
+RING = ((0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1))   # clockwise
+
+
+def facing_to(a, b):
+    """The one of 8 directions closest to the line from cell a to cell b."""
+    if a == b:
+        return (0, 1)
+    angle = math.atan2(b[1] - a[1], b[0] - a[0])            # y grows downwards
+    k = round(angle / (math.pi / 4)) % 8                    # 0 = right, 2 = down
+    return RING[(k + 2) % 8]
+
+
+def rear(target):
+    """(cell right behind, the two rear diagonal cells) of a unit, by its facing."""
+    i = RING.index(target.facing)
+    x, y = target.pos
+    cell = lambda d: (x + d[0], y + d[1])
+    return cell(RING[(i + 4) % 8]), (cell(RING[(i + 3) % 8]), cell(RING[(i + 5) % 8]))
 
 
 @dataclass(frozen=True)
@@ -41,7 +68,8 @@ class Ability:
     damage: int = 0
     range: int = 1                       # Chebyshev distance; 1 = melee, 8 directions
     target: str = "enemy"                # "enemy" | "self"
-    requires: str | None = None          # "unseen"
+    requires: str | None = None          # "unseen" | "behind"
+    weak_spot: float = 0.0               # "behind": damage factor from the rear diagonals if known
     turns: bool = False
     guard: bool = False
 
@@ -60,6 +88,7 @@ class UnitSpec:
     initiative: int
     abilities: tuple
     script: str | None = None            # None: played by a person or a planner
+    knows: tuple = ()                    # unit kinds whose weak spots it knows
 
     def ability(self, name):
         return next(a for a in self.abilities if a.name == name)
@@ -69,6 +98,7 @@ class UnitSpec:
 class Rules:
     opportunity: bool = True
     unseen: str = "attention"            # "attention" | "any"
+    behind: str = "facing"               # "facing" | "any"
     dash: bool = True
 
 
@@ -80,6 +110,7 @@ class Unit:
     pos: tuple
     hp: int
     focus: int | None = None             # whom this unit is attending to
+    facing: tuple = (0, 1)               # one of RING
     guarded: bool = False                # half damage until its next turn
     reaction: bool = True                # opportunity attack still available this round
 
@@ -115,6 +146,15 @@ def new_battle(placements, rules=Rules(), width=15, height=9, blocked=(), focus=
                   for i, (spec, side, pos) in enumerate(placements))
     if focus:
         units = tuple(replace(u, focus=focus.get(u.id)) for u in units)
+    by_id = {u.id: u for u in units}
+
+    def look(u):                         # at whom it attends, else at the nearest enemy
+        t = by_id.get(u.focus)
+        if t is None:
+            enemies = [e for e in units if e.side != u.side]
+            t = min(enemies, key=lambda e: (dist(u.pos, e.pos), e.id)) if enemies else None
+        return replace(u, facing=facing_to(u.pos, t.pos)) if t else u
+    units = tuple(look(u) for u in units)
     b = Battle(width, height, frozenset(map(tuple, blocked)), units, rules, queue=())
     return _new_round(b, first=True)
 
@@ -149,8 +189,27 @@ def can_use(b, user, ability, target):
         return target.id == user.id
     if target.side == user.side or dist(user.pos, target.pos) > ability.range:
         return False
+    if ability.requires == "behind":
+        return damage_factor(b, user, ability, target) > 0
     return not (ability.requires == "unseen" and b.rules.unseen == "attention"
                 and target.focus == user.id)
+
+
+def damage_factor(b, user, ability, target):
+    """How much of the ability's damage lands: 1, the weak-spot share from a rear diagonal, or 0
+    where a blow from behind isn't possible."""
+    if ability.requires != "behind":
+        return 1.0
+    if dist(user.pos, target.pos) != 1:
+        return 0.0
+    if b.rules.behind == "any":
+        return 1.0
+    back, diagonals = rear(target)
+    if user.pos == back:
+        return 1.0
+    if user.pos in diagonals and target.spec.kind in user.spec.knows:
+        return ability.weak_spot
+    return 0.0
 
 
 def targets(b, user, ability):
@@ -184,7 +243,7 @@ def step(b, action, check=True):
     if kind == "move":
         dx, dy = DIRS[action[1]]
         old, new = u.pos, (u.pos[0] + dx, u.pos[1] + dy)
-        b = replace(_set(b, u.id, pos=new), mp=b.mp - 1)
+        b = replace(_set(b, u.id, pos=new, facing=(dx, dy)), mp=b.mp - 1)
         events.append(("moved", u.id, new))
         if b.rules.opportunity:
             for e in sorted(b.units, key=lambda e: e.id):
@@ -200,27 +259,31 @@ def step(b, action, check=True):
     elif kind == "use":
         a = u.spec.ability(action[1])
         t = b.unit(action[2])
+        factor = damage_factor(b, u, a, t)
         b = replace(b, acted=True)
         events.append(("used", u.id, a.name, t.id))
         if t.id != u.id:
-            b = _set(b, u.id, focus=t.id)
+            b = _set(b, u.id, focus=t.id, facing=facing_to(u.pos, t.pos))
         if a.guard:
             b = _set(b, u.id, guarded=True)
             events.append(("guarded", u.id))
         if a.damage:
-            b = _hit(b, b.unit(u.id), b.unit(t.id), a, events, "hit")
+            b = _hit(b, b.unit(u.id), b.unit(t.id), a, events, "hit", factor)
         if a.turns and b.unit(t.id) and b.winner is None:
-            b = _set(b, t.id, focus=u.id)
+            b = _set(b, t.id, focus=u.id, facing=facing_to(t.pos, u.pos))
             events.append(("turned", t.id, u.id))
     elif kind == "end":
+        t = b.unit(u.focus) if u.focus is not None else None
+        if t is not None:
+            b = _set(b, u.id, facing=facing_to(u.pos, t.pos))
         events.append(("ended", u.id))
     if b.winner is None and (kind == "end" or b.unit(u.id) is None):
         b = _next_turn(b)
     return b, events
 
 
-def _hit(b, attacker, target, ability, events, how):
-    dmg = ability.damage
+def _hit(b, attacker, target, ability, events, how, factor=1.0):
+    dmg = int(ability.damage * factor)
     if target.guarded:
         dmg -= dmg // 2
     hp = target.hp - dmg

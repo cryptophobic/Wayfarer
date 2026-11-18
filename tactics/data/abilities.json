@@ -9,21 +9,32 @@
   },
   "bow": {
     "name": {"uk": "лук", "en": "bow"},
-    "damage": 8, "range": 5
+    "damage": 8,
+    "range": 5
+  },
+  "dagger": {
+    "name": {"uk": "кинджал", "en": "dagger"},
+    "damage": 10
   },
   "backstab": {
     "name": {"uk": "удар у спину", "en": "backstab"},
-    "about": "Only if the target is looking at someone else; then it turns to the rogue.",
-    "damage": 32, "requires": "unseen", "turns": true
+    "about": "Only from the cell right behind the target; knowing its weak spots, also from the rear diagonals for 3/4 damage. The target turns to the rogue.",
+    "damage": 32,
+    "requires": "behind",
+    "weak_spot": 0.75,
+    "turns": true
   },
   "challenge": {
     "name": {"uk": "виклик", "en": "challenge"},
     "about": "The target turns to the knight; the knight takes half damage until its next turn.",
-    "range": 3, "turns": true, "guard": true
+    "range": 3,
+    "turns": true,
+    "guard": true
   },
   "defend": {
     "name": {"uk": "захист", "en": "defend"},
     "about": "Half damage until your next turn.",
-    "target": "self", "guard": true
+    "target": "self",
+    "guard": true
   }
 }

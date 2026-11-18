@@ -7,7 +7,7 @@ import pytest
 
 from tactics.agents import Planner, play_battle, scripted_action, turns
 from tactics.config import build, load, parse_rules, spec
-from tactics.core import Ability, Rules, UnitSpec, legal, new_battle, step
+from tactics.core import Ability, Rules, UnitSpec, facing_to, legal, new_battle, step
 from tactics.script import brute
 
 CFG = load()
@@ -67,15 +67,41 @@ def test_moving_inside_reach_is_free():
     assert not any(e[0] == "opportunity" for e in ev)
 
 
-def test_backstab_needs_the_target_looking_elsewhere_and_turns_it():
-    b = battle((ROGUE, 0, (5, 5)), (KNIGHT, 0, (7, 5)), (TROLL, 1, (6, 5)), focus={2: 1})
-    assert ("use", "backstab", 2) in legal(b)
+def test_units_start_facing_whom_they_attend_to():
+    b = battle((KNIGHT, 0, (4, 4)), (TROLL, 1, (6, 4)), focus={1: 0})
+    assert b.unit(1).facing == (-1, 0) and b.unit(0).facing == (1, 0)
+    assert facing_to((0, 0), (3, 1)) == (1, 0) and facing_to((0, 0), (2, 2)) == (1, 1)
+
+
+def test_facing_follows_steps_targets_and_the_end_of_the_turn():
+    b = battle((KNIGHT, 0, (4, 4)), (TROLL, 1, (6, 4)), focus={0: 1, 1: 0})
+    b, _ = step(b, ("move", "up"))
+    assert b.unit(0).facing == (0, -1)                     # faces the way it stepped
+    b, _ = step(b, ("end",))
+    assert b.unit(0).facing == (1, 1)                      # and its focus at the end of the turn
+
+
+def test_backstab_only_from_right_behind_and_it_turns_the_target():
+    # the troll at (6, 4) looks left at the knight at (5, 4): its back is (7, 4)
+    for cell, ok in (((7, 4), True), ((7, 3), False), ((7, 5), False), ((6, 3), False)):
+        b = battle((ROGUE, 0, cell), (KNIGHT, 0, (5, 4)), (TROLL, 1, (6, 4)), focus={2: 1})
+        assert (("use", "backstab", 2) in legal(b)) == ok, cell
+    b = battle((ROGUE, 0, (7, 4)), (KNIGHT, 0, (5, 4)), (TROLL, 1, (6, 4)), focus={2: 1})
     b, ev = step(b, ("use", "backstab", 2))
-    assert ("turned", 2, 0) in ev and b.unit(2).focus == 0 and b.unit(2).hp == 160 - 32
-    looking = battle((ROGUE, 0, (5, 5)), (TROLL, 1, (6, 5)), focus={1: 0})
-    assert ("use", "backstab", 1) not in legal(looking)
-    anyway = battle((ROGUE, 0, (5, 5)), (TROLL, 1, (6, 5)), focus={1: 0}, rules=Rules(unseen="any"))
-    assert ("use", "backstab", 1) in legal(anyway)
+    assert ("hit", 0, "backstab", 2, 32) in ev and ("turned", 2, 0) in ev
+    assert b.unit(2).focus == 0 and b.unit(2).facing == (1, 0)   # now it looks at the rogue
+    anywhere = battle((ROGUE, 0, (6, 3)), (TROLL, 1, (6, 4)), focus={1: 0}, rules=Rules(behind="any"))
+    assert ("use", "backstab", 1) in legal(anywhere)
+
+
+def test_knowing_the_weak_spots_opens_the_rear_diagonals_for_three_quarters():
+    sly = spec(CFG, "rogue", {"knows": ["troll"]})
+    b = battle((sly, 0, (7, 5)), (KNIGHT, 0, (5, 4)), (TROLL, 1, (6, 4)), focus={2: 1})
+    assert ("use", "backstab", 2) in legal(b)
+    _, ev = step(b, ("use", "backstab", 2))
+    assert ("hit", 0, "backstab", 2, 24) in ev
+    side = battle((sly, 0, (6, 5)), (KNIGHT, 0, (5, 4)), (TROLL, 1, (6, 4)), focus={2: 1})
+    assert ("use", "backstab", 2) not in legal(side)         # the flank is not the back
 
 
 def test_challenge_turns_the_target_and_halves_damage_until_the_knights_next_turn():
@@ -203,3 +229,26 @@ def test_mcts_takes_a_winning_blow():
     for a in path:
         after, _ = step(after, a)
     assert after.winner == 0
+
+
+def test_enemy_guesses_play_like_their_scripts():
+    from tactics.script import GUESSES, SCRIPTS
+    b = build(CFG, "knight_rogue_vs_troll", 2)
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("end",))                               # the troll's turn
+    for g in GUESSES:
+        assert SCRIPTS[g](b) in legal(b)
+    far = battle((KNIGHT, 0, (0, 4)), (TROLL, 1, (8, 4)), focus={1: 0})
+    far, _ = step(far, ("end",))
+    for _ in range(3):
+        far, _ = step(far, SCRIPTS["steady"](far))
+    assert SCRIPTS["steady"](far) == ("end",)              # out of moves, still far: no dash
+    assert SCRIPTS["brute"](far) == ("dash",)
+
+
+def test_a_planner_that_guesses_still_finishes_and_without_guesses_is_unchanged():
+    from tactics.script import GUESSES
+    b = build(CFG, "duel_close", 0)
+    f, _ = play_battle(b, Planner(1, guesses=GUESSES))
+    assert f.winner is not None
+    assert Planner(1).choose(b) == Planner(1, guesses=None).choose(b)

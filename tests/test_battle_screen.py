@@ -41,14 +41,20 @@ def test_leaving_reach_asks_first():
 
 
 def test_an_ability_is_aimed_then_confirmed():
-    g = screen()
-    for k in ("right", "right", "right", "up"):
-        g.press(k)
+    from tactics.core import replace
+    g = screen()                                   # the troll at (6, 4) looks at the knight: back (7, 4)
+    g.b = replace(g.b, units=tuple(replace(u, pos=(4, 6)) if u.spec.kind == "rogue" else u
+                                   for u in g.b.units))
+    g.press("triangle")
+    assert g.mode == "idle" and g.toast                  # not behind it yet: nothing to aim at
+    for k in ("right", "right", "up", "right", "up"):
+        g.press(k)                                 # round the troll's side to (7, 4)
+    assert g.b.active.pos == (7, 4)
     g.press("triangle")
     assert g.mode == "target" and not g.b.acted
     g.press("cross")
     assert g.b.acted and any("удар у спину" in line for line in g.log)
-    assert g.b.unit(2).focus == 1                              # the troll turned to the rogue
+    assert g.b.unit(2).focus == 1                  # the troll turned to the rogue
 
 
 def test_reload_keeps_the_battle_going():

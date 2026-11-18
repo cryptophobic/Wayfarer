@@ -18,6 +18,7 @@ Every action but a plain step asks for confirmation. The rules live in tactics/;
 draws and reads buttons; words come from game/text.py (BattleText) and the JSON names.
 """
 import argparse
+import math
 import os
 import sys
 from collections import deque
@@ -27,7 +28,7 @@ import pygame
 from tactics.agents import Planner, scripted_action
 from tactics.mcts import MCTS
 from tactics.config import build, load
-from tactics.core import DIRS, dist, free, legal, step
+from tactics.core import DIRS, damage_factor, dist, free, legal, rear, step
 
 from .text import BATTLE_LANGUAGES, DEFAULT
 
@@ -45,6 +46,7 @@ INK = (29, 42, 47)
 WHITE, GREY, DIM = (236, 240, 236), (160, 172, 166), (96, 110, 104)
 HP_C, MOVE_C, GUARD_C = (120, 200, 120), (140, 180, 240), (230, 196, 90)
 WARN = (240, 150, 120)
+BACK_C = (236, 200, 90)                            # an enemy's back: where a blow from behind lands
 
 ABILITY_BUTTONS = ("square", "triangle", "l2", "r2")
 KEYS = {pygame.K_UP: "up", pygame.K_DOWN: "down", pygame.K_LEFT: "left", pygame.K_RIGHT: "right",
@@ -221,6 +223,8 @@ class BattleScreen:
             for x in range(b.width):
                 color = ROCK if (x, y) in b.blocked else (CELL_A, CELL_B)[(x + y) % 2]
                 pygame.draw.rect(s, color, self.rect((x, y)), border_radius=6)
+        if self.human_turn() and self.mode in ("idle", "target"):
+            self.draw_backs(s)
         if self.human_turn() and self.mode == "idle":
             self.draw_reach(s)
         self.draw_attention(s)
@@ -270,6 +274,24 @@ class BattleScreen:
             if c != u.pos:
                 pygame.draw.circle(s, WARN if h else TEAM[u.side], self.center(c), 5 if h else 4)
 
+    def draw_backs(self, s):
+        """When the active unit can strike from behind: each enemy's back (bright) and, if it
+        knows the enemy's weak spots, the rear diagonals (pale)."""
+        u = self.b.active
+        if not any(a.requires == "behind" for a in u.spec.abilities) or self.b.rules.behind == "any":
+            return
+        overlay = pygame.Surface((W, H), pygame.SRCALPHA)
+        for e in self.b.units:
+            if e.side == u.side:
+                continue
+            back, diagonals = rear(e)
+            cells = [(back, 150)] + ([(c, 70) for c in diagonals] if e.spec.kind in u.spec.knows else [])
+            for c, alpha in cells:
+                if 0 <= c[0] < self.b.width and 0 <= c[1] < self.b.height and c not in self.b.blocked:
+                    pygame.draw.rect(overlay, (*BACK_C, alpha), self.rect(c), border_radius=6)
+                    pygame.draw.rect(overlay, (*BACK_C, 220), self.rect(c), 2, border_radius=6)
+        s.blit(overlay, (0, 0))
+
     def draw_attention(self, s):
         """Scripted units' attention: an arrow to whom they look at."""
         overlay = pygame.Surface((W, H), pygame.SRCALPHA)
@@ -305,7 +327,8 @@ class BattleScreen:
         ab = u.spec.ability(a[1])
         t = self.b.unit(a[2])
         if ab.damage:
-            dmg = ab.damage - (ab.damage // 2 if t.guarded else 0)
+            dmg = int(ab.damage * damage_factor(self.b, u, ab, t))
+            dmg -= dmg // 2 if t.guarded else 0
             x, y = self.pos[t.id]
             _text(s, font, f"-{dmg}", (x, y - 44), WARN, center=True)
 
@@ -315,6 +338,15 @@ class BattleScreen:
         if current:
             pulse = r + 6 + 2 * abs(((self.clock * 2) % 2) - 1)
             pygame.draw.circle(s, WHITE, (x, y), pulse, 3)
+        fx, fy = u.facing                           # where it looks: a wedge on the rim
+        n = math.hypot(fx, fy)
+        fx, fy = fx / n, fy / n
+        tip = (x + fx * (r + 12), y + fy * (r + 12))
+        side = (-fy * 10, fx * 10)
+        base = (x + fx * (r - 4), y + fy * (r - 4))
+        wedge = [tip, (base[0] + side[0], base[1] + side[1]), (base[0] - side[0], base[1] - side[1])]
+        pygame.draw.polygon(s, TEAM[u.side], wedge)
+        pygame.draw.polygon(s, INK, wedge, 2)
         pygame.draw.circle(s, TEAM[u.side], (x, y), r)
         _text(s, font, self.who(u.id)[0], (x, y), INK, center=True, middle=True)
         if u.guarded:
@@ -336,7 +368,7 @@ class BattleScreen:
         y += 20
         r = b.rules
         rules = t.rules_line.format(o=t.yes if r.opportunity else t.no,
-                                    u=t.unseen_rule[r.unseen], d=t.yes if r.dash else t.no)
+                                    u=t.behind_rule[r.behind], d=t.yes if r.dash else t.no)
         for line in _wrap(small, rules, W - x - 14):
             _text(s, small, line, (x, y), DIM)
             y += 20
@@ -363,7 +395,12 @@ class BattleScreen:
         if u.guarded:
             status += f", {t.guarded}"
         _text(s, small, status, (x, y), GUARD_C if u.guarded else GREY)
-        y += 30
+        y += 22
+        if u.spec.knows:
+            known = ", ".join(self.word(k) for k in u.spec.knows)
+            _text(s, small, f"{t.knows}: {known}", (x, y), BACK_C)
+            y += 22
+        y += 8
         for k, a in enumerate(u.spec.abilities[:4]):
             ok = not b.acted and any(o[0] == "use" and o[1] == a.name for o in legal(b))
             _glyph(s, small, ABILITY_BUTTONS[k], (x + 10, y + 9))

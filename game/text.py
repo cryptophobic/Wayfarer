@@ -390,7 +390,8 @@ class BattleText:
     reloaded = "Data reloaded from tactics/data/"
     rules_line = "opportunity: {o} · backstab: {u} · dash: {d}"
     yes, no = "on", "off"
-    unseen_rule = {"attention": "when unseen", "any": "any time"}
+    behind_rule = {"facing": "from behind", "any": "any side"}
+    knows = "knows weak spots of"
     controls = (("dpad", "move", "arrows"), ("square", "ability 1-4", "A S D F"),
                 ("l1", "dash", "Q"), ("r1", "end turn", "E"),
                 ("cross", "confirm", "Enter"), ("circle", "cancel", "Backspace"),
@@ -415,6 +416,10 @@ class BattleText:
             bits.append("on yourself")
         if a.requires == "unseen":
             bits.append("only if it looks away")
+        if a.requires == "behind":
+            bits.append("only from right behind")
+            if a.weak_spot:
+                bits.append(f"knowing weak spots also from the rear diagonals, x{a.weak_spot:g}")
         if a.turns:
             bits.append("it turns to you")
         if a.guard:
@@ -455,7 +460,8 @@ class UkrainianBattle(BattleText):
     reloaded = "Дані перечитано з tactics/data/"
     rules_line = "навздогін: {o} · у спину: {u} · ривок: {d}"
     yes, no = "так", "ні"
-    unseen_rule = {"attention": "коли не бачить", "any": "будь-коли"}
+    behind_rule = {"facing": "лише ззаду", "any": "з будь-якого боку"}
+    knows = "знає вразливості"
     controls = (("dpad", "рух", "стрілки"), ("square", "уміння 1-4", "A S D F"),
                 ("l1", "ривок", "Q"), ("r1", "кінець ходу", "E"),
                 ("cross", "так", "Enter"), ("circle", "скасувати", "Backspace"),
@@ -480,6 +486,10 @@ class UkrainianBattle(BattleText):
             bits.append("на себе")
         if a.requires == "unseen":
             bits.append("коли не дивиться на тебе")
+        if a.requires == "behind":
+            bits.append("лише прямо зі спини")
+            if a.weak_spot:
+                bits.append(f"знаючи вразливості, і з задніх діагоналей, ×{a.weak_spot:g}")
         if a.turns:
             bits.append("повертає до тебе")
         if a.guard:

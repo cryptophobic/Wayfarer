@@ -7,6 +7,9 @@ that feels good, then teach an enemy (RL) to behave like that depending on circu
 - brute: attend to your focus (or the nearest enemy if it has none); hit it with your strongest
   ability if it's in reach; otherwise walk the shortest path towards it, dashing if walking alone
   won't get there. It ignores opportunity attacks.
+- nearest: like the brute, but always goes for the nearest enemy, whoever it looks at.
+- weakest: hit the weakest enemy in reach, else go for the weakest overall (finishes the wounded).
+- steady: the brute that never dashes, so it arrives ready to swing.
 - guard: stay put; hit the strongest-hitting enemy in reach (for watchmen and turrets).
 - tactician: a hero's rule of thumb, built on effects rather than names (MCTS rollouts use it):
   if an enemy is looking at an ally and you can turn it to yourself, do; else hit the hardest you
@@ -51,9 +54,9 @@ def _strongest_on(b, u, t):
     return max(usable, key=lambda a: a.damage) if usable else None
 
 
-def brute(b):
-    u = b.active
-    t = target_of(b, u)
+def _chase(b, u, t, dash=True):
+    """Hit t with the strongest ability in reach, else step towards it (dash if allowed and
+    walking alone won't get there)."""
     if not b.acted:
         a = _strongest_on(b, u, t)
         if a:
@@ -66,9 +69,38 @@ def brute(b):
             n = (u.pos[0] + dx, u.pos[1] + dy)
             if free(b, n) and d.get(n, 99) < here:
                 return ("move", name)
-    if here and b.mp == 0 and not b.acted and b.rules.dash:
+    if here and b.mp == 0 and not b.acted and b.rules.dash and dash:
         return ("dash",)
     return ("end",)
+
+
+def brute(b):
+    u = b.active
+    return _chase(b, u, target_of(b, u))
+
+
+def nearest(b):
+    u = b.active
+    t = min((e for e in b.units if e.side != u.side), key=lambda e: (dist(u.pos, e.pos), e.id))
+    return _chase(b, u, t)
+
+
+def weakest(b):
+    """Finish the wounded: the weakest enemy in reach, else go for the weakest overall."""
+    u = b.active
+    enemies = [e for e in b.units if e.side != u.side]
+    if not b.acted:
+        hits = [(e.hp, e.id, a, e) for e in enemies for a in [_strongest_on(b, u, e)] if a]
+        if hits:
+            _, _, a, e = min(hits, key=lambda o: o[:2])
+            return ("use", a.name, e.id)
+    return _chase(b, u, min(enemies, key=lambda e: (e.hp, e.id)))
+
+
+def steady(b):
+    """The brute that never dashes: it arrives ready to swing."""
+    u = b.active
+    return _chase(b, u, target_of(b, u), dash=False)
 
 
 def guard(b):
@@ -99,4 +131,8 @@ def tactician(b):
     return brute(b)
 
 
-SCRIPTS = {"brute": brute, "guard": guard, "tactician": tactician}
+SCRIPTS = {"brute": brute, "nearest": nearest, "weakest": weakest, "steady": steady,
+           "guard": guard, "tactician": tactician}
+
+# What a hero who doesn't know an enemy's script may expect it to do (agents.Planner, mcts.MCTS).
+GUESSES = ("brute", "nearest", "weakest", "steady")

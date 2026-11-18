@@ -1,27 +1,60 @@
 {
   "knight_rogue_vs_troll": {
-    "about": "hypothesis/knight_rouge_vs_troll.md with opportunity attacks, backstab by attention and the challenge.",
-    "heroes": [{"unit": "knight"}, {"unit": "rogue"}],
-    "enemies": [{"unit": "troll", "focus": "knight"}]
+    "about": "hypothesis/knight_rouge_vs_troll.md with opportunity attacks, backstab from behind and the challenge.",
+    "heroes": [
+      {"unit": "knight"},
+      {"unit": "rogue"}
+    ],
+    "enemies": [
+      {"unit": "troll", "focus": "knight"}
+    ]
+  },
+  "knight_rogue_vs_troll_known": {
+    "about": "The same, but the rogue knows the troll's weak spots: backstab also from the rear diagonals (3/4).",
+    "heroes": [
+      {"unit": "knight"},
+      {"unit": "rogue", "knows": ["troll"]}
+    ],
+    "enemies": [
+      {"unit": "troll", "focus": "knight"}
+    ]
   },
   "hypothesis": {
-    "about": "The rules as first imagined: no opportunity attacks, backstab any time, defend, no dash.",
-    "rules": {"opportunity": false, "unseen": "any", "dash": false},
-    "heroes": [{"unit": "knight", "abilities": ["sword", "defend"]}, {"unit": "rogue"}],
-    "enemies": [{"unit": "troll", "focus": "knight"}]
+    "about": "The rules as first imagined: no opportunity attacks, backstab from any side, defend, no dash.",
+    "rules": {"opportunity": false, "behind": "any", "dash": false},
+    "heroes": [
+      {"unit": "knight", "abilities": ["sword", "defend"]},
+      {"unit": "rogue"}
+    ],
+    "enemies": [
+      {"unit": "troll", "focus": "knight"}
+    ]
   },
   "knight_vs_troll": {
-    "heroes": [{"unit": "knight"}],
-    "enemies": [{"unit": "troll", "focus": "knight"}]
+    "heroes": [
+      {"unit": "knight"}
+    ],
+    "enemies": [
+      {"unit": "troll", "focus": "knight"}
+    ]
   },
   "rogue_vs_troll": {
-    "heroes": [{"unit": "rogue"}],
-    "enemies": [{"unit": "troll", "focus": "rogue"}]
+    "heroes": [
+      {"unit": "rogue"}
+    ],
+    "enemies": [
+      {"unit": "troll", "focus": "rogue"}
+    ]
   },
   "duel_close": {
     "about": "Fixed positions: the troll starts next to the knight, the rogue behind it.",
     "board": {"width": 15, "height": 9, "blocked": [[7, 2], [7, 3], [7, 6]]},
-    "heroes": [{"unit": "knight", "at": [5, 4]}, {"unit": "rogue", "at": [2, 6]}],
-    "enemies": [{"unit": "troll", "at": [6, 4], "focus": "knight"}]
+    "heroes": [
+      {"unit": "knight", "at": [5, 4]},
+      {"unit": "rogue", "at": [2, 6]}
+    ],
+    "enemies": [
+      {"unit": "troll", "at": [6, 4], "focus": "knight"}
+    ]
   }
 }
