@@ -9,6 +9,7 @@ that feels good, then teach an enemy (RL) to behave like that depending on circu
   won't get there. It ignores opportunity attacks.
 - nearest: like the brute, but always goes for the nearest enemy, whoever it looks at.
 - weakest: hit the weakest enemy in reach, else go for the weakest overall (finishes the wounded).
+- finisher: hit the weakest enemy in reach, else go after whom it attends to.
 - steady: the brute that never dashes, so it arrives ready to swing.
 - guard: stay put; hit the strongest-hitting enemy in reach (for watchmen and turrets).
 - tactician: a hero's rule of thumb, built on effects rather than names (MCTS rollouts use it):
@@ -97,6 +98,18 @@ def weakest(b):
     return _chase(b, u, min(enemies, key=lambda e: (e.hp, e.id)))
 
 
+def finisher(b):
+    """Hit the weakest enemy in reach (finish the wounded), else go after whom it attends to."""
+    u = b.active
+    if not b.acted:
+        hits = [(e.hp, e.id, a, e) for e in b.units if e.side != u.side
+                for a in [_strongest_on(b, u, e)] if a]
+        if hits:
+            _, _, a, e = min(hits, key=lambda o: o[:2])
+            return ("use", a.name, e.id)
+    return _chase(b, u, target_of(b, u))
+
+
 def steady(b):
     """The brute that never dashes: it arrives ready to swing."""
     u = b.active
@@ -131,8 +144,11 @@ def tactician(b):
     return brute(b)
 
 
-SCRIPTS = {"brute": brute, "nearest": nearest, "weakest": weakest, "steady": steady,
-           "guard": guard, "tactician": tactician}
+SCRIPTS = {"brute": brute, "nearest": nearest, "weakest": weakest, "finisher": finisher,
+           "steady": steady, "guard": guard, "tactician": tactician}
 
 # What a hero who doesn't know an enemy's script may expect it to do (agents.Planner, mcts.MCTS).
-GUESSES = ("brute", "nearest", "weakest", "steady")
+# Only behaviours that agree with what the player sees: the arrow of attention, and that an enemy
+# turns to whoever challenges it (RULES_HISTORY.md, finding 11). `nearest` and `weakest` ignore
+# attention, so they stay enemy candidates but not guesses.
+GUESSES = ("brute", "finisher", "steady")
