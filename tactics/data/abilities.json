@@ -14,7 +14,9 @@
   },
   "dagger": {
     "name": {"uk": "кинджал", "en": "dagger"},
-    "damage": 1
+    "about": "Two quick blows.",
+    "damage": 1,
+    "hits": 2
   },
   "backstab": {
     "name": {"uk": "удар у спину", "en": "backstab"},

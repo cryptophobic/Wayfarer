@@ -3,6 +3,7 @@
     .venv/bin/python tools/sweep.py --preset smoke --out runs/smoke      # a few minutes
     caffeinate -i .venv/bin/python tools/sweep.py --preset night --out runs/night
     .venv/bin/python tools/sweep.py --report runs/night                  # rewrite report.md only
+    .venv/bin/python tools/sweep.py --recheck runs/night --out runs/check -n 100   # candidates again
 
 Numbers, enemy behaviour and turn order are all variables. Every config of the grid is a set of
 overrides on tactics/data/*.json ("troll.hp" changes a unit, "club.damage" an ability) for the
@@ -18,6 +19,10 @@ in 20-50% of wins; every hero ability is used. The ladder (C): the weak player w
 than the strong one, the exploit finder no less. `distance` = how far a config is from the goals
 (0 = all met). Results go to <out>/A.jsonl, B.jsonl, C.jsonl as they come, so a stopped run
 resumes where it left off; <out>/report.md is rewritten after every stage.
+
+`--recheck DIR` takes the configs of an earlier run whose strong-player numbers (win, rounds,
+costly) met the goals and plays them again with every agent, n battles each: 10 battles per
+config is a wide interval (80% is anywhere from about 49 to 94%), and rules may have changed since.
 """
 import argparse
 import hashlib
@@ -153,6 +158,20 @@ def run_stage(name, tasks, path, workers):
     return done
 
 
+def meets_numbers(r):
+    return all(lo <= r[key] <= hi for key, (lo, hi) in GOALS.items())
+
+
+def recheck(src, out, n, workers):
+    B = read(src / "B.jsonl")
+    params = [r["params"] for r in B.values() if r["agent"] == "strong" and meets_numbers(r)]
+    print(f"recheck: {len(params)} configs from {src}, {n} battles per agent", flush=True)
+    out.mkdir(parents=True, exist_ok=True)
+    for stage, agents in (("A", ("weak",)), ("B", ("strong",)), ("C", ("exploit", "mcts"))):
+        run_stage(stage, [(p, a, n) for p in params for a in agents], out / f"{stage}.jsonl", workers)
+        report(out, f"recheck of {src.name}")
+
+
 def pick_for_b(a_results, b_max):
     """Configs where the weak player wins sometimes but not always, spread evenly over every
     (script, initiative) pair, closest to a coin flip first."""
@@ -211,9 +230,13 @@ def main():
     ap.add_argument("--out", default="runs/smoke")
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     ap.add_argument("--report", metavar="DIR", help="only rewrite the report of a run")
+    ap.add_argument("--recheck", metavar="DIR", help="replay the candidates of a run with every agent")
+    ap.add_argument("-n", type=int, default=100, help="battles per agent for --recheck")
     args = ap.parse_args()
     if args.report:
         return report(Path(args.report), "?")
+    if args.recheck:
+        return recheck(Path(args.recheck), Path(args.out), args.n, args.workers)
     pre = PRESETS[args.preset]
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

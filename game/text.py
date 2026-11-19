@@ -409,7 +409,7 @@ class BattleText:
     def describe(self, a):
         bits = []
         if a.damage:
-            bits.append(f"damage {a.damage}")
+            bits.append(f"damage {a.damage}" + (f" x{a.hits}" if a.hits > 1 else ""))
         if a.range > 1:
             bits.append(f"range {a.range}")
         if a.target == "self":
@@ -479,7 +479,7 @@ class UkrainianBattle(BattleText):
     def describe(self, a):
         bits = []
         if a.damage:
-            bits.append(f"шкода {a.damage}")
+            bits.append(f"шкода {a.damage}" + (f" ×{a.hits} удари" if a.hits > 1 else ""))
         if a.range > 1:
             bits.append(f"дальність {a.range}")
         if a.target == "self":

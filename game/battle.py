@@ -328,7 +328,7 @@ class BattleScreen:
         t = self.b.unit(a[2])
         if ab.damage:
             dmg = int(ab.damage * damage_factor(self.b, u, ab, t))
-            dmg -= dmg // 2 if t.guarded else 0
+            dmg = (dmg - (dmg // 2 if t.guarded else 0)) * ab.hits
             x, y = self.pos[t.id]
             _text(s, font, f"-{dmg}", (x, y - 44), WARN, center=True)
 

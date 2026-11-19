@@ -119,6 +119,16 @@ def test_challenge_turns_the_target_and_halves_damage_until_the_knights_next_tur
     assert not any(a[1] == "challenge" for a in legal(far) if a[0] == "use")
 
 
+def test_the_dagger_strikes_twice_and_guard_halves_each_blow():
+    b = battle((ROGUE, 0, (5, 4)), (KNIGHT, 0, (0, 0)), (TROLL, 1, (6, 4)))
+    _, ev = step(b, ("use", "dagger", 2))
+    assert [e for e in ev if e[0] == "hit"] == [("hit", 0, "dagger", 2, 1)] * 2
+    weak = spec(CFG, "troll", {"hp": 1})
+    b = battle((ROGUE, 0, (5, 4)), (KNIGHT, 0, (0, 0)), (weak, 1, (6, 4)))
+    b, ev = step(b, ("use", "dagger", 2))
+    assert len([e for e in ev if e[0] == "hit"]) == 1 and b.winner == 0   # no blow at the dead
+
+
 def test_defend_is_on_yourself():
     knight = spec(CFG, "knight", {"abilities": ["sword", "defend"]})
     b = battle((knight, 0, (0, 0)), (TROLL, 1, (8, 5)))

@@ -52,7 +52,7 @@ def distances(b, u, t, reach):
 
 def _strongest_on(b, u, t):
     usable = [a for a in u.spec.abilities if a.damage and can_use(b, u, a, t)]
-    return max(usable, key=lambda a: a.damage) if usable else None
+    return max(usable, key=lambda a: a.total) if usable else None
 
 
 def _chase(b, u, t, dash=True):
@@ -119,7 +119,7 @@ def steady(b):
 def guard(b):
     u = b.active
     if not b.acted:
-        options = [(a.damage, -e.id, a, e) for e in b.units if e.side != u.side
+        options = [(a.total, -e.id, a, e) for e in b.units if e.side != u.side
                    for a in [_strongest_on(b, u, e)] if a]
         if options:
             _, _, a, e = max(options, key=lambda o: o[:2])
@@ -136,7 +136,7 @@ def tactician(b):
                     if (e.side != u.side and e.focus not in (None, u.id) and b.unit(e.focus)
                             and b.unit(e.focus).side == u.side and can_use(b, u, a, e)):
                         return ("use", a.name, e.id)
-        options = [(a.damage, -e.id, a, e) for e in b.units if e.side != u.side
+        options = [(a.total, -e.id, a, e) for e in b.units if e.side != u.side
                    for a in [_strongest_on(b, u, e)] if a]
         if options:
             _, _, a, e = max(options, key=lambda o: o[:2])

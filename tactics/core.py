@@ -5,6 +5,7 @@ first, then id). A turn has movement points (1 per orthogonal step) and one acti
 or a dash (the move again). Abilities are data (tactics/data/abilities.json), each a few effects:
 
 - damage N to the target (halved, rounded up, if the target is guarded);
+- hits: how many times the damage lands (each blow halved separately by guard);
 - requires "unseen": only against a target whose attention (`focus`) is on someone else;
 - requires "behind": only from the cell right behind the target (see facing below); if the user
   knows the target's weak spots (`knows` lists unit kinds), also from the two rear diagonals,
@@ -66,12 +67,17 @@ def rear(target):
 class Ability:
     name: str
     damage: int = 0
+    hits: int = 1                        # blows per use, each `damage`
     range: int = 1                       # Chebyshev distance; 1 = melee, 8 directions
     target: str = "enemy"                # "enemy" | "self"
     requires: str | None = None          # "unseen" | "behind"
     weak_spot: float = 0.0               # "behind": damage factor from the rear diagonals if known
     turns: bool = False
     guard: bool = False
+
+    @property
+    def total(self):
+        return self.damage * self.hits
 
     @property
     def plain_melee(self):
@@ -250,9 +256,9 @@ def step(b, action, check=True):
                 melee = [a for a in e.spec.abilities if a.plain_melee]
                 if (e.side != u.side and e.reaction and melee and b.unit(u.id)
                         and dist(e.pos, old) == 1 and dist(e.pos, new) > 1):
-                    a = max(melee, key=lambda a: a.damage)
+                    a = max(melee, key=lambda a: a.total)
                     b = _set(b, e.id, reaction=False)
-                    b = _hit(b, e, b.unit(u.id), a, events, "opportunity")
+                    b = _strike(b, e.id, u.id, a, events, "opportunity")
     elif kind == "dash":
         b = replace(b, mp=b.mp + u.spec.move, acted=True)
         events.append(("dashed", u.id))
@@ -268,7 +274,7 @@ def step(b, action, check=True):
             b = _set(b, u.id, guarded=True)
             events.append(("guarded", u.id))
         if a.damage:
-            b = _hit(b, b.unit(u.id), b.unit(t.id), a, events, "hit", factor)
+            b = _strike(b, u.id, t.id, a, events, "hit", factor)
         if a.turns and b.unit(t.id) and b.winner is None:
             b = _set(b, t.id, focus=u.id, facing=facing_to(t.pos, u.pos))
             events.append(("turned", t.id, u.id))
@@ -280,6 +286,16 @@ def step(b, action, check=True):
     if b.winner is None and (kind == "end" or b.unit(u.id) is None):
         b = _next_turn(b)
     return b, events
+
+
+def _strike(b, attacker_id, target_id, ability, events, how, factor=1.0):
+    """All the blows of one use, while the target still stands."""
+    for _ in range(ability.hits):
+        t = b.unit(target_id)
+        if t is None or b.winner is not None:
+            break
+        b = _hit(b, b.unit(attacker_id), t, ability, events, how, factor)
+    return b
 
 
 def _hit(b, attacker, target, ability, events, how, factor=1.0):

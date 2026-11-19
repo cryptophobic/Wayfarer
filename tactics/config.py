@@ -1,7 +1,7 @@
 """Abilities, units (archetypes) and scenarios as JSON in tactics/data/, so they can be changed
 and tried without touching code (the battle screen reloads them with R / Options).
 
-abilities.json  name -> {name: {uk, en}, damage, range, target, requires, weak_spot, turns,
+abilities.json  name -> {name: {uk, en}, damage, range, target, requires, weak_spot, hits, turns,
                          guard, about}
 units.json      name -> {name: {uk, en}, hp, move, initiative, abilities: [...], script,
                          knows: [unit kinds whose weak spots it knows], about}
