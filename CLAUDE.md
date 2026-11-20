@@ -26,7 +26,7 @@ Ideas come from two earlier projects by the user (reference only, don't import f
 .venv/bin/python -m game.battle [--scenario knight_rogue_vs_troll] [--seed 0] [--watch | --ai rogue] [--depth 1 | --mcts 300]  # tactical battle: DualSense or keyboard; R / Options reloads tactics/data/
 .venv/bin/python -m game.battle --scenario duel_close --shot x.png --keys right,triangle   # headless battle screenshot
 .venv/bin/python tools/balance.py [scenario ...] -n 100 [--depth 2 | --mcts 300] [--guess all] [--rules opportunity=0,unseen=any] [--set troll.hp=200]  # tactical balance runs
-caffeinate -i .venv/bin/python tools/sweep.py --preset night --out runs/night   # overnight sweep (resumable); --preset smoke for a 1-minute check
+caffeinate -i .venv/bin/python tools/sweep.py --preset night2 --out runs/night2   # overnight sweep (resumable); --preset smoke for a 1-minute check
 .venv/bin/python -m pytest -q tests            # 300 seeds, ~75 s (includes a bot playing every world)
 ```
 

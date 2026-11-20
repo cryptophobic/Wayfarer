@@ -56,6 +56,15 @@ PRESETS = {
                         "knight.hp": [6, 8, 10],
                         "rogue.hp": [2, 3, 4]},
                   n=(12, 10, 10), b_max=600, c_max=60),
+    # after finding 13: the dagger strikes twice; move and initiative mattered little, so move is
+    # fixed at 3 and the troll may be tougher; more battles per config, fewer configs for B
+    "night2": dict(grid={"troll.hp": [14, 16, 18, 20, 22, 24, 26, 28],
+                         "club.damage": [1, 2, 3],
+                         "troll.initiative": [8, 12, 16],
+                         "troll.script": ["brute", "steady", "finisher", "nearest", "weakest"],
+                         "knight.hp": [6, 8, 10],
+                         "rogue.hp": [2, 3, 4]},
+                   n=(20, 20, 20), b_max=400, c_max=40),
 }
 GOALS = {"win": (0.80, 0.95), "rounds": (6.0, 10.0), "costly": (0.20, 0.50)}
 HERO_ABILITIES = (("knight", "sword"), ("knight", "challenge"), ("rogue", "backstab"),
