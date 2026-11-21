@@ -9,7 +9,8 @@ Numbers, enemy behaviour and turn order are all variables. Every config of the g
 overrides on tactics/data/*.json ("troll.hp" changes a unit, "club.damage" an ability) for the
 scenario `knight_rogue_vs_troll`. Three stages, each on all cores:
 
-  A  weak player (greedy, guessing the enemy script) on every config: a cheap first look.
+  A  weak player (greedy, guessing the enemy script among ENEMY_SCRIPTS, narrowing the guesses
+     from what it sees) on every config: a cheap first look.
   B  strong honest player (2 turns ahead, guessing) on configs picked from A: where the weak
      player wins sometimes but not always, spread over every (script, initiative) pair.
   C  the ladder for the best of B: the exploit finder (2 turns ahead, knows the script) and MCTS.
@@ -41,7 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tactics.agents import Planner, play_battle  # noqa: E402
 from tactics.config import Config, build, load  # noqa: E402
 from tactics.mcts import MCTS  # noqa: E402
-from tactics.script import GUESSES  # noqa: E402
+from tactics.script import SCRIPTS  # noqa: E402
 
 SCENARIO = "knight_rogue_vs_troll"
 PRESETS = {
@@ -66,14 +67,18 @@ PRESETS = {
                          "rogue.hp": [2, 3, 4]},
                    n=(20, 20, 20), b_max=400, c_max=40),
 }
+# after §10: agents narrow their guesses from what they see, so they can guess every script
+PRESETS["night3"] = PRESETS["night2"]
 GOALS = {"win": (0.80, 0.95), "rounds": (6.0, 10.0), "costly": (0.20, 0.50)}
 HERO_ABILITIES = (("knight", "sword"), ("knight", "challenge"), ("rogue", "backstab"),
                   ("rogue", "dagger"), ("rogue", "bow"))
+ENEMY_SCRIPTS = ("brute", "steady", "finisher", "nearest", "weakest")   # every guess an agent tries
+assert all(g in SCRIPTS for g in ENEMY_SCRIPTS)
 AGENTS = {
-    "weak": lambda seed: Planner(1, guesses=GUESSES),
-    "strong": lambda seed: Planner(2, guesses=GUESSES),
+    "weak": lambda seed: Planner(1, guesses=ENEMY_SCRIPTS),
+    "strong": lambda seed: Planner(2, guesses=ENEMY_SCRIPTS),
     "exploit": lambda seed: Planner(2),
-    "mcts": lambda seed: MCTS(300, seed=seed, guesses=GUESSES),
+    "mcts": lambda seed: MCTS(300, seed=seed, guesses=ENEMY_SCRIPTS),
 }
 MAX_ROUNDS = 30
 

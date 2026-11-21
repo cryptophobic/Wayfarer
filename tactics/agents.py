@@ -13,6 +13,13 @@ candidate turn under each guess (keeping the same guess down that line: one hypo
 the enemy behaves) and scores it `blend` x the worst guess + (1 - blend) x the average. The real
 enemies still play their own scripts. Without guesses it knows the scripts exactly, which lets
 it exploit a particular script's holes.
+
+Guesses narrow down from what the agent sees (RULES_HISTORY.md §10, `learn=True`): `play_battle`
+shows the agent every action of a scripted unit (`observe`), and a `Belief` counts, per guess,
+how often that script would have done something else. Only the guesses with the fewest misses
+stay in play, so after the troll walks past the knight who challenged it, "it follows a
+challenge" stops being believed. If the real script isn't among the guesses, the closest ones
+stay. One belief for all enemies for now (a battle has one enemy kind).
 """
 from tactics.core import legal, step
 from tactics.script import SCRIPTS
@@ -46,9 +53,13 @@ def _key(b):
     return (b.units, b.queue, b.round, b.winner)
 
 
-def advance(b, log=None, guess=None):
+def advance(b, log=None, guess=None, watch=None):
+    """Play scripted units until an unscripted one is to move; `watch` (an agent) sees each action."""
     while b.winner is None and b.active.spec.script is not None:
-        b, ev = step(b, scripted_action(b, guess), check=False)
+        a = scripted_action(b, guess)
+        if watch is not None:
+            watch.observe(b, a)
+        b, ev = step(b, a, check=False)
         if log is not None:
             log.extend(ev)
     return b
@@ -69,10 +80,40 @@ def evaluate(b, side=0, aggression=1.0):
     return score
 
 
+class Belief:
+    """Which guessed scripts still explain what the enemies were seen doing."""
+
+    def __init__(self, guesses):
+        self.misses = dict.fromkeys(guesses, 0)
+
+    def observe(self, b, action):
+        for g in self.misses:
+            if SCRIPTS[g](b) != action:
+                self.misses[g] += 1
+
+    def plausible(self):
+        least = min(self.misses.values())
+        return tuple(g for g, m in self.misses.items() if m == least)
+
+
 class Planner:
-    def __init__(self, depth=1, width=5, side=0, aggression=1.0, guesses=None, blend=0.5):
+    def __init__(self, depth=1, width=5, side=0, aggression=1.0, guesses=None, blend=0.5,
+                 learn=True):
         self.depth, self.width, self.side, self.aggression = depth, width, side, aggression
-        self.guesses, self.blend = tuple(guesses or (None,)), blend
+        self.blend = blend
+        self.belief = Belief(guesses) if guesses else None
+        self.learn = learn
+
+    @property
+    def guesses(self):
+        """The enemy scripts this planner imagines: (None,) = the real ones."""
+        if self.belief is None:
+            return (None,)
+        return self.belief.plausible() if self.learn else tuple(self.belief.misses)
+
+    def observe(self, b, action):
+        if self.belief is not None:
+            self.belief.observe(b, action)
 
     def choose(self, b):
         """The actions of the best whole turn for the active unit."""
@@ -98,10 +139,10 @@ class Planner:
 def play_battle(b, planner, max_rounds=40):
     """Unscripted units by the planner, the rest by script. Returns (final battle, events)."""
     log = []
-    b = advance(b, log)
+    b = advance(b, log, watch=planner)
     while b.winner is None and b.round <= max_rounds:
         for a in planner.choose(b):
             b, ev = step(b, a, check=False)
             log.extend(ev)
-        b = advance(b, log)
+        b = advance(b, log, watch=planner)
     return b, log

@@ -7,7 +7,7 @@ import pytest
 
 from tactics.agents import Planner, play_battle, scripted_action, turns
 from tactics.config import build, load, parse_rules, spec
-from tactics.core import Ability, Rules, UnitSpec, facing_to, legal, new_battle, step
+from tactics.core import Ability, Rules, UnitSpec, facing_to, legal, new_battle, replace, step
 from tactics.script import brute
 
 CFG = load()
@@ -262,3 +262,25 @@ def test_a_planner_that_guesses_still_finishes_and_without_guesses_is_unchanged(
     f, _ = play_battle(b, Planner(1, guesses=GUESSES))
     assert f.winner is not None
     assert Planner(1).choose(b) == Planner(1, guesses=None).choose(b)
+
+
+def test_guesses_that_dont_explain_what_the_enemy_did_drop_out():
+    from tactics.agents import Belief, advance
+    from tactics.script import SCRIPTS
+    # the troll attends to the knight, but the rogue is weaker and in reach: finisher goes for it
+    b = battle((KNIGHT, 0, (4, 4)), (ROGUE, 0, (6, 3)), (TROLL, 1, (6, 4)), focus={2: 0})
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("end",))
+    assert b.active.spec.kind == "troll"
+    assert SCRIPTS["finisher"](b) != SCRIPTS["brute"](b)
+    belief = Belief(("brute", "finisher", "steady"))
+    sly = spec(CFG, "troll", {"script": "finisher"})
+    b = replace(b, units=tuple(replace(u, spec=sly) if u.id == 2 else u for u in b.units))
+
+    class Watch:
+        observe = staticmethod(belief.observe)
+    advance(b, watch=Watch)
+    assert belief.plausible() == ("finisher",)
+    stubborn = Planner(1, guesses=("brute", "finisher"), learn=False)
+    stubborn.observe(b, SCRIPTS["finisher"](b))
+    assert stubborn.guesses == ("brute", "finisher")       # without learning nothing changes

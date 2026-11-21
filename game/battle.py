@@ -199,6 +199,7 @@ class BattleScreen:
             if not self.plan:
                 if self.b.active.spec.script is not None:
                     self.plan = [scripted_action(self.b)]
+                    self.planner.observe(self.b, self.plan[0])
                 else:
                     self.plan = list(self.planner.choose(self.b))
             self.apply([self.plan.pop(0)])
