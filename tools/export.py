@@ -1,30 +1,47 @@
-"""Export a generated world as JSON for other engines (Unity).
+"""Export a generated world as JSON documents for other engines (Unity).
 
-    .venv/bin/python tools/export.py 42                    # -> exports/world_42.json
-    .venv/bin/python tools/export.py 42 --out x.json
+    .venv/bin/python tools/export.py 42                    # -> exports/world_42/
+    .venv/bin/python tools/export.py 42 --out some/dir     # -> some/dir/{manifest,geometry,entities}.json
+
+A world is a folder of documents, split by how they live, not by entity type:
+
+    manifest.json   which documents make up the world
+    geometry.json   the map: big, never changes during play
+    entities.json   what stands on the map: small, the starting state that a save game changes
 
 The shape is plain on purpose, so Unity's JsonUtility can read it into [Serializable] classes:
 only objects, arrays, strings, ints and bools, no maps keyed by name, no nulls (-1 / "" instead).
+Every document starts with "format", "version" and "seed"; the reader checks that all of a
+world's documents carry the manifest's seed. Bump a document's version when its shape changes.
+New kinds of documents (units, content, text) are new entries in the manifest's "files";
+readers ignore kinds they don't know.
 
 Coordinates are tiles: x to the right, y DOWN (row-major, tile index = y * tileWidth + x), as in
-the pygame game. In Unity a natural mapping is (x, y) -> world (x, 0, tileHeight - 1 - y).
+the pygame game. In Unity a natural mapping is (x, y) -> world (x, 0, tileHeight - y).
 The world is generated on a coarse grid of cells, each cell = cellSize x cellSize tiles; regions
 own cells, and walls / doors between regions are whole cells, so they are 2 tiles thick.
+Region ids are indices into geometry's "regions"; entities refer to regions by these ids.
 
-{
-  "format": "wayfarer-world", "version": 1, "seed": 42,
-  "tileWidth": 180, "tileHeight": 132, "cellSize": 2, "cellWidth": 90, "cellHeight": 66,
-  "materials": [{"id": 0, "name": "grass", "walkable": true}, ...],
-  "tiles": [ material id per tile, tileWidth * tileHeight of them ],
-  "cellRegion": [ region id per cell, -1 = wall between regions (doors are wall cells too) ],
-  "startRegion": 3, "finishRegion": 17,            # village and tower
-  "spawn": {"x": .., "y": ..}, "goal": {"x": .., "y": ..},   # player start, tower entrance
-  "regions": [{"id", "biome", "nameEn", "nameUk", "cells", "centerX", "centerY"}],
-  "doors": [{"id", "a", "b", "kind": "tree" | "shortcut", "x", "y",   # top-left tile of the 2x2 door
-             "obstacle": "" | name, "obstacleUk", "opensFrom": -1 | region}],
-  "items": [{"name", "nameUk", "region", "x", "y"}],      # where it lies at the start (2x2 cell)
-  "npcs": [{"name", "nameUk", "kind", "region", "x", "y"}]
-}
+manifest.json
+  {"format": "wayfarer-manifest", "version": 1, "seed": 42,
+   "files": [{"kind": "geometry", "path": "geometry.json"}, {"kind": "entities", "path": "entities.json"}]}
+
+geometry.json
+  {"format": "wayfarer-geometry", "version": 1, "seed": 42,
+   "tileWidth": 180, "tileHeight": 132, "cellSize": 2, "cellWidth": 90, "cellHeight": 66,
+   "materials": [{"id": 0, "name": "grass", "walkable": true}, ...],
+   "tiles": [ material id per tile, tileWidth * tileHeight of them ],
+   "cellRegion": [ region id per cell, -1 = wall between regions (doors are wall cells too) ],
+   "regions": [{"id", "biome", "nameEn", "nameUk", "cells", "centerX", "centerY"}]}
+
+entities.json
+  {"format": "wayfarer-entities", "version": 1, "seed": 42,
+   "startRegion": 3, "finishRegion": 17,            # village and tower
+   "spawn": {"x": .., "y": ..}, "goal": {"x": .., "y": ..},   # player start, tower entrance
+   "doors": [{"id", "a", "b", "kind": "tree" | "shortcut", "x", "y",   # top-left tile of the 2x2 door
+              "obstacle": "" | name, "obstacleUk", "opensFrom": -1 | region}],
+   "items": [{"name", "nameUk", "region", "x", "y"}],      # where it lies at the start (2x2 cell)
+   "npcs": [{"name", "nameUk", "kind", "region", "x", "y"}]}
 
 Every world is solvable by construction (worldgen/verify.py); the export changes nothing in it.
 """
@@ -41,9 +58,15 @@ from worldgen.regions import WALL  # noqa: E402
 from worldgen.terrain import MATERIALS  # noqa: E402
 
 CELL = 2
+VERSIONS = {"manifest": 1, "geometry": 1, "entities": 1}
+
+
+def header(kind, seed):
+    return {"format": f"wayfarer-{kind}", "version": VERSIONS[kind], "seed": seed}
 
 
 def export(w):
+    """The world's documents: {"manifest": ..., "geometry": ..., "entities": ...}."""
     en, uk = LANGUAGES["en"](w), LANGUAGES["uk"](w)
 
     def cell_xy(c):
@@ -59,6 +82,16 @@ def export(w):
         regions.append({"id": r, "biome": w.biomes[r], "nameEn": en.region(r), "nameUk": uk.region(r),
                         "cells": len(cells), "centerX": round(sum(xs) / len(xs)),
                         "centerY": round(sum(ys) / len(ys))})
+    geometry = {
+        **header("geometry", w.seed),
+        "tileWidth": w.tw, "tileHeight": w.th, "cellSize": CELL,
+        "cellWidth": w.width, "cellHeight": w.height,
+        "materials": [{"id": i, "name": m.name, "walkable": m.walkable} for i, m in enumerate(MATERIALS)],
+        "tiles": list(w.tiles),
+        "cellRegion": [-1 if o == WALL else o for o in w.owner],
+        "regions": regions,
+    }
+
     doors = []
     for e in w.edges:
         if e.kind not in ("tree", "shortcut"):
@@ -68,21 +101,23 @@ def export(w):
                       "obstacle": e.obstacle.name if e.obstacle else "",
                       "obstacleUk": uk.obstacle(e.obstacle) if e.obstacle else "",
                       "opensFrom": -1 if e.opens_from is None else e.opens_from})
-    items = [{"name": name, "nameUk": uk.item(name), "region": r, **cell_xy(c)}
-             for name, (r, c) in sorted(w.items.items())]
-    npcs = [{"name": n.name, "nameUk": uk.npc(n), "kind": n.kind, "region": n.region, **cell_xy(n.cell)}
-            for n in w.npcs]
-    return {
-        "format": "wayfarer-world", "version": 1, "seed": w.seed,
-        "tileWidth": w.tw, "tileHeight": w.th, "cellSize": CELL,
-        "cellWidth": w.width, "cellHeight": w.height,
-        "materials": [{"id": i, "name": m.name, "walkable": m.walkable} for i, m in enumerate(MATERIALS)],
-        "tiles": list(w.tiles),
-        "cellRegion": [-1 if o == WALL else o for o in w.owner],
+    entities = {
+        **header("entities", w.seed),
         "startRegion": w.start, "finishRegion": w.finish,
         "spawn": tile_xy(w.spawn), "goal": tile_xy(w.goal),
-        "regions": regions, "doors": doors, "items": items, "npcs": npcs,
+        "doors": doors,
+        "items": [{"name": name, "nameUk": uk.item(name), "region": r, **cell_xy(c)}
+                  for name, (r, c) in sorted(w.items.items())],
+        "npcs": [{"name": n.name, "nameUk": uk.npc(n), "kind": n.kind, "region": n.region, **cell_xy(n.cell)}
+                 for n in w.npcs],
     }
+
+    manifest = {
+        **header("manifest", w.seed),
+        "files": [{"kind": "geometry", "path": "geometry.json"},
+                  {"kind": "entities", "path": "entities.json"}],
+    }
+    return {"manifest": manifest, "geometry": geometry, "entities": entities}
 
 
 def dumps(data):
@@ -99,17 +134,25 @@ def dumps(data):
     return "{\n" + ",\n".join(lines) + "\n}\n"
 
 
+def write(docs, out):
+    """Write the documents into the folder `out`, at the paths the manifest names."""
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "manifest.json").write_text(dumps(docs["manifest"]))
+    for f in docs["manifest"]["files"]:
+        (out / f["path"]).write_text(dumps(docs[f["kind"]]))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("seed", type=int, nargs="?", default=42)
-    ap.add_argument("--out")
+    ap.add_argument("--out", help="folder to write into (default exports/world_<seed>)")
     args = ap.parse_args()
-    out = Path(args.out or f"exports/world_{args.seed}.json")
-    out.parent.mkdir(parents=True, exist_ok=True)
-    data = export(generate(args.seed))
-    out.write_text(dumps(data))
-    print(f"{out}: {data['tileWidth']}x{data['tileHeight']} tiles, {len(data['regions'])} regions, "
-          f"{len(data['doors'])} doors, {len(data['items'])} items, {len(data['npcs'])} NPCs")
+    out = Path(args.out or f"exports/world_{args.seed}")
+    docs = export(generate(args.seed))
+    write(docs, out)
+    g, e = docs["geometry"], docs["entities"]
+    print(f"{out}/: {g['tileWidth']}x{g['tileHeight']} tiles, {len(g['regions'])} regions, "
+          f"{len(e['doors'])} doors, {len(e['items'])} items, {len(e['npcs'])} NPCs")
 
 
 if __name__ == "__main__":

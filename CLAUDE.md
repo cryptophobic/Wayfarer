@@ -21,7 +21,7 @@ Ideas come from two earlier projects by the user (reference only, don't import f
 .venv/bin/python tools/view.py 42 --png x.png  # headless render (+ prints NPC hints)
 .venv/bin/python tools/explore.py [seed]       # scrollable tile map: arrows/WASD/drag, Shift fast, M overview, Tab labels, N / [ ] seeds
 .venv/bin/python tools/explore.py 42 --png x.png  # full tile map, 2880x2112
-.venv/bin/python tools/export.py 42 [--out x.json]   # world as JSON for Unity (format in the tool's docstring; exports/ is git-ignored)
+.venv/bin/python tools/export.py 42 [--out DIR]     # world for Unity: DIR/{manifest,geometry,entities}.json (format in the tool's docstring; exports/ is git-ignored)
 .venv/bin/python -m game [seed] [--lang en]    # play (Ukrainian by default): arrows/WASD walk, Space talk/use/open, Q/E item, C craft, M map
 .venv/bin/python -m game 42 --shot x.png [--at-lock | --at-npc] [--keys space,down,space]  # headless screenshot; warp to the first puzzle or its hint NPC, then press keys
 .venv/bin/python -m game.battle [--scenario knight_rogue_vs_troll] [--seed 0] [--watch | --ai rogue] [--depth 1 | --mcts 300]  # tactical battle: DualSense or keyboard; R / Options reloads tactics/data/
