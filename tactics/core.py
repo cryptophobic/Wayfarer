@@ -13,7 +13,13 @@ or a dash (the move again). Abilities are data (tactics/data/abilities.json), ea
 - turns: the target turns its attention (and its face) to the user;
 - guard: the user takes half damage until its next turn;
 - calm N: the target loses N x its `fear` spirit (no damage); requires "seen": only on a target
-  whose attention is on the user (you have to be looked at to calm someone).
+  whose attention is on the user (you have to be looked at to calm someone);
+- area R: every unit within R (Chebyshev) of the target's cell is struck, allies and the user
+  too; delay: the ability is only cast now, on the cell where the target stands, and lands at the
+  start of the user's next turn (who steps out of the area by then is safe); a blow that hurts
+  the caster in between breaks the cast;
+- surge S: damage + S x the battle's `power` (rounded down): the strength of the place (springs,
+  living water), which a mage's spells draw on (design_notes.md §9).
 
 Spirit (design_notes.md §15): a second gauge next to health, full at the unit's HP. It falls by
 the unit's `fear` (its temperament: 0 never breaks and fights to the end, 1 as fast as health,
@@ -84,6 +90,9 @@ class Ability:
     turns: bool = False
     guard: bool = False
     calm: int = 0                        # spirit taken from the target, x its fear
+    area: int = 0                        # strikes everyone within this of the target's cell
+    delay: bool = False                  # cast now, lands at the start of the user's next turn
+    surge: float = 0.0                   # extra damage per point of the battle's power
 
     @property
     def total(self):
@@ -131,6 +140,7 @@ class Unit:
     guarded: bool = False                # half damage until its next turn
     reaction: bool = True                # opportunity attack still available this round
     spirit: float = 0.0                  # breaks (yields) at 0; starts at its HP
+    casting: tuple | None = None         # (ability name, cell): lands at its next turn
 
 
 @dataclass(frozen=True)
@@ -146,6 +156,7 @@ class Battle:
     acted: bool = False
     winner: int | None = None
     dead: tuple = ()                     # the side of every unit that died (not yielded)
+    power: int = 0                       # the strength of the place, for abilities with surge
 
     def unit(self, uid):
         return next((u for u in self.units if u.id == uid), None)
@@ -159,8 +170,14 @@ def dist(a, b):
     return max(abs(a[0] - b[0]), abs(a[1] - b[1]))
 
 
-def new_battle(placements, rules=Rules(), width=15, height=9, blocked=(), focus=None):
-    """placements: [(spec, side, (x, y))]. focus: {unit index: target index} to start with."""
+def strength(b, ability):
+    """Damage of one blow before facing and guard: the base plus the place's power."""
+    return int(ability.damage + ability.surge * b.power)
+
+
+def new_battle(placements, rules=Rules(), width=15, height=9, blocked=(), focus=None, power=0):
+    """placements: [(spec, side, (x, y))]. focus: {unit index: target index} to start with.
+    power: the strength of the place (abilities with `surge` grow with it)."""
     units = tuple(Unit(i, side, spec, tuple(pos), spec.hp, spirit=float(spec.hp))
                   for i, (spec, side, pos) in enumerate(placements))
     if focus:
@@ -174,7 +191,7 @@ def new_battle(placements, rules=Rules(), width=15, height=9, blocked=(), focus=
             t = min(enemies, key=lambda e: (dist(u.pos, e.pos), e.id)) if enemies else None
         return replace(u, facing=facing_to(u.pos, t.pos)) if t else u
     units = tuple(look(u) for u in units)
-    b = Battle(width, height, frozenset(map(tuple, blocked)), units, rules, queue=())
+    b = Battle(width, height, frozenset(map(tuple, blocked)), units, rules, queue=(), power=power)
     return _new_round(b, first=True)
 
 
@@ -182,15 +199,31 @@ def _order(units):
     return tuple(u.id for u in sorted(units, key=lambda u: (-u.spec.initiative, u.side, u.id)))
 
 
-def _new_round(b, first=False):
+def _new_round(b, first=False, events=None):
     b = replace(b, queue=_order(b.units), round=b.round if first else b.round + 1)
-    return _start_turn(b)
+    return _start_turn(b, events)
 
 
-def _start_turn(b):
+def _start_turn(b, events=None):
     u = b.active
     b = _set(b, u.id, guarded=False, reaction=True)
-    return replace(b, mp=u.spec.move, acted=False)
+    b = replace(b, mp=u.spec.move, acted=False)
+    if u.casting:
+        b = _land(b, u, [] if events is None else events)
+        if b.winner is None and b.unit(u.id) is None:
+            return _next_turn(b, events)
+    return b
+
+
+def _land(b, u, events):
+    """A delayed area ability lands at the start of its caster's turn, on the cell it was cast on."""
+    name, cell = u.casting
+    a = u.spec.ability(name)
+    b = _set(b, u.id, casting=None)
+    events.append(("landed", u.id, name, cell))
+    for t in sorted((x for x in b.units if dist(x.pos, cell) <= a.area), key=lambda x: x.id):
+        b = _strike(b, u.id, t.id, a, events, "hit")
+    return b
 
 
 def _set(b, uid, **kw):
@@ -288,7 +321,13 @@ def step(b, action, check=True):
         if a.guard:
             b = _set(b, u.id, guarded=True)
             events.append(("guarded", u.id))
-        if a.damage:
+        if a.delay:
+            b = _set(b, u.id, casting=(a.name, t.pos))
+            events.append(("cast", u.id, a.name, t.pos))
+        elif a.area:
+            for x in sorted((x for x in b.units if dist(x.pos, t.pos) <= a.area), key=lambda x: x.id):
+                b = _strike(b, u.id, x.id, a, events, "hit")
+        elif a.damage:
             b = _strike(b, u.id, t.id, a, events, "hit", factor)
         if a.calm and b.unit(t.id) and b.winner is None:
             events.append(("calmed", u.id, t.id))
@@ -302,7 +341,7 @@ def step(b, action, check=True):
             b = _set(b, u.id, facing=facing_to(u.pos, t.pos))
         events.append(("ended", u.id))
     if b.winner is None and (kind == "end" or b.unit(u.id) is None):
-        b = _next_turn(b)
+        b = _next_turn(b, events)
     return b, events
 
 
@@ -312,18 +351,21 @@ def _strike(b, attacker_id, target_id, ability, events, how, factor=1.0):
         t = b.unit(target_id)
         if t is None or b.winner is not None:
             break
-        b = _hit(b, b.unit(attacker_id), t, ability, events, how, factor)
+        b = _hit(b, attacker_id, t, ability, events, how, factor)
     return b
 
 
-def _hit(b, attacker, target, ability, events, how, factor=1.0):
-    dmg = int(ability.damage * factor)
+def _hit(b, attacker_id, target, ability, events, how, factor=1.0):
+    dmg = int(strength(b, ability) * factor)
     if target.guarded:
         dmg -= dmg // 2
     hp = target.hp - dmg
-    events.append((how, attacker.id, ability.name, target.id, dmg))
+    events.append((how, attacker_id, ability.name, target.id, dmg))
     if hp > 0:
         b = _set(b, target.id, hp=hp)
+        if target.casting and dmg > 0:
+            b = _set(b, target.id, casting=None)
+            events.append(("interrupted", target.id))
         return _shake(b, target.id, dmg + (ability.requires == "behind"), events)
     return _remove(b, target, "died", events)
 
@@ -360,7 +402,7 @@ def _remove(b, gone, why, events):
     return b
 
 
-def _next_turn(b):
+def _next_turn(b, events=None):
     queue = tuple(i for i in b.queue[1:] if b.unit(i))
     b = replace(b, queue=queue)
-    return _start_turn(b) if queue else _new_round(b)
+    return _start_turn(b, events) if queue else _new_round(b, events=events)

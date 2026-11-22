@@ -110,17 +110,21 @@ _BASE = None
 
 
 def configure(base, params):
-    """A Config with the overrides applied: 'unit.field' for units, 'ability.field' for abilities."""
+    """A Config with the overrides applied: 'unit.field' for units, 'ability.field' for abilities,
+    'place.power' for the strength of the place in every scenario."""
     abilities, units = dict(base.abilities), {k: dict(v) for k, v in base.units.items()}
+    scenarios = base.scenarios
     for key, value in params.items():
         name, field = key.split(".")
-        if name in abilities:
+        if key == "place.power":
+            scenarios = {k: {**s, "power": value} for k, s in scenarios.items()}
+        elif name in abilities:
             abilities[name] = replace(abilities[name], **{field: value})
         elif name in units:
             units[name][field] = value
         else:
             raise ValueError(f"unknown unit or ability in {key!r}")
-    return Config(abilities, units, base.scenarios, base.names)
+    return Config(abilities, units, scenarios, base.names)
 
 
 def config_id(params):

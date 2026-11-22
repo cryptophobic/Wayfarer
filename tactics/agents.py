@@ -21,7 +21,7 @@ stay in play, so after the troll walks past the knight who challenged it, "it fo
 challenge" stops being believed. If the real script isn't among the guesses, the closest ones
 stay. One belief for all enemies for now (a battle has one enemy kind).
 """
-from tactics.core import legal, step
+from tactics.core import dist, legal, step, strength
 from tactics.script import SCRIPTS
 
 
@@ -74,13 +74,32 @@ def evaluate(b, side=0, aggression=1.0, mercy=0.0):
     score = -kills
     mine = [u for u in b.units if u.side == side]
     theirs = [u for u in b.units if u.side != side]
+    due = pending(b)
     for u in mine:
-        score += 150 + 100 * u.hp / u.spec.hp
+        score += 150 + 100 * max(0, u.hp - due.get(u.id, 0)) / u.spec.hp
         score -= aggression * min(max(abs(u.pos[0] - e.pos[0]), abs(u.pos[1] - e.pos[1]))
                                   for e in theirs)
     for e in theirs:
-        score -= 150 + 300 * standing(e) / e.spec.hp
+        score -= 150 + 300 * max(0, standing(e) - due.get(e.id, 0)) / e.spec.hp
     return score
+
+
+LANDS = 0.6                              # how likely a cast spell is counted to land
+
+
+def pending(b):
+    """Damage each unit can expect from spells already cast (they land at their caster's next
+    turn on whoever is still in the area, unless the caster is hit), so a cast looks as good as
+    about LANDS x a blow and the planner keeps it among its options."""
+    due = {}
+    for c in b.units:
+        if c.casting:
+            name, cell = c.casting
+            a = c.spec.ability(name)
+            for u in b.units:
+                if dist(u.pos, cell) <= a.area:
+                    due[u.id] = due.get(u.id, 0) + LANDS * strength(b, a) * a.hits
+    return due
 
 
 def standing(u):

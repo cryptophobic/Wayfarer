@@ -78,5 +78,29 @@
       {"unit": "wolf"},
       {"unit": "wolf"}
     ]
+  },
+  "knight_mage_vs_wolves": {
+    "about": "2x3: a knight keeps a pack off a mage; the fire wave is at its best against a pack. A place of middling strength.",
+    "power": 1,
+    "heroes": [
+      {"unit": "mage"},
+      {"unit": "knight"}
+    ],
+    "enemies": [
+      {"unit": "wolf"},
+      {"unit": "wolf"},
+      {"unit": "wolf"}
+    ]
+  },
+  "knight_mage_vs_troll": {
+    "about": "2x1: the knight holds the troll's attention while the mage casts.",
+    "power": 1,
+    "heroes": [
+      {"unit": "mage"},
+      {"unit": "knight"}
+    ],
+    "enemies": [
+      {"unit": "troll", "focus": "knight"}
+    ]
   }
 }

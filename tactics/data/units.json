@@ -49,5 +49,13 @@
     "abilities": ["club"],
     "script": "finisher",
     "fear": 1.5
+  },
+  "mage": {
+    "name": {"uk": "Маг", "en": "Mage"},
+    "about": "Fragile and slow; draws on the strength of the place. The fire wave takes a turn to land and needs someone to keep the enemies off.",
+    "hp": 3,
+    "move": 3,
+    "initiative": 8,
+    "abilities": ["fire_wave", "lightning"]
   }
 }

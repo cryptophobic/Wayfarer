@@ -2,11 +2,12 @@
 and tried without touching code (the battle screen reloads them with R / Options).
 
 abilities.json  name -> {name: {uk, en}, damage, range, target, requires, weak_spot, hits, turns,
-                         guard, calm, about}
+                         guard, calm, area, delay, surge, about}
 units.json      name -> {name: {uk, en}, hp, move, initiative, abilities: [...], script,
                          knows: [unit kinds whose weak spots it knows], fear (how fast its
                          spirit falls, 0 = never breaks), about}
 scenarios.json  name -> {rules: {...}, board: {width, height, rocks: [min, max] | blocked: [[x, y]]},
+                         power: the strength of the place (0 by default; spells with surge grow),
                          heroes: [entry], enemies: [entry], about}
                 entry = {unit, at: [x, y], focus: unit name of a hero, plus any unit field to override}
 
@@ -24,7 +25,7 @@ DATA = Path(__file__).parent / "data"
 ABILITY_KEYS = {f.name for f in fields(Ability)} - {"name"} | {"name", "about"}
 UNIT_KEYS = {"name", "hp", "move", "initiative", "abilities", "script", "knows", "fear", "about"}
 ENTRY_KEYS = UNIT_KEYS - {"name", "about"} | {"unit", "at", "focus"}
-SCENARIO_KEYS = {"rules", "board", "heroes", "enemies", "about"}
+SCENARIO_KEYS = {"rules", "board", "power", "heroes", "enemies", "about"}
 BOARD_KEYS = {"width", "height", "rocks", "blocked"}
 RULE_KEYS = {f.name for f in fields(Rules)}
 
@@ -92,7 +93,7 @@ def spec(cfg, unit, overrides=(), where="units.json"):
 def build(cfg, name, seed=0, rules=None, sets=()):
     """A new battle for scenario `name`. Positions without `at` and rocks are seeded random:
     heroes in the left three columns, enemies in the right three, rocks in between.
-    rules: overrides on top of the scenario's; sets: ["troll.hp=220", ...]."""
+    rules: overrides on top of the scenario's; sets: ["troll.hp=220", "place.power=2", ...]."""
     s = cfg.scenarios[name]
     board = s.get("board", {})
     w, h = board.get("width", 15), board.get("height", 9)
@@ -123,7 +124,11 @@ def build(cfg, name, seed=0, rules=None, sets=()):
             hero_ids.setdefault(sp.kind, i)
     focus = {i: hero_ids[f] for i, f in enumerate(focus_names) if f in hero_ids}
     r = {**s.get("rules", {}), **(rules or {})}
-    return new_battle(placements, Rules(**r), w, h, blocked, focus)
+    power = s.get("power", 0)
+    for item in sets:
+        if item.startswith("place.power="):
+            power = int(item.split("=")[1])
+    return new_battle(placements, Rules(**r), w, h, blocked, focus, power)
 
 
 def parse_rules(text):

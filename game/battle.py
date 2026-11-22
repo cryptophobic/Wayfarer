@@ -28,7 +28,7 @@ import pygame
 from tactics.agents import Planner, scripted_action
 from tactics.mcts import MCTS
 from tactics.config import build, load
-from tactics.core import DIRS, damage_factor, dist, free, legal, rear, step
+from tactics.core import DIRS, damage_factor, dist, free, legal, rear, step, strength
 
 from .text import BATTLE_LANGUAGES, DEFAULT
 
@@ -47,6 +47,7 @@ WHITE, GREY, DIM = (236, 240, 236), (160, 172, 166), (96, 110, 104)
 HP_C, MOVE_C, GUARD_C = (120, 200, 120), (140, 180, 240), (230, 196, 90)
 SPIRIT_C = (190, 150, 230)
 WARN = (240, 150, 120)
+CAST_C = (250, 130, 60)                            # where a delayed spell will land
 BACK_C = (236, 200, 90)                            # an enemy's back: where a blow from behind lands
 
 ABILITY_BUTTONS = ("square", "triangle", "l2", "r2")
@@ -230,6 +231,7 @@ class BattleScreen:
         if self.human_turn() and self.mode == "idle":
             self.draw_reach(s)
         self.draw_attention(s)
+        self.draw_casts(s)
         if self.mode == "target":
             self.draw_targeting(s, mid)
         for u in b.units:
@@ -311,6 +313,30 @@ class BattleScreen:
             pygame.draw.polygon(overlay, (*TEAM[u.side], 210), [z, z - d * 12 + side * 7, z - d * 12 - side * 7])
         s.blit(overlay, (0, 0))
 
+    def draw_casts(self, s):
+        """Cells a cast spell will strike at its caster's next turn (and, while aiming one, the
+        area around the chosen target)."""
+        cells = []
+        for u in self.b.units:
+            if u.casting:
+                name, cell = u.casting
+                cells.append((cell, u.spec.ability(name).area, 70))
+        if self.mode == "target":
+            options, i, _ = self.target
+            ab = self.b.active.spec.ability(options[i][1])
+            if ab.area:
+                cells.append((self.b.unit(options[i][2]).pos, ab.area, 40))
+        if not cells:
+            return
+        overlay = pygame.Surface((W, H), pygame.SRCALPHA)
+        for (cx, cy), r, alpha in cells:
+            for x in range(cx - r, cx + r + 1):
+                for y in range(cy - r, cy + r + 1):
+                    if 0 <= x < self.b.width and 0 <= y < self.b.height:
+                        pygame.draw.rect(overlay, (*CAST_C, alpha), self.rect((x, y)), border_radius=6)
+                        pygame.draw.rect(overlay, (*CAST_C, 200), self.rect((x, y)), 2, border_radius=6)
+        s.blit(overlay, (0, 0))
+
     def draw_targeting(self, s, font):
         options, i, _ = self.target
         u = self.b.active
@@ -329,7 +355,7 @@ class BattleScreen:
         ab = u.spec.ability(a[1])
         t = self.b.unit(a[2])
         if ab.damage:
-            dmg = int(ab.damage * damage_factor(self.b, u, ab, t))
+            dmg = int(strength(self.b, ab) * damage_factor(self.b, u, ab, t))
             dmg = (dmg - (dmg // 2 if t.guarded else 0)) * ab.hits
             x, y = self.pos[t.id]
             _text(s, font, f"-{dmg}", (x, y - 44), WARN, center=True)
@@ -353,6 +379,8 @@ class BattleScreen:
         _text(s, font, self.who(u.id)[0], (x, y), INK, center=True, middle=True)
         if u.guarded:
             pygame.draw.circle(s, GUARD_C, (x + r - 2, y - r + 2), 7)
+        if u.casting:
+            pygame.draw.circle(s, CAST_C, (x - r + 2, y - r + 2), 7)
         _bar(s, (x - r, y + r + 2, 2 * r, 5), u.hp / u.spec.hp, HP_C)
         if u.spec.fear:                              # spirit under health, for those who can break
             _bar(s, (x - r, y + r + 8, 2 * r, 4), u.spirit / u.spec.hp, SPIRIT_C)
@@ -373,6 +401,8 @@ class BattleScreen:
         r = b.rules
         rules = t.rules_line.format(o=t.yes if r.opportunity else t.no,
                                     u=t.behind_rule[r.behind], d=t.yes if r.dash else t.no)
+        if b.power:
+            rules += " · " + t.power.format(b.power)
         for line in _wrap(small, rules, W - x - 14):
             _text(s, small, line, (x, y), DIM)
             y += 20
@@ -401,6 +431,8 @@ class BattleScreen:
         status = t.action_used if b.acted else t.action_free
         if u.guarded:
             status += f", {t.guarded}"
+        if u.casting:
+            status += ", " + t.casting.format(self.word(u.casting[0]))
         _text(s, small, status, (x, y), GUARD_C if u.guarded else GREY)
         y += 22
         if u.spec.knows:
@@ -413,7 +445,7 @@ class BattleScreen:
             _glyph(s, small, ABILITY_BUTTONS[k], (x + 10, y + 9))
             _text(s, small, self.word(a.name), (x + 28, y), WHITE if ok else DIM)
             y += 20
-            for line in _wrap(small, t.describe(a), W - x - 42):
+            for line in _wrap(small, t.describe(a, b.power), W - x - 42):
                 _text(s, small, line, (x + 28, y), GREY if ok else DIM)
                 y += 20
             y += 4

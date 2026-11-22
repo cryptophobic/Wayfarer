@@ -55,5 +55,21 @@
   "bite": {
     "name": {"uk": "укус", "en": "bite"},
     "damage": 1
+  },
+  "lightning": {
+    "name": {"uk": "блискавка", "en": "lightning"},
+    "about": "A quick bolt, like an arrow; stronger where the place is strong (+1 per 2 power).",
+    "damage": 1,
+    "range": 4,
+    "surge": 0.5
+  },
+  "fire_wave": {
+    "name": {"uk": "вогняна хвиля", "en": "fire wave"},
+    "about": "Cast on the cell where the target stands; lands at the start of the mage's next turn on everyone within 1 of it (3x3), allies too. A blow that hurts the mage breaks it. +1 per point of power.",
+    "damage": 2,
+    "range": 4,
+    "area": 1,
+    "delay": true,
+    "surge": 1
   }
 }

@@ -380,6 +380,8 @@ class BattleText:
     hp, moves, spirit = "Health", "Moves", "Spirit"
     action_used, action_free = "action used", "action ready"
     guarded = "guarded"
+    casting = "casting: {}"
+    power = "strength of the place: {}"
     thinking = "planning..."
     your_turn = "your turn"
     confirm, cancel = "confirm", "cancel"
@@ -406,10 +408,17 @@ class BattleText:
     def ask_provoke(self, hits):
         return "Leave reach? " + ", ".join(f"{w} hits you for {d}" for w, d in hits)
 
-    def describe(self, a):
+    def describe(self, a, power=0):
         bits = []
         if a.damage:
-            bits.append(f"damage {a.damage}" + (f" x{a.hits}" if a.hits > 1 else ""))
+            dmg = int(a.damage + a.surge * power)
+            bits.append(f"damage {dmg}" + (f" x{a.hits}" if a.hits > 1 else ""))
+        if a.surge:
+            bits.append(f"grows with the place: +{a.surge:g} per strength")
+        if a.area:
+            bits.append(f"everyone within {a.area} of the target, allies too")
+        if a.delay:
+            bits.append("lands at your next turn, a blow on you breaks it")
         if a.range > 1:
             bits.append(f"range {a.range}")
         if a.target == "self":
@@ -446,6 +455,12 @@ class BattleText:
             return f"{who(e[1])} calms {who(e[2])}"
         if k == "yielded":
             return f"{who(e[1])} gives up the fight"
+        if k == "cast":
+            return f"{who(e[1])} begins {word(e[2])}"
+        if k == "landed":
+            return f"{who(e[1])}: {word(e[2])} lands"
+        if k == "interrupted":
+            return f"{who(e[1])} is hit and loses the spell"
         return None
 
 
@@ -456,6 +471,8 @@ class UkrainianBattle(BattleText):
     hp, moves, spirit = "Здоров'я", "Рух", "Дух"
     action_used, action_free = "дію використано", "дія доступна"
     guarded = "у захисті"
+    casting = "кастує: {}"
+    power = "сила місця: {}"
     thinking = "думає..."
     your_turn = "твій хід"
     confirm, cancel = "так", "скасувати"
@@ -482,10 +499,17 @@ class UkrainianBattle(BattleText):
     def ask_provoke(self, hits):
         return "Вийти з досяжності? " + ", ".join(f"{w} вдарить на {d}" for w, d in hits)
 
-    def describe(self, a):
+    def describe(self, a, power=0):
         bits = []
         if a.damage:
-            bits.append(f"шкода {a.damage}" + (f" ×{a.hits} удари" if a.hits > 1 else ""))
+            dmg = int(a.damage + a.surge * power)
+            bits.append(f"шкода {dmg}" + (f" ×{a.hits} удари" if a.hits > 1 else ""))
+        if a.surge:
+            bits.append(f"росте з місцем: +{a.surge:g} за кожну силу")
+        if a.area:
+            bits.append(f"усім у межах {a.area} від цілі, і своїм теж")
+        if a.delay:
+            bits.append("спрацює на твоєму наступному ході, удар по тобі збиває")
         if a.range > 1:
             bits.append(f"дальність {a.range}")
         if a.target == "self":
@@ -522,6 +546,12 @@ class UkrainianBattle(BattleText):
             return f"{who(e[1])} заспокоює: {who(e[2])}"
         if k == "yielded":
             return f"{who(e[1])} здається й виходить з бою"
+        if k == "cast":
+            return f"{who(e[1])} починає: {word(e[2])}"
+        if k == "landed":
+            return f"{who(e[1])}: {word(e[2])} спрацьовує"
+        if k == "interrupted":
+            return f"{who(e[1])}: удар збиває закляття"
         return None
 
 

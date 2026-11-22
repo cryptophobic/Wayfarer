@@ -337,3 +337,55 @@ def test_a_merciful_planner_prefers_breaking_to_killing_but_still_wins():
     assert evaluate(killed, mercy=400) == evaluate(killed) - 400
     won = replace(killed, winner=0)
     assert evaluate(won, mercy=400) > evaluate(b, mercy=400)     # a win with a kill beats no win
+
+
+# --- the mage: area, a delayed cast that can be broken, the strength of the place -----------------
+
+WAVE = Ability("wave", damage=2, range=4, area=1, delay=True, surge=1)
+BOLT = Ability("bolt", damage=1, range=4, surge=0.5)
+MAGE = UnitSpec("mage", 3, 3, 20, (WAVE, BOLT))
+DUMMY = UnitSpec("dummy", 9, 3, 1, (Ability("hit", 1),))
+
+
+def test_the_place_feeds_spells_with_surge():
+    for power, bolt in ((0, 1), (1, 1), (2, 2), (3, 2)):
+        b = new_battle([(MAGE, 0, (0, 0)), (DUMMY, 1, (3, 0))], power=power)
+        b, ev = step(b, ("use", "bolt", 1))
+        assert b.unit(1).hp == 9 - bolt
+
+
+def test_a_cast_lands_at_the_next_turn_on_the_cell_and_spares_who_stepped_out():
+    b = new_battle([(MAGE, 0, (0, 0)), (DUMMY, 1, (4, 4)), (DUMMY, 1, (5, 5)), (KNIGHT, 0, (4, 5))],
+                   rules=Rules(opportunity=False), power=1)
+    b, ev = step(b, ("use", "wave", 1))
+    assert ("cast", 0, "wave", (4, 4)) in ev and b.unit(1).hp == 9      # nothing yet
+    b, _ = step(b, ("end",))
+    assert b.active.spec.kind == "knight"
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("move", "up"))                           # the first dummy walks out of it
+    b, _ = step(b, ("move", "up"))
+    b, _ = step(b, ("end",))
+    b, ev = step(b, ("end",))                                # new round: the mage's turn begins
+    assert ("landed", 0, "wave", (4, 4)) in ev and b.active.id == 0 and b.unit(0).casting is None
+    assert b.unit(1).hp == 9                                 # stepped out to (4, 2)
+    assert b.unit(2).hp == 9 - 3 and b.unit(3).hp == 8 - 3   # the knight is caught too
+
+
+def test_a_blow_on_the_caster_breaks_the_cast():
+    b = new_battle([(MAGE, 0, (0, 0)), (DUMMY, 1, (1, 0))])
+    b, _ = step(b, ("use", "wave", 1))
+    b, _ = step(b, ("end",))
+    b, ev = step(b, ("use", "hit", 0))
+    assert ("interrupted", 0) in ev and b.unit(0).casting is None
+    b, ev = step(b, ("end",))
+    assert not any(e[0] == "landed" for e in ev) and b.unit(1).hp == 9
+
+
+def test_a_wave_can_take_its_caster_with_it_and_the_battle_goes_on():
+    b = new_battle([(MAGE, 0, (0, 0)), (KNIGHT, 0, (0, 8)), (DUMMY, 1, (1, 0))], power=1)
+    b, _ = step(b, ("use", "wave", 2))
+    b = replace(b, units=tuple(replace(u, pos=(2, 0)) if u.id == 2 else u for u in b.units))
+    b, _ = step(b, ("end",))                                 # knight
+    b, _ = step(b, ("end",))                                 # the dummy stands still
+    b, ev = step(b, ("end",))
+    assert ("died", 0) in ev and b.active.spec.kind == "knight" and b.winner is None
