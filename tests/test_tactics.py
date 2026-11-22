@@ -11,7 +11,10 @@ from tactics.core import Ability, Rules, UnitSpec, facing_to, legal, new_battle,
 from tactics.script import brute
 
 CFG = load()
-KNIGHT, ROGUE, TROLL = (spec(CFG, k) for k in ("knight", "rogue", "troll"))
+# The rules are tested on fixed numbers, so tuning the JSON (balance) doesn't break them.
+MECHANICS = {"knight": {"hp": 8}, "rogue": {}, "troll": {"hp": 16, "initiative": 8, "script": "brute"}}
+CFG.abilities["club"] = replace(CFG.abilities["club"], damage=2)
+KNIGHT, ROGUE, TROLL = (spec(CFG, k, o) for k, o in MECHANICS.items())
 
 
 def battle(*placements, rules=Rules(), focus=None, blocked=()):

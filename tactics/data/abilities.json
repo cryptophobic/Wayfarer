@@ -5,7 +5,7 @@
   },
   "club": {
     "name": {"uk": "дубина", "en": "club"},
-    "damage": 2
+    "damage": 1
   },
   "bow": {
     "name": {"uk": "лук", "en": "bow"},

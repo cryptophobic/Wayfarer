@@ -26,14 +26,16 @@ def test_a_plain_step_needs_no_confirmation_dash_and_end_do():
     assert g.mode == "idle" and not g.b.acted
     g.press("r1")
     g.press("cross")
+    g.update(0, instant=True)                      # the troll's turn
     assert g.b.active.spec.kind == "knight"
 
 
 def test_leaving_reach_asks_first():
     g = screen()
-    # the rogue goes first; end its turn to get the knight, who stands next to the troll
+    # the rogue goes first, then the troll; then the knight, who stands next to the troll
     g.press("r1")
     g.press("cross")
+    g.update(0, instant=True)
     g.press("left")
     assert g.mode == "confirm" and g.b.active.pos == (5, 4)
     g.press("cross")

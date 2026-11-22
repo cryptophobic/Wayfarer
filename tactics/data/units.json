@@ -1,7 +1,7 @@
 {
   "knight": {
     "name": {"uk": "Лицар", "en": "Knight"},
-    "hp": 8,
+    "hp": 6,
     "move": 3,
     "initiative": 10,
     "abilities": ["sword", "challenge"]
@@ -15,11 +15,11 @@
   },
   "troll": {
     "name": {"uk": "Троль", "en": "Troll"},
-    "about": "Scripted: goes for whoever it is looking at.",
-    "hp": 16,
+    "about": "Scripted: finishes off the weakest in reach, else goes for whoever it is looking at.",
+    "hp": 26,
     "move": 3,
-    "initiative": 8,
+    "initiative": 12,
     "abilities": ["club"],
-    "script": "brute"
+    "script": "finisher"
   }
 }
