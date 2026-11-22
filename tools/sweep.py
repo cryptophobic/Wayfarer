@@ -7,7 +7,8 @@
 
 Numbers, enemy behaviour and turn order are all variables. Every config of the grid is a set of
 overrides on tactics/data/*.json ("troll.hp" changes a unit, "club.damage" an ability) for the
-scenario `knight_rogue_vs_troll`. Three stages, each on all cores:
+preset's scenario (`knight_rogue_vs_troll` unless the preset names another; SCENARIOS holds what
+each scenario's goals check). Three stages, each on all cores:
 
   A  weak player (greedy, guessing the enemy script among ENEMY_SCRIPTS, narrowing the guesses
      from what it sees) on every config: a cheap first look.
@@ -16,7 +17,8 @@ scenario `knight_rogue_vs_troll`. Three stages, each on all cores:
   C  the ladder for the best of B: the exploit finder (2 turns ahead, knows the script) and MCTS.
 
 Goals (for the strong honest player, B): heroes win 80-95%; 6-10 rounds; a win costs a teammate
-in 20-50% of wins; every hero ability is used. The ladder (C): the weak player wins clearly less
+in 20-50% of wins; every hero ability is used; for scenarios with spirit (design_notes.md §15),
+30-70% of wins without a kill (`spared`: every beaten enemy yielded). The ladder (C): the weak player wins clearly less
 than the strong one, the exploit finder no less. `distance` = how far a config is from the goals
 (0 = all met). Results go to <out>/A.jsonl, B.jsonl, C.jsonl as they come, so a stopped run
 resumes where it left off; <out>/report.md is rewritten after every stage.
@@ -44,7 +46,15 @@ from tactics.config import Config, build, load  # noqa: E402
 from tactics.mcts import MCTS  # noqa: E402
 from tactics.script import SCRIPTS  # noqa: E402
 
-SCENARIO = "knight_rogue_vs_troll"
+SCENARIOS = {    # what the goals check per scenario: hero abilities, how B groups configs, spared wins
+    "knight_rogue_vs_troll": dict(
+        abilities=(("knight", "sword"), ("knight", "challenge"), ("rogue", "backstab"),
+                   ("rogue", "dagger"), ("rogue", "bow")),
+        group=("troll.script", "troll.initiative"), spared=None),
+    "monk_knight_vs_brigands": dict(
+        abilities=(("monk", "calm"), ("monk", "beckon"), ("knight", "sword"), ("knight", "challenge")),
+        group=("brigand.script", "brigand.fear"), spared=(0.30, 0.70)),
+}
 PRESETS = {
     "smoke": dict(grid={"troll.hp": [12, 16], "troll.initiative": [8, 12],
                         "troll.script": ["brute", "steady"]},
@@ -69,9 +79,21 @@ PRESETS = {
 }
 # after §10: agents narrow their guesses from what they see, so they can guess every script
 PRESETS["night3"] = PRESETS["night2"]
+# spirit (§15): a monk who never strikes and a knight against two brigands who can give up
+PRESETS["spirit"] = dict(scenario="monk_knight_vs_brigands",
+                         grid={"calm.calm": [1, 2, 3],
+                               "calm.range": [1, 2],
+                               "brigand.fear": [0.5, 1.0, 1.5],
+                               "brigand.hp": [6, 8, 10],
+                               "brigand.script": ["brute", "finisher", "nearest"],
+                               "club.damage": [1, 2],
+                               "monk.hp": [4, 6],
+                               "knight.hp": [6, 8, 10]},
+                         n=(20, 20, 20), b_max=400, c_max=40)
+PRESETS["spirit_smoke"] = dict(scenario="monk_knight_vs_brigands",
+                               grid={"calm.calm": [1, 3], "brigand.fear": [0.5, 1.5]},
+                               n=(4, 2, 2), b_max=4, c_max=2)
 GOALS = {"win": (0.80, 0.95), "rounds": (6.0, 10.0), "costly": (0.20, 0.50)}
-HERO_ABILITIES = (("knight", "sword"), ("knight", "challenge"), ("rogue", "backstab"),
-                  ("rogue", "dagger"), ("rogue", "bow"))
 ENEMY_SCRIPTS = ("brute", "steady", "finisher", "nearest", "weakest")   # every guess an agent tries
 assert all(g in SCRIPTS for g in ENEMY_SCRIPTS)
 AGENTS = {
@@ -79,6 +101,8 @@ AGENTS = {
     "strong": lambda seed: Planner(2, guesses=ENEMY_SCRIPTS),
     "exploit": lambda seed: Planner(2),
     "mcts": lambda seed: MCTS(300, seed=seed, guesses=ENEMY_SCRIPTS),
+    # the strong player who wants to spare: each kill costs about as much as an enemy standing
+    "pacifist": lambda seed: Planner(2, guesses=ENEMY_SCRIPTS, mercy=400),
 }
 MAX_ROUNDS = 30
 
@@ -108,19 +132,21 @@ def play(task):
     global _BASE
     if _BASE is None:
         _BASE = load()
-    params, agent, n = task
+    params, agent, n, scenario = task
     cfg = configure(_BASE, params)
-    wins, costly, rounds, unfinished = 0, 0, [], 0
+    wins, costly, spared, rounds, unfinished = 0, 0, 0, [], 0
     used, taken = Counter(), Counter()
     for seed in range(n):
-        b = build(cfg, SCENARIO, seed)
+        b = build(cfg, scenario, seed)
         kind = {u.id: u.spec.kind for u in b.units}
+        side = {u.id: u.side for u in b.units}
         f, log = play_battle(b, AGENTS[agent](seed), MAX_ROUNDS)
         rounds.append(f.round)
-        dead = {kind[e[1]] for e in log if e[0] == "died"}
+        dead = {side[e[1]] for e in log if e[0] == "died"}
         if f.winner == 0:
             wins += 1
-            costly += bool(dead & {"knight", "rogue"})
+            costly += 0 in dead
+            spared += 1 not in dead
         elif f.winner is None:
             unfinished += 1
         for e in log:
@@ -128,8 +154,9 @@ def play(task):
                 used[f"{kind[e[1]]}.{e[2]}"] += 1
             elif e[0] in ("hit", "opportunity"):
                 taken[kind[e[3]]] += e[4]
-    return {"id": config_id(params), "params": params, "agent": agent, "n": n,
+    return {"id": config_id(params), "params": params, "agent": agent, "n": n, "scenario": scenario,
             "win": wins / n, "costly": costly / wins if wins else 0.0,
+            "spared": spared / wins if wins else 0.0,
             "rounds": sum(rounds) / n, "unfinished": unfinished / n,
             "used": {k: v / n for k, v in used.items()}, "taken": {k: v / n for k, v in taken.items()}}
 
@@ -137,10 +164,12 @@ def play(task):
 def distance(r):
     """How far a strong player's result is from the goals; 0 means every goal is met."""
     d = 0.0
-    for key, (lo, hi) in GOALS.items():
+    sc = SCENARIOS[r.get("scenario", "knight_rogue_vs_troll")]
+    goals = dict(GOALS, **({"spared": sc["spared"]} if sc["spared"] else {}))
+    for key, (lo, hi) in goals.items():
         v = r[key]
         d += max(0.0, lo - v, v - hi) / (hi - lo)
-    for kind, ability in HERO_ABILITIES:
+    for kind, ability in sc["abilities"]:
         d += max(0.0, 0.3 - r["used"].get(f"{kind}.{ability}", 0.0))
     return round(d, 3)
 
@@ -178,22 +207,23 @@ def meets_numbers(r):
 
 def recheck(src, out, n, workers):
     B = read(src / "B.jsonl")
-    params = [r["params"] for r in B.values() if r["agent"] == "strong" and meets_numbers(r)]
-    print(f"recheck: {len(params)} configs from {src}, {n} battles per agent", flush=True)
+    picked = [r for r in B.values() if r["agent"] == "strong" and meets_numbers(r)]
+    print(f"recheck: {len(picked)} configs from {src}, {n} battles per agent", flush=True)
     out.mkdir(parents=True, exist_ok=True)
     for stage, agents in (("A", ("weak",)), ("B", ("strong",)), ("C", ("exploit", "mcts"))):
-        run_stage(stage, [(p, a, n) for p in params for a in agents], out / f"{stage}.jsonl", workers)
+        run_stage(stage, [(r["params"], a, n, r.get("scenario", "knight_rogue_vs_troll"))
+                          for r in picked for a in agents], out / f"{stage}.jsonl", workers)
         report(out, f"recheck of {src.name}")
 
 
-def pick_for_b(a_results, b_max):
+def pick_for_b(a_results, b_max, group):
     """Configs where the weak player wins sometimes but not always, spread evenly over every
-    (script, initiative) pair, closest to a coin flip first."""
+    combination of the `group` params (e.g. script and initiative), closest to a coin flip first."""
     groups = defaultdict(list)
     for r in a_results:
         if 0.2 <= r["win"] <= 0.9 and 4 <= r["rounds"] <= 14:
             p = r["params"]
-            groups[p.get("troll.script"), p.get("troll.initiative")].append(r)
+            groups[tuple(p.get(k) for k in group)].append(r)
     for g in groups.values():
         g.sort(key=lambda r: abs(r["win"] - 0.55))
     picked = []
@@ -213,20 +243,24 @@ def report(out, preset):
             by_id[cid][agent] = r
     rows = [(distance(v["strong"]), cid, v) for cid, v in by_id.items() if "strong" in v]
     rows.sort(key=lambda x: x[0])
+    scenario = next((r.get("scenario") for r in A.values()), None) or "knight_rogue_vs_troll"
+    spirit = bool(SCENARIOS[scenario]["spared"])
     lines = [f"# Sweep report: {out.name}", "",
-             f"Scenario `{SCENARIO}`, preset `{preset}`. Configs: A {len(A)}, B {len(B)}, "
+             f"Scenario `{scenario}`, preset `{preset}`. Configs: A {len(A)}, B {len(B)}, "
              f"C {len(C) // 2 if C else 0}.", "",
              "Goals for the strong honest player (2 turns ahead, guessing the script): "
-             "win 80-95%, 6-10 rounds, a teammate lost in 20-50% of wins, every hero ability used. "
-             "`dist` 0 = all met.", "",
-             "| dist | params | weak win | strong win | rounds | costly wins | exploit win | MCTS win |",
-             "|---|---|---|---|---|---|---|---|"]
+             "win 80-95%, 6-10 rounds, a teammate lost in 20-50% of wins, every hero ability used"
+             + (", 30-70% of wins without a kill" if spirit else "") + ". `dist` 0 = all met.", "",
+             "| dist | params | weak win | strong win | rounds | costly wins |"
+             + (" no kill |" if spirit else "") + " exploit win | MCTS win |",
+             "|---|---|---|---|---|---|" + ("---|" if spirit else "") + "---|---|"]
     for d, cid, v in rows[:30]:
         p = ", ".join(f"{k}={x}" for k, x in sorted(v["strong"]["params"].items()))
         s = v["strong"]
         cell = lambda agent: f"{v[agent]['win']:.0%}" if agent in v else "-"
         lines.append(f"| {d} | {p} | {cell('weak')} | {s['win']:.0%} | {s['rounds']:.1f} | "
-                     f"{s['costly']:.0%} | {cell('exploit')} | {cell('mcts')} |")
+                     f"{s['costly']:.0%} | " + (f"{s.get('spared', 0):.0%} | " if spirit else "")
+                     + f"{cell('exploit')} | {cell('mcts')} |")
     good = [v["strong"]["params"] for d, _, v in rows if d == 0]
     lines += ["", f"Configs meeting every goal: {len(good)} of {len(rows)} tried by the strong player."]
     if good:
@@ -252,6 +286,7 @@ def main():
     if args.recheck:
         return recheck(Path(args.recheck), Path(args.out), args.n, args.workers)
     pre = PRESETS[args.preset]
+    scenario = pre.get("scenario", "knight_rogue_vs_troll")
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     keys = sorted(pre["grid"])
@@ -259,13 +294,15 @@ def main():
     na, nb, nc = pre["n"]
     print(f"{len(grid)} configs, {args.workers} workers", flush=True)
 
-    A = run_stage("A", [(p, "weak", na) for p in grid], out / "A.jsonl", args.workers)
+    A = run_stage("A", [(p, "weak", na, scenario) for p in grid], out / "A.jsonl", args.workers)
     report(out, args.preset)
-    chosen = pick_for_b([r for (cid, ag), r in A.items() if ag == "weak"], pre["b_max"])
-    B = run_stage("B", [(r["params"], "strong", nb) for r in chosen], out / "B.jsonl", args.workers)
+    chosen = pick_for_b([r for (cid, ag), r in A.items() if ag == "weak"], pre["b_max"],
+                        SCENARIOS[scenario]["group"])
+    B = run_stage("B", [(r["params"], "strong", nb, scenario) for r in chosen], out / "B.jsonl",
+                  args.workers)
     report(out, args.preset)
     best = sorted((r for r in B.values()), key=distance)[:pre["c_max"]]
-    tasks = [(r["params"], agent, nc) for r in best for agent in ("exploit", "mcts")]
+    tasks = [(r["params"], agent, nc, scenario) for r in best for agent in ("exploit", "mcts")]
     run_stage("C", tasks, out / "C.jsonl", args.workers)
     report(out, args.preset)
 

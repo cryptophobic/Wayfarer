@@ -29,7 +29,7 @@ the battle and prefer the turn after which the heroes win more often and lose le
 import math
 import random
 
-from tactics.agents import Belief, advance, evaluate, turns
+from tactics.agents import Belief, advance, evaluate, standing, turns
 from tactics.core import legal, step
 from tactics.script import SCRIPTS, tactician
 
@@ -150,8 +150,8 @@ class MCTS:
     def _result(self, b):
         heroes0 = [u for u in self.start.units if u.side == self.side]
         enemies0 = [u for u in self.start.units if u.side != self.side]
-        foe_hp0 = sum(u.hp for u in enemies0)
-        foe_hp = sum(u.hp for u in b.units if u.side != self.side)
+        foe_hp0 = sum(standing(u) for u in enemies0)
+        foe_hp = sum(standing(u) for u in b.units if u.side != self.side)
         damage = (foe_hp0 - foe_hp) / foe_hp0 if foe_hp0 else 1.0
         if b.winner == self.side:
             alive = [u for u in b.units if u.side == self.side]

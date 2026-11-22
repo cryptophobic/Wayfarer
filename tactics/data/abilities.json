@@ -38,5 +38,22 @@
     "about": "Half damage until your next turn.",
     "target": "self",
     "guard": true
+  },
+  "calm": {
+    "name": {"uk": "заспокоїти", "en": "calm"},
+    "about": "No damage: the target loses 3 x its fear of spirit. Only on someone looking at you.",
+    "range": 2,
+    "requires": "seen",
+    "calm": 3
+  },
+  "beckon": {
+    "name": {"uk": "покликати", "en": "beckon"},
+    "about": "The target turns to the monk.",
+    "range": 3,
+    "turns": true
+  },
+  "bite": {
+    "name": {"uk": "укус", "en": "bite"},
+    "damage": 1
   }
 }

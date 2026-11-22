@@ -2,9 +2,10 @@
 and tried without touching code (the battle screen reloads them with R / Options).
 
 abilities.json  name -> {name: {uk, en}, damage, range, target, requires, weak_spot, hits, turns,
-                         guard, about}
+                         guard, calm, about}
 units.json      name -> {name: {uk, en}, hp, move, initiative, abilities: [...], script,
-                         knows: [unit kinds whose weak spots it knows], about}
+                         knows: [unit kinds whose weak spots it knows], fear (how fast its
+                         spirit falls, 0 = never breaks), about}
 scenarios.json  name -> {rules: {...}, board: {width, height, rocks: [min, max] | blocked: [[x, y]]},
                          heroes: [entry], enemies: [entry], about}
                 entry = {unit, at: [x, y], focus: unit name of a hero, plus any unit field to override}
@@ -21,7 +22,7 @@ from tactics.script import SCRIPTS
 
 DATA = Path(__file__).parent / "data"
 ABILITY_KEYS = {f.name for f in fields(Ability)} - {"name"} | {"name", "about"}
-UNIT_KEYS = {"name", "hp", "move", "initiative", "abilities", "script", "knows", "about"}
+UNIT_KEYS = {"name", "hp", "move", "initiative", "abilities", "script", "knows", "fear", "about"}
 ENTRY_KEYS = UNIT_KEYS - {"name", "about"} | {"unit", "at", "focus"}
 SCENARIO_KEYS = {"rules", "board", "heroes", "enemies", "about"}
 BOARD_KEYS = {"width", "height", "rocks", "blocked"}
@@ -56,8 +57,8 @@ def load(folder=DATA):
         kw = {k: v for k, v in a.items() if k not in ("name", "about")}
         if kw.get("target", "enemy") not in ("enemy", "self"):
             raise ValueError(f"abilities.json {key}: target must be 'enemy' or 'self'")
-        if kw.get("requires") not in (None, "unseen", "behind"):
-            raise ValueError(f"abilities.json {key}: requires must be 'unseen' or 'behind'")
+        if kw.get("requires") not in (None, "unseen", "behind", "seen"):
+            raise ValueError(f"abilities.json {key}: requires must be 'unseen', 'behind' or 'seen'")
         abilities[key] = Ability(key, **kw)
     for key, u in raw["units"].items():
         _check(f"units.json {key}", u, UNIT_KEYS)

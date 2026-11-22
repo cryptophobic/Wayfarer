@@ -45,6 +45,7 @@ TEAM_DARK = ((42, 74, 92), (96, 44, 36))
 INK = (29, 42, 47)
 WHITE, GREY, DIM = (236, 240, 236), (160, 172, 166), (96, 110, 104)
 HP_C, MOVE_C, GUARD_C = (120, 200, 120), (140, 180, 240), (230, 196, 90)
+SPIRIT_C = (190, 150, 230)
 WARN = (240, 150, 120)
 BACK_C = (236, 200, 90)                            # an enemy's back: where a blow from behind lands
 
@@ -353,6 +354,8 @@ class BattleScreen:
         if u.guarded:
             pygame.draw.circle(s, GUARD_C, (x + r - 2, y - r + 2), 7)
         _bar(s, (x - r, y + r + 2, 2 * r, 5), u.hp / u.spec.hp, HP_C)
+        if u.spec.fear:                              # spirit under health, for those who can break
+            _bar(s, (x - r, y + r + 8, 2 * r, 4), u.spirit / u.spec.hp, SPIRIT_C)
 
     def draw_panel(self, s, fonts):
         big, mid, small = fonts
@@ -387,7 +390,10 @@ class BattleScreen:
         y += 34
         _text(s, mid, self.who(u.id), (x, y), TEAM[u.side])
         y += 32
-        for label, value, top, color in ((t.hp, u.hp, u.spec.hp, HP_C), (t.moves, b.mp, u.spec.move, MOVE_C)):
+        gauges = [(t.hp, u.hp, u.spec.hp, HP_C)]
+        if u.spec.fear:
+            gauges.append((t.spirit, round(u.spirit, 1), u.spec.hp, SPIRIT_C))
+        for label, value, top, color in gauges + [(t.moves, b.mp, u.spec.move, MOVE_C)]:
             _text(s, small, label, (x, y), GREY)
             _bar(s, (x + 100, y + 4, 140, 8), min(1, value / top), color)
             _text(s, small, f"{value}/{top}", (x + 250, y), WHITE)

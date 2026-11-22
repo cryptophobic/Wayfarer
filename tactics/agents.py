@@ -65,10 +65,13 @@ def advance(b, log=None, guess=None, watch=None):
     return b
 
 
-def evaluate(b, side=0, aggression=1.0):
+def evaluate(b, side=0, aggression=1.0, mercy=0.0):
+    """How good the position is for `side`. mercy: what each enemy killed (rather than broken)
+    costs, for a player who wants to spare them; a win still outweighs any number of kills."""
+    kills = mercy * sum(1 for s in b.dead if s != side)
     if b.winner is not None:
-        return (10000 - 10 * b.round) if b.winner == side else -10000
-    score = 0.0
+        return (10000 - 10 * b.round - kills) if b.winner == side else -10000
+    score = -kills
     mine = [u for u in b.units if u.side == side]
     theirs = [u for u in b.units if u.side != side]
     for u in mine:
@@ -76,8 +79,14 @@ def evaluate(b, side=0, aggression=1.0):
         score -= aggression * min(max(abs(u.pos[0] - e.pos[0]), abs(u.pos[1] - e.pos[1]))
                                   for e in theirs)
     for e in theirs:
-        score -= 150 + 300 * e.hp / e.spec.hp
+        score -= 150 + 300 * standing(e) / e.spec.hp
     return score
+
+
+def standing(u):
+    """How far a unit is from leaving the battle: its health, or its spirit if that is lower
+    (a unit that can break is beaten by either)."""
+    return min(u.hp, u.spirit) if u.spec.fear else u.hp
 
 
 class Belief:
@@ -98,8 +107,9 @@ class Belief:
 
 class Planner:
     def __init__(self, depth=1, width=5, side=0, aggression=1.0, guesses=None, blend=0.5,
-                 learn=True):
+                 learn=True, mercy=0.0):
         self.depth, self.width, self.side, self.aggression = depth, width, side, aggression
+        self.mercy = mercy
         self.blend = blend
         self.belief = Belief(guesses) if guesses else None
         self.learn = learn
@@ -119,8 +129,8 @@ class Planner:
         """The actions of the best whole turn for the active unit."""
         options = turns(b)
         if self.depth > 1:                      # keep the search affordable: best few by eye first
-            options.sort(key=lambda o: sum(evaluate(advance(o[1], guess=g), self.side, self.aggression)
-                                           for g in self.guesses), reverse=True)
+            options.sort(key=lambda o: sum(self._eval(advance(o[1], guess=g)) for g in self.guesses),
+                         reverse=True)
             options = options[:3 * self.width]
         return max(options, key=lambda o: self._score(o[1]))[0]
 
@@ -130,10 +140,13 @@ class Planner:
 
     def _value(self, b, depth, guess):
         if depth == 0 or b.winner is not None:
-            return evaluate(b, self.side, self.aggression)
+            return self._eval(b)
         nexts = [advance(n, guess=guess) for _, n in turns(b)]
-        nexts.sort(key=lambda n: evaluate(n, self.side, self.aggression), reverse=True)
+        nexts.sort(key=self._eval, reverse=True)
         return max(self._value(n, depth - 1, guess) for n in nexts[:self.width])
+
+    def _eval(self, b):
+        return evaluate(b, self.side, self.aggression, self.mercy)
 
 
 def play_battle(b, planner, max_rounds=40):

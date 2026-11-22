@@ -377,7 +377,7 @@ class BattleText:
     lang = "en"
     round = "Round {}"
     queue = "Queue:"
-    hp, moves = "Health", "Moves"
+    hp, moves, spirit = "Health", "Moves", "Spirit"
     action_used, action_free = "action used", "action ready"
     guarded = "guarded"
     thinking = "planning..."
@@ -424,6 +424,8 @@ class BattleText:
             bits.append("it turns to you")
         if a.guard:
             bits.append("half damage till your turn")
+        if a.calm:
+            bits.append(f"spirit -{a.calm} x its fear, only if it looks at you")
         return ", ".join(bits)
 
     def event(self, e, who, word):
@@ -440,6 +442,10 @@ class BattleText:
             return f"{who(e[1])}: dash"
         if k == "died":
             return f"{who(e[1])} falls"
+        if k == "calmed":
+            return f"{who(e[1])} calms {who(e[2])}"
+        if k == "yielded":
+            return f"{who(e[1])} gives up the fight"
         return None
 
 
@@ -447,7 +453,7 @@ class UkrainianBattle(BattleText):
     lang = "uk"
     round = "Раунд {}"
     queue = "Черга:"
-    hp, moves = "Здоров'я", "Рух"
+    hp, moves, spirit = "Здоров'я", "Рух", "Дух"
     action_used, action_free = "дію використано", "дія доступна"
     guarded = "у захисті"
     thinking = "думає..."
@@ -494,6 +500,8 @@ class UkrainianBattle(BattleText):
             bits.append("повертає до тебе")
         if a.guard:
             bits.append("пів шкоди до свого ходу")
+        if a.calm:
+            bits.append(f"дух -{a.calm} × його страх, лише коли дивиться на тебе")
         return ", ".join(bits)
 
     def event(self, e, who, word):
@@ -510,6 +518,10 @@ class UkrainianBattle(BattleText):
             return f"{who(e[1])}: ривок"
         if k == "died":
             return f"{who(e[1])} падає"
+        if k == "calmed":
+            return f"{who(e[1])} заспокоює: {who(e[2])}"
+        if k == "yielded":
+            return f"{who(e[1])} здається й виходить з бою"
         return None
 
 

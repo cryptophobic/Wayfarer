@@ -21,5 +21,33 @@
     "initiative": 12,
     "abilities": ["club"],
     "script": "finisher"
+  },
+  "monk": {
+    "name": {"uk": "Чернець", "en": "Monk"},
+    "about": "Never strikes: draws attention, calms, shields himself.",
+    "hp": 5,
+    "move": 3,
+    "initiative": 11,
+    "abilities": ["calm", "beckon", "defend"]
+  },
+  "wolf": {
+    "name": {"uk": "Вовк", "en": "Wolf"},
+    "about": "A beast: runs when hurt (fear 2 breaks it at half health).",
+    "hp": 6,
+    "move": 4,
+    "initiative": 14,
+    "abilities": ["bite"],
+    "script": "nearest",
+    "fear": 2.0
+  },
+  "brigand": {
+    "name": {"uk": "Грабіжник", "en": "Brigand"},
+    "about": "Prudent: gives up when the fight turns (fear 1.5).",
+    "hp": 8,
+    "move": 3,
+    "initiative": 9,
+    "abilities": ["club"],
+    "script": "finisher",
+    "fear": 1.5
   }
 }

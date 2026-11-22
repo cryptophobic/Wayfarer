@@ -11,7 +11,16 @@ or a dash (the move again). Abilities are data (tactics/data/abilities.json), ea
   knows the target's weak spots (`knows` lists unit kinds), also from the two rear diagonals,
   for `weak_spot` x damage (rounded down);
 - turns: the target turns its attention (and its face) to the user;
-- guard: the user takes half damage until its next turn.
+- guard: the user takes half damage until its next turn;
+- calm N: the target loses N x its `fear` spirit (no damage); requires "seen": only on a target
+  whose attention is on the user (you have to be looked at to calm someone).
+
+Spirit (design_notes.md §15): a second gauge next to health, full at the unit's HP. It falls by
+the unit's `fear` (its temperament: 0 never breaks and fights to the end, 1 as fast as health,
+1.5 faster) x: damage taken; +1 for a blow from behind; 2 when an ally within 2 cells falls
+(dies or breaks); 2 more when that leaves it alone against two or more; calm. At 0 the unit
+breaks: it yields and leaves the battle, beaten but alive ("yielded" instead of "died"). A side
+with no one left standing loses, so a battle can be won without a kill.
 
 Rules that are being compared live in `Rules` so balance runs can switch them:
 - opportunity: stepping out of an enemy's melee reach (8 neighbours) lets it hit you once with
@@ -74,6 +83,7 @@ class Ability:
     weak_spot: float = 0.0               # "behind": damage factor from the rear diagonals if known
     turns: bool = False
     guard: bool = False
+    calm: int = 0                        # spirit taken from the target, x its fear
 
     @property
     def total(self):
@@ -95,6 +105,7 @@ class UnitSpec:
     abilities: tuple
     script: str | None = None            # None: played by a person or a planner
     knows: tuple = ()                    # unit kinds whose weak spots it knows
+    fear: float = 0.0                    # how fast its spirit falls; 0 = never breaks
 
     def ability(self, name):
         return next(a for a in self.abilities if a.name == name)
@@ -119,6 +130,7 @@ class Unit:
     facing: tuple = (0, 1)               # one of RING
     guarded: bool = False                # half damage until its next turn
     reaction: bool = True                # opportunity attack still available this round
+    spirit: float = 0.0                  # breaks (yields) at 0; starts at its HP
 
 
 @dataclass(frozen=True)
@@ -133,6 +145,7 @@ class Battle:
     mp: int = 0
     acted: bool = False
     winner: int | None = None
+    dead: tuple = ()                     # the side of every unit that died (not yielded)
 
     def unit(self, uid):
         return next((u for u in self.units if u.id == uid), None)
@@ -148,7 +161,7 @@ def dist(a, b):
 
 def new_battle(placements, rules=Rules(), width=15, height=9, blocked=(), focus=None):
     """placements: [(spec, side, (x, y))]. focus: {unit index: target index} to start with."""
-    units = tuple(Unit(i, side, spec, tuple(pos), spec.hp)
+    units = tuple(Unit(i, side, spec, tuple(pos), spec.hp, spirit=float(spec.hp))
                   for i, (spec, side, pos) in enumerate(placements))
     if focus:
         units = tuple(replace(u, focus=focus.get(u.id)) for u in units)
@@ -197,6 +210,8 @@ def can_use(b, user, ability, target):
         return False
     if ability.requires == "behind":
         return damage_factor(b, user, ability, target) > 0
+    if ability.requires == "seen":
+        return target.focus == user.id
     return not (ability.requires == "unseen" and b.rules.unseen == "attention"
                 and target.focus == user.id)
 
@@ -275,6 +290,9 @@ def step(b, action, check=True):
             events.append(("guarded", u.id))
         if a.damage:
             b = _strike(b, u.id, t.id, a, events, "hit", factor)
+        if a.calm and b.unit(t.id) and b.winner is None:
+            events.append(("calmed", u.id, t.id))
+            b = _shake(b, t.id, a.calm, events)
         if a.turns and b.unit(t.id) and b.winner is None:
             b = _set(b, t.id, focus=u.id, facing=facing_to(t.pos, u.pos))
             events.append(("turned", t.id, u.id))
@@ -305,15 +323,40 @@ def _hit(b, attacker, target, ability, events, how, factor=1.0):
     hp = target.hp - dmg
     events.append((how, attacker.id, ability.name, target.id, dmg))
     if hp > 0:
-        return _set(b, target.id, hp=hp)
-    b = replace(b, units=tuple(replace(x, focus=None) if x.focus == target.id else x
-                               for x in b.units if x.id != target.id))
-    events.append(("died", target.id))
-    if target.id != b.queue[0]:
-        b = replace(b, queue=tuple(i for i in b.queue if i != target.id))
+        b = _set(b, target.id, hp=hp)
+        return _shake(b, target.id, dmg + (ability.requires == "behind"), events)
+    return _remove(b, target, "died", events)
+
+
+def _shake(b, uid, amount, events):
+    """The unit loses amount x its fear of spirit; at 0 it breaks and yields."""
+    u = b.unit(uid)
+    if u is None or not u.spec.fear or b.winner is not None:
+        return b
+    spirit = u.spirit - amount * u.spec.fear
+    if spirit > 0:
+        return _set(b, uid, spirit=spirit)
+    return _remove(b, replace(u, spirit=0.0), "yielded", events)
+
+
+def _remove(b, gone, why, events):
+    """A unit leaves the battle (dies or yields); its allies nearby are shaken."""
+    b = replace(b, units=tuple(replace(x, focus=None) if x.focus == gone.id else x
+                               for x in b.units if x.id != gone.id))
+    events.append((why, gone.id))
+    if why == "died":
+        b = replace(b, dead=b.dead + (gone.side,))
+    if gone.id != b.queue[0]:
+        b = replace(b, queue=tuple(i for i in b.queue if i != gone.id))
     sides = {x.side for x in b.units}
     if len(sides) == 1:
-        b = replace(b, winner=sides.pop())
+        return replace(b, winner=sides.pop())
+    allies = [x for x in b.units if x.side == gone.side]
+    foes = len(b.units) - len(allies)
+    for x in allies:
+        loss = 2 * (dist(x.pos, gone.pos) <= 2) + 2 * (len(allies) == 1 and foes >= 2)
+        if loss:
+            b = _shake(b, x.id, loss, events)
     return b
 
 

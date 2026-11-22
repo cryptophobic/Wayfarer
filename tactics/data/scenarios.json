@@ -56,5 +56,27 @@
     "enemies": [
       {"unit": "troll", "at": [6, 4], "focus": "knight"}
     ]
+  },
+  "monk_knight_vs_brigands": {
+    "about": "Spirit: a monk who never strikes and a knight against two prudent brigands.",
+    "heroes": [
+      {"unit": "monk"},
+      {"unit": "knight"}
+    ],
+    "enemies": [
+      {"unit": "brigand", "focus": "knight"},
+      {"unit": "brigand", "focus": "monk"}
+    ]
+  },
+  "monk_knight_vs_wolves": {
+    "about": "Spirit: a monk and a knight against two wolves that run when hurt.",
+    "heroes": [
+      {"unit": "monk"},
+      {"unit": "knight"}
+    ],
+    "enemies": [
+      {"unit": "wolf"},
+      {"unit": "wolf"}
+    ]
   }
 }

@@ -14,7 +14,8 @@ that feels good, then teach an enemy (RL) to behave like that depending on circu
 - guard: stay put; hit the strongest-hitting enemy in reach (for watchmen and turrets).
 - tactician: a hero's rule of thumb, built on effects rather than names (MCTS rollouts use it):
   if an enemy is looking at an ally and you can turn it to yourself, do; else hit the hardest you
-  can reach (a blow from behind first, being the strongest); else walk like the brute.
+  can reach (a blow from behind first, being the strongest), counting calm as a blow of calm x
+  the target's fear; else walk like the brute.
 """
 from collections import deque
 
@@ -138,6 +139,8 @@ def tactician(b):
                         return ("use", a.name, e.id)
         options = [(a.total, -e.id, a, e) for e in b.units if e.side != u.side
                    for a in [_strongest_on(b, u, e)] if a]
+        options += [(a.calm * e.spec.fear, -e.id, a, e) for e in b.units if e.side != u.side
+                    for a in u.spec.abilities if a.calm and e.spec.fear and can_use(b, u, a, e)]
         if options:
             _, _, a, e = max(options, key=lambda o: o[:2])
             return ("use", a.name, e.id)

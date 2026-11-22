@@ -287,3 +287,53 @@ def test_guesses_that_dont_explain_what_the_enemy_did_drop_out():
     stubborn = Planner(1, guesses=("brute", "finisher"), learn=False)
     stubborn.observe(b, SCRIPTS["finisher"](b))
     assert stubborn.guesses == ("brute", "finisher")       # without learning nothing changes
+
+
+def fearful(kind, hp, fear, initiative=5):
+    return UnitSpec(kind, hp, 3, initiative, (Ability("hit", 1),), script="brute", fear=fear)
+
+
+def test_without_fear_spirit_never_moves_so_old_battles_stay_the_same():
+    b = battle((KNIGHT, 0, (4, 4)), (TROLL, 1, (5, 4)))
+    b, ev = step(b, ("use", "sword", 1))
+    assert b.unit(1).hp == 14 and b.unit(1).spirit == 16
+    assert not any(e[0] == "yielded" for e in ev)
+
+
+def test_damage_shakes_spirit_by_fear_and_a_broken_unit_yields_and_loses_the_battle():
+    b = battle((KNIGHT, 0, (4, 4)), (fearful("wolf", 6, 2.0), 1, (5, 4)))
+    b, ev = step(b, ("use", "sword", 1))                    # 2 damage x fear 2: spirit 6 -> 2
+    assert b.unit(1).hp == 4 and b.unit(1).spirit == 2
+    b = replace(b, queue=(0,), acted=False)                 # the knight again
+    b, ev = step(b, ("use", "sword", 1))
+    assert ("yielded", 1) in ev and ("died", 1) not in ev
+    assert b.winner == 0 and b.unit(1) is None
+
+
+def test_calm_needs_the_target_to_look_at_you_and_takes_calm_times_fear():
+    monk = spec(CFG, "monk")
+    brigand = fearful("brigand", 8, 1.5)
+    b = battle((monk, 0, (4, 4)), (KNIGHT, 0, (0, 0)), (brigand, 1, (6, 4)), focus={2: 1})
+    assert ("use", "calm", 2) not in legal(b)               # it looks at the knight
+    b, _ = step(b, ("use", "beckon", 2))
+    assert b.unit(2).focus == 0
+    b = replace(b, queue=(0,), acted=False)
+    b, ev = step(b, ("use", "calm", 2))
+    assert ("calmed", 0, 2) in ev and b.unit(2).hp == 8 and b.unit(2).spirit == 8 - 3 * 1.5
+
+
+def test_a_falling_ally_shakes_those_nearby_and_more_if_left_alone():
+    b = battle((KNIGHT, 0, (4, 4)), (KNIGHT, 0, (4, 6)),
+               (fearful("a", 1, 1.0), 1, (5, 4)), (fearful("b", 9, 1.0), 1, (6, 4)))
+    b, ev = step(b, ("use", "sword", 2))                    # a dies next to b, b is left alone vs 2
+    assert ("died", 2) in ev and b.unit(3).spirit == 9 - 2 - 2
+
+
+def test_a_merciful_planner_prefers_breaking_to_killing_but_still_wins():
+    from tactics.agents import evaluate
+    b = battle((KNIGHT, 0, (4, 4)), (fearful("a", 2, 1.0), 1, (5, 4)), (fearful("b", 9, 0.0), 1, (9, 8)))
+    killed, _ = step(b, ("use", "sword", 1))
+    assert killed.dead == (1,)
+    assert evaluate(killed, mercy=400) == evaluate(killed) - 400
+    won = replace(killed, winner=0)
+    assert evaluate(won, mercy=400) > evaluate(b, mercy=400)     # a win with a kill beats no win
