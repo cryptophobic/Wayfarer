@@ -16,7 +16,7 @@ each scenario's goals check). Three stages, each on all cores:
      player wins sometimes but not always, spread over every (script, initiative) pair.
   C  the ladder for the best of B: the exploit finder (2 turns ahead, knows the script) and MCTS.
 
-Goals (for the strong honest player, B): heroes win 80-95%; 6-10 rounds; a win costs a teammate
+Goals (for the strong honest player, B; a scenario may set its own, as the random encounter knight_mage_vs_wolves does): heroes win 80-95%; 6-10 rounds; a win costs a teammate
 in 20-50% of wins; every hero ability is used; for scenarios with spirit (design_notes.md §15),
 30-70% of wins without a kill (`spared`: every beaten enemy yielded). The ladder (C): the weak player wins clearly less
 than the strong one, the exploit finder no less. `distance` = how far a config is from the goals
@@ -54,6 +54,12 @@ SCENARIOS = {    # what the goals check per scenario: hero abilities, how B grou
     "monk_knight_vs_brigands": dict(
         abilities=(("monk", "calm"), ("monk", "beckon"), ("knight", "sword"), ("knight", "challenge")),
         group=("brigand.script", "brigand.fear"), spared=(0.30, 0.70)),
+    # a random encounter (design_notes.md §15): easier and shorter than a key fight
+    "knight_mage_vs_wolves": dict(
+        abilities=(("knight", "sword"), ("knight", "challenge"), ("mage", "fire_wave"),
+                   ("mage", "lightning")),
+        group=("wolf.script", "place.power"), spared=None,
+        goals={"win": (0.90, 0.98), "rounds": (3.0, 6.0), "costly": (0.05, 0.25)}),
 }
 PRESETS = {
     "smoke": dict(grid={"troll.hp": [12, 16], "troll.initiative": [8, 12],
@@ -90,6 +96,19 @@ PRESETS["spirit"] = dict(scenario="monk_knight_vs_brigands",
                                "monk.hp": [4, 6],
                                "knight.hp": [6, 8, 10]},
                          n=(20, 20, 20), b_max=400, c_max=40)
+# the mage (§12): a knight and a mage against a pack of three wolves, the strength of the place
+PRESETS["mage"] = dict(scenario="knight_mage_vs_wolves",
+                       grid={"fire_wave.damage": [1, 2, 3],
+                             "place.power": [0, 1, 2],
+                             "wolf.hp": [4, 6, 8],
+                             "wolf.fear": [0.0, 1.0, 2.0],
+                             "wolf.script": ["nearest", "weakest", "finisher"],
+                             "bite.damage": [1, 2],
+                             "mage.hp": [3, 4, 5]},
+                       n=(20, 20, 20), b_max=400, c_max=40)
+PRESETS["mage_smoke"] = dict(scenario="knight_mage_vs_wolves",
+                             grid={"place.power": [0, 2], "wolf.fear": [0.0, 2.0]},
+                             n=(4, 2, 2), b_max=4, c_max=2)
 PRESETS["spirit_smoke"] = dict(scenario="monk_knight_vs_brigands",
                                grid={"calm.calm": [1, 3], "brigand.fear": [0.5, 1.5]},
                                n=(4, 2, 2), b_max=4, c_max=2)
@@ -169,13 +188,17 @@ def distance(r):
     """How far a strong player's result is from the goals; 0 means every goal is met."""
     d = 0.0
     sc = SCENARIOS[r.get("scenario", "knight_rogue_vs_troll")]
-    goals = dict(GOALS, **({"spared": sc["spared"]} if sc["spared"] else {}))
+    goals = dict(goals_for(sc), **({"spared": sc["spared"]} if sc["spared"] else {}))
     for key, (lo, hi) in goals.items():
         v = r[key]
         d += max(0.0, lo - v, v - hi) / (hi - lo)
     for kind, ability in sc["abilities"]:
         d += max(0.0, 0.3 - r["used"].get(f"{kind}.{ability}", 0.0))
     return round(d, 3)
+
+
+def goals_for(sc):
+    return dict(GOALS, **sc.get("goals", {}))
 
 
 def read(path):
@@ -206,7 +229,8 @@ def run_stage(name, tasks, path, workers):
 
 
 def meets_numbers(r):
-    return all(lo <= r[key] <= hi for key, (lo, hi) in GOALS.items())
+    goals = goals_for(SCENARIOS[r.get("scenario", "knight_rogue_vs_troll")])
+    return all(lo <= r[key] <= hi for key, (lo, hi) in goals.items())
 
 
 def recheck(src, out, n, workers):
@@ -220,12 +244,12 @@ def recheck(src, out, n, workers):
         report(out, f"recheck of {src.name}")
 
 
-def pick_for_b(a_results, b_max, group):
+def pick_for_b(a_results, b_max, group, rounds=(4, 14), win=(0.2, 0.9)):
     """Configs where the weak player wins sometimes but not always, spread evenly over every
     combination of the `group` params (e.g. script and initiative), closest to a coin flip first."""
     groups = defaultdict(list)
     for r in a_results:
-        if 0.2 <= r["win"] <= 0.9 and 4 <= r["rounds"] <= 14:
+        if win[0] <= r["win"] <= win[1] and rounds[0] <= r["rounds"] <= rounds[1]:
             p = r["params"]
             groups[tuple(p.get(k) for k in group)].append(r)
     for g in groups.values():
@@ -249,11 +273,14 @@ def report(out, preset):
     rows.sort(key=lambda x: x[0])
     scenario = next((r.get("scenario") for r in A.values()), None) or "knight_rogue_vs_troll"
     spirit = bool(SCENARIOS[scenario]["spared"])
+    g = goals_for(SCENARIOS[scenario])
+    pct = lambda key: f"{g[key][0]:.0%}-{g[key][1]:.0%}"
     lines = [f"# Sweep report: {out.name}", "",
              f"Scenario `{scenario}`, preset `{preset}`. Configs: A {len(A)}, B {len(B)}, "
              f"C {len(C) // 2 if C else 0}.", "",
              "Goals for the strong honest player (2 turns ahead, guessing the script): "
-             "win 80-95%, 6-10 rounds, a teammate lost in 20-50% of wins, every hero ability used"
+             f"win {pct('win')}, {g['rounds'][0]:g}-{g['rounds'][1]:g} rounds, "
+             f"a teammate lost in {pct('costly')} of wins, every hero ability used"
              + (", 30-70% of wins without a kill" if spirit else "") + ". `dist` 0 = all met.", "",
              "| dist | params | weak win | strong win | rounds | costly wins |"
              + (" no kill |" if spirit else "") + " exploit win | MCTS win |",
@@ -300,8 +327,10 @@ def main():
 
     A = run_stage("A", [(p, "weak", na, scenario) for p in grid], out / "A.jsonl", args.workers)
     report(out, args.preset)
+    g = goals_for(SCENARIOS[scenario])            # the weak player's window around the goals
     chosen = pick_for_b([r for (cid, ag), r in A.items() if ag == "weak"], pre["b_max"],
-                        SCENARIOS[scenario]["group"])
+                        SCENARIOS[scenario]["group"], rounds=(g["rounds"][0] - 2, g["rounds"][1] + 4),
+                        win=(0.2, max(0.9, g["win"][1])))
     B = run_stage("B", [(r["params"], "strong", nb, scenario) for r in chosen], out / "B.jsonl",
                   args.workers)
     report(out, args.preset)
