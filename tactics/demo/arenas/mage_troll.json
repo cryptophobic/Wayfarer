@@ -1,0 +1,12 @@
+{
+  "about": "Mage and knight against the troll: the knight holds it while the mage casts.",
+  "power": 1,
+  "board": {"width": 15, "height": 9, "blocked": [[7, 1], [7, 7]]},
+  "heroes": [
+    {"unit": "mage", "at": [1, 4]},
+    {"unit": "knight", "at": [4, 4]}
+  ],
+  "enemies": [
+    {"unit": "troll", "at": [10, 4], "focus": "knight"}
+  ]
+}

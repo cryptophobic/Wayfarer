@@ -25,9 +25,19 @@ from tactics.core import dist, legal, step, strength
 from tactics.script import SCRIPTS
 
 
+FALLBACK = "brute"                        # how a planner imagines a foe that has no script
+
+
 def scripted_action(b, guess=None):
-    """The active scripted unit's action: by its own script, or by `guess` if given."""
-    return SCRIPTS[guess or b.active.spec.script](b)
+    """The active scripted unit's action: by its own script, or by `guess` if given (a unit with
+    no script, a human's or another agent's, is imagined as FALLBACK)."""
+    return SCRIPTS[guess or b.active.spec.script or FALLBACK](b)
+
+
+def ours(u, side=None):
+    """Whether a planner for `side` chooses this unit's turns: unscripted and, if a side is
+    given, on that side. The rest are played by their scripts (or imagined, see FALLBACK)."""
+    return u.spec.script is None and (side is None or u.side == side)
 
 
 def turns(b, limit=20000):
@@ -53,9 +63,9 @@ def _key(b):
     return (b.units, b.queue, b.round, b.winner)
 
 
-def advance(b, log=None, guess=None, watch=None):
-    """Play scripted units until an unscripted one is to move; `watch` (an agent) sees each action."""
-    while b.winner is None and b.active.spec.script is not None:
+def advance(b, log=None, guess=None, watch=None, side=None):
+    """Play scripted units until one of `ours` is to move; `watch` (an agent) sees each action."""
+    while b.winner is None and not ours(b.active, side):
         a = scripted_action(b, guess)
         if watch is not None:
             watch.observe(b, a)
@@ -153,19 +163,19 @@ class Planner:
         """The actions of the best whole turn for the active unit."""
         options = turns(b)
         if self.depth > 1:                      # keep the search affordable: best few by eye first
-            options.sort(key=lambda o: sum(self._eval(advance(o[1], guess=g)) for g in self.guesses),
+            options.sort(key=lambda o: sum(self._eval(advance(o[1], guess=g, side=self.side)) for g in self.guesses),
                          reverse=True)
             options = options[:3 * self.width]
         return max(options, key=lambda o: self._score(o[1]))[0]
 
     def _score(self, n):
-        values = [self._value(advance(n, guess=g), self.depth - 1, g) for g in self.guesses]
+        values = [self._value(advance(n, guess=g, side=self.side), self.depth - 1, g) for g in self.guesses]
         return self.blend * min(values) + (1 - self.blend) * sum(values) / len(values)
 
     def _value(self, b, depth, guess):
         if depth == 0 or b.winner is not None:
             return self._eval(b)
-        nexts = [advance(n, guess=guess) for _, n in turns(b)]
+        nexts = [advance(n, guess=guess, side=self.side) for _, n in turns(b)]
         nexts.sort(key=self._eval, reverse=True)
         return max(self._value(n, depth - 1, guess) for n in nexts[:self.width])
 
@@ -176,10 +186,10 @@ class Planner:
 def play_battle(b, planner, max_rounds=40):
     """Unscripted units by the planner, the rest by script. Returns (final battle, events)."""
     log = []
-    b = advance(b, log, watch=planner)
+    b = advance(b, log, watch=planner, side=planner.side)
     while b.winner is None and b.round <= max_rounds:
         for a in planner.choose(b):
             b, ev = step(b, a, check=False)
             log.extend(ev)
-        b = advance(b, log, watch=planner)
+        b = advance(b, log, watch=planner, side=planner.side)
     return b, log

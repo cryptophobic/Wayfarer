@@ -438,9 +438,9 @@ class BattleText:
         if a.calm:
             bits.append(f"spirit -{a.calm} x its fear, only if it looks at you")
         if a.stance == "defense":
-            bits.append("defense stance: the shield soaks up damage till it breaks")
+            bits.append("defense stance: the shield soaks up damage till it breaks; a melee blow mends it")
         if a.stance == "attack":
-            bits.append("attack stance: full blows and blows as they leave; the shield is whole again")
+            bits.append("attack stance: full blows and blows as they leave")
         if a.taunt:
             bits.append(f"every enemy within {a.taunt} turns to you")
         return ", ".join(bits)
@@ -543,9 +543,9 @@ class UkrainianBattle(BattleText):
         if a.calm:
             bits.append(f"дух -{a.calm} × його страх, лише коли дивиться на тебе")
         if a.stance == "defense":
-            bits.append("оборонна стійка: щит тримає шкоду, доки не проб'ють")
+            bits.append("оборонна стійка: щит тримає шкоду, доки не проб'ють; лагодить його удар зблизька")
         if a.stance == "attack":
-            bits.append("атакуюча стійка: повні удари й навздогін; щит знову цілий")
+            bits.append("атакуюча стійка: повні удари й навздогін")
         if a.taunt:
             bits.append(f"усі вороги в межах {a.taunt} повертаються до тебе")
         return ", ".join(bits)

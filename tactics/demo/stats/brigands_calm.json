@@ -1,0 +1,4 @@
+{"about": "Good (before stances). Findings 16-17: about half the wins without a kill, all of them from the monk's calm.",
+ "arena": "brigand_road",
+ "set": {"brigand.hp": 10, "brigand.fear": 1.0, "brigand.script": "brute", "club.damage": 1,
+         "calm.calm": 1, "calm.range": 2, "knight.hp": 8, "monk.hp": 4}}

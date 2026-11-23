@@ -1,0 +1,4 @@
+{"about": "Good. Finding 21: the first config to meet every goal (95% wins, a teammate lost in 11%).",
+ "arena": "wolf_pack",
+ "set": {"place.enemies": 2, "place.power": 1, "wolf.hp": 8, "wolf.fear": 1.0, "wolf.script": "weakest",
+         "bite.damage": 1, "knight.shield": 3}}

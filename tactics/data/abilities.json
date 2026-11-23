@@ -28,14 +28,14 @@
   },
   "challenge": {
     "name": {"uk": "виклик", "en": "challenge"},
-    "about": "The knight takes the attack stance (the shield is down, but whole again) and every enemy within 2 turns to him.",
+    "about": "The knight takes the attack stance (the shield is down and not mended: only a melee blow mends it) and every enemy within 2 turns to him.",
     "target": "self",
     "stance": "attack",
     "taunt": 2
   },
   "block": {
     "name": {"uk": "блок", "en": "block"},
-    "about": "The defense stance: the shield soaks up damage until it is empty; taking the attack stance makes it whole again.",
+    "about": "The defense stance: the shield soaks up damage until it is empty; any melee blow (an opportunity hit too) makes it whole again.",
     "target": "self",
     "stance": "defense"
   },

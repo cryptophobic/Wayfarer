@@ -1,0 +1,3 @@
+{"about": "Interesting. Finding 21: the exploit finder (knows the script) wins in 5 rounds with nobody lost, the honest strong player loses the rogue in 3 wins of 4. A hole in brute to find.",
+ "arena": "troll_glade",
+ "set": {"troll.hp": 20, "troll.script": "brute", "club.damage": 1, "knight.shield": 2}}

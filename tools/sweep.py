@@ -35,14 +35,13 @@ import os
 import sys
 import time
 from collections import Counter, defaultdict
-from dataclasses import replace
 from multiprocessing import Pool
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from tactics.agents import Planner, play_battle  # noqa: E402
-from tactics.config import Config, build, load  # noqa: E402
+from tactics.config import apply_params, build, load  # noqa: E402
 from tactics.mcts import MCTS  # noqa: E402
 from tactics.script import SCRIPTS  # noqa: E402
 
@@ -157,25 +156,7 @@ MAX_ROUNDS = 30
 _BASE = None
 
 
-def configure(base, params):
-    """A Config with the overrides applied: 'unit.field' for units, 'ability.field' for abilities,
-    'place.power' for the strength of the place and 'place.enemies' for how many of the listed
-    enemies take part (the first N), in every scenario."""
-    abilities, units = dict(base.abilities), {k: dict(v) for k, v in base.units.items()}
-    scenarios = base.scenarios
-    for key, value in params.items():
-        name, field = key.split(".")
-        if key == "place.power":
-            scenarios = {k: {**s, "power": value} for k, s in scenarios.items()}
-        elif key == "place.enemies":
-            scenarios = {k: {**s, "enemies": s["enemies"][:value]} for k, s in scenarios.items()}
-        elif name in abilities:
-            abilities[name] = replace(abilities[name], **{field: value})
-        elif name in units:
-            units[name][field] = value
-        else:
-            raise ValueError(f"unknown unit or ability in {key!r}")
-    return Config(abilities, units, scenarios, base.names)
+configure = apply_params   # the sweep's name for it
 
 
 def config_id(params):

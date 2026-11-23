@@ -1,0 +1,10 @@
+{
+  "about": "Knight alone against the troll, toe to toe, on the troll_glade board: where troll_standard ends up when the rogue has fallen.",
+  "board": {"width": 15, "height": 9, "blocked": [[7, 1], [7, 2], [6, 6], [7, 6], [10, 7]]},
+  "heroes": [
+    {"unit": "knight", "at": [4, 5]}
+  ],
+  "enemies": [
+    {"unit": "troll", "at": [5, 4], "focus": "knight"}
+  ]
+}

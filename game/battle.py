@@ -3,9 +3,15 @@
     .venv/bin/python -m game.battle [--scenario knight_rogue_vs_troll] [--seed 0]
                                     [--watch | --ai rogue] [--depth 1 | --mcts 300] [--lang en]
     .venv/bin/python -m game.battle --shot x.png --keys right,square,cross   # headless picture
+    .venv/bin/python -m game.battle --arena troll_glade [--stats troll_sacrifice]
+                                    [--control troll=human,rogue=agent]
 
 Units with a `script` (the troll) are played by it; you play the others (--watch: the planner
-plays them all; --ai rogue: the planner plays the rogue, you the rest).
+plays them all; --ai rogue: the planner plays the rogue, you the rest). A demo arena
+(tactics/demo/arenas/) is a fixed board with walls and every unit placed; a stat preset
+(tactics/demo/stats/) is a set of sweep-style overrides ("troll.hp": 20), so one arena can be
+tried with many. --control says who plays whom, on either side: human, agent (the planner, for
+that unit's own side) or a script name; by unit kind, or `heroes` / `enemies`.
 
 Controls (Sony DualSense through SDL's game controller API, or the keyboard):
   D-pad / arrows         move one cell (asks first only if an enemy will hit you as you leave)
@@ -25,9 +31,10 @@ from collections import deque
 
 import pygame
 
+from game.icons import SIZE as ICON_SIZE, icon
 from tactics.agents import Planner, scripted_action
 from tactics.mcts import MCTS
-from tactics.config import build, load
+from tactics.config import apply_control, apply_params, build, load, load_arena, load_stats, parse_control
 from tactics.core import DIRS, damage_factor, dist, free, legal, rear, stance_factor, step, strength
 
 from .text import BATTLE_LANGUAGES, DEFAULT
@@ -67,15 +74,40 @@ AGENT_STEP = 0.25                                  # seconds between a planner's
 
 
 class BattleScreen:
-    def __init__(self, scenario, seed=0, watch=False, ai=(), depth=1, lang=DEFAULT, mcts=0):
+    def __init__(self, scenario, seed=0, watch=False, ai=(), depth=1, lang=DEFAULT, mcts=0,
+                 arena=None, stats=None, control=""):
         self.t = BATTLE_LANGUAGES[lang]()
         self.scenario, self.watch, self.ai = scenario, watch, set(ai)
-        self.planner = MCTS(mcts, seed=seed) if mcts else Planner(depth)
-        self.cfg = load()
+        self.arena, self.stats, self.control = arena, stats, control
+        self.depth, self.mcts = depth, mcts
+        self.cfg = self.configure()
         self.new(seed)
+
+    def configure(self):
+        """tactics/data/, the arena and the stat preset; then who plays whom (self.agents: unit
+        ids the planner plays, each for its own side)."""
+        cfg, control = load(), []
+        if self.stats and not self.arena:           # a preset knows the arena it was made for
+            self.arena = load_stats(self.stats).get("arena")
+        if self.arena:
+            cfg, self.scenario, control = load_arena(cfg, self.arena, self.stats)
+        elif self.stats:
+            cfg = apply_params(cfg, load_stats(self.stats)["set"])
+        kinds = ",".join(f"{k}=agent" for k in sorted(self.ai))
+        control = parse_control(",".join(filter(None, (kinds, self.control))), cfg, self.scenario,
+                                control)
+        cfg, self.agents = apply_control(cfg, self.scenario, control)
+        return cfg
+
+    def planner(self, side):
+        if side not in self.planners:
+            self.planners[side] = (MCTS(self.mcts, seed=self.seed, side=side) if self.mcts
+                                   else Planner(self.depth, side=side))
+        return self.planners[side]
 
     def new(self, seed):
         self.seed = seed
+        self.planners = {}
         self.b = build(self.cfg, self.scenario, seed)
         self.cell = min(BOARD_W // self.b.width, BOARD_H // self.b.height)
         kinds = [u.spec.kind for u in self.b.units]
@@ -91,7 +123,7 @@ class BattleScreen:
 
     def reload(self):
         try:
-            self.cfg = load()
+            self.cfg = self.configure()
         except (ValueError, KeyError) as err:       # a typo in the JSON: say so, keep playing
             self.say(str(err))
             return
@@ -116,7 +148,7 @@ class BattleScreen:
     def human_turn(self):
         u = self.b.active
         return (u is not None and u.spec.script is None and not self.watch
-                and u.spec.kind not in self.ai)
+                and u.id not in self.agents)
 
     def apply(self, actions):
         for a in actions:
@@ -202,9 +234,10 @@ class BattleScreen:
             if not self.plan:
                 if self.b.active.spec.script is not None:
                     self.plan = [scripted_action(self.b)]
-                    self.planner.observe(self.b, self.plan[0])
+                    for planner in self.planners.values():
+                        planner.observe(self.b, self.plan[0])
                 else:
-                    self.plan = list(self.planner.choose(self.b))
+                    self.plan = list(self.planner(self.b.active.side).choose(self.b))
             self.apply([self.plan.pop(0)])
             self.timer = AGENT_STEP
             if not instant:
@@ -379,7 +412,11 @@ class BattleScreen:
         pygame.draw.polygon(s, TEAM[u.side], wedge)
         pygame.draw.polygon(s, INK, wedge, 2)
         pygame.draw.circle(s, TEAM[u.side], (x, y), r)
-        _text(s, font, self.who(u.id)[0], (x, y), INK, center=True, middle=True)
+        pic = icon(u.spec.kind, max(1, int(self.cell * 0.9) // ICON_SIZE))
+        if pic is not None:                          # its pixel icon, else the first letter
+            s.blit(pic, pic.get_rect(center=(int(x), int(y) - 2)))
+        else:
+            _text(s, font, self.who(u.id)[0], (x, y), INK, center=True, middle=True)
         if u.guarded:
             pygame.draw.circle(s, GUARD_C, (x + r - 2, y - r + 2), 7)
         if u.casting:
@@ -406,7 +443,7 @@ class BattleScreen:
             note = t.your_turn if self.human_turn() else t.thinking
             _text(s, small, note, (x + 190, y + 10), GREY)
         y += 40
-        _text(s, small, self.scenario, (x, y), DIM)
+        _text(s, small, " · ".join(filter(None, (self.scenario, self.stats))), (x, y), DIM)
         y += 20
         r = b.rules
         rules = t.rules_line.format(o=t.yes if r.opportunity else t.no,
@@ -560,6 +597,9 @@ def main():
     ap.add_argument("--ai", default="", help="unit kinds the planner plays, e.g. rogue")
     ap.add_argument("--depth", type=int, default=1, help="planner depth (1 = greedy)")
     ap.add_argument("--mcts", type=int, default=0, help="MCTS iterations per turn instead of the planner")
+    ap.add_argument("--arena", help="a demo arena from tactics/demo/arenas/ instead of --scenario")
+    ap.add_argument("--stats", help="a stat preset from tactics/demo/stats/ (an arena's own by default)")
+    ap.add_argument("--control", default="", help="who plays whom: troll=human,rogue=agent,heroes=agent")
     ap.add_argument("--lang", default=DEFAULT)
     ap.add_argument("--shot", help="save a screenshot after --keys and exit (headless)")
     ap.add_argument("--keys", default="", help="buttons to press first, e.g. right,square,cross")
@@ -572,7 +612,7 @@ def main():
     pygame.display.set_caption("Wayfarer: battle")
     fonts = (pygame.font.Font(None, 40), pygame.font.Font(None, 30), pygame.font.Font(None, 24))
     game = BattleScreen(args.scenario, args.seed, args.watch, filter(None, args.ai.split(",")),
-                        args.depth, args.lang, args.mcts)
+                        args.depth, args.lang, args.mcts, args.arena, args.stats, args.control)
 
     if args.shot:
         game.update(0, instant=True)

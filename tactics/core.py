@@ -23,11 +23,12 @@ or a dash (the move again). Abilities are data (tactics/data/abilities.json), ea
 - stance "defense" | "attack": for a unit with a `shield` (stances, RULES_HISTORY.md §13). The
   shield is full at the start, with no stance. Defense raises it (not from defense, and not when
   it is empty); in defense it soaks up damage from anyone (a friend's spell too) until it is
-  empty, which leaves the unit with no stance and an empty shield. Taking the attack stance makes
-  it whole again (a broken shield needs a pass through attack, or a lone knight would block
-  forever against weak blows). Attack: full blows and opportunity hits. A blow from any other
-  stance is half as strong (rounded down) and puts the unit in attack; with no attack stance, no
-  opportunity hits;
+  empty, which leaves the unit with no stance and an empty shield. Only a melee blow makes it
+  whole again (`mends`: any blow, an opportunity hit too, whatever damage it did; not the
+  challenge, nor anything from afar), so the shield is mended by fighting: a knight can't hide
+  and switch stances to be as good as new. Attack: full blows and opportunity hits. A blow from
+  any other stance is half as strong (rounded down) and puts the unit in attack; with no attack
+  stance, no opportunity hits;
 - taunt R: every enemy within R of the user turns its attention (and face) to it.
 
 Spirit (design_notes.md §15): a second gauge next to health, full at the unit's HP. It falls by
@@ -187,6 +188,18 @@ def dist(a, b):
 OFF_STANCE = 0.5                         # a blow not from the attack stance
 
 
+def mends(ability):
+    """A melee blow: it makes the striker's shield whole (RULES_HISTORY.md §13)."""
+    return bool(ability.damage) and ability.range == 1 and not ability.area and not ability.delay
+
+
+def _mend(b, uid, ability):
+    u = b.unit(uid)
+    if u is not None and u.spec.shield and mends(ability) and u.shield < u.spec.shield:
+        b = _set(b, uid, shield=u.spec.shield)
+    return b
+
+
 def stance_factor(user, ability):
     """A unit with stances strikes at full strength only from the attack stance."""
     if user.spec.shield and ability.damage and user.stance != "attack":
@@ -335,6 +348,7 @@ def step(b, action, check=True):
                     a = max(melee, key=lambda a: a.total)
                     b = _set(b, e.id, reaction=False)
                     b = _strike(b, e.id, u.id, a, events, "opportunity")
+                    b = _mend(b, e.id, a)
     elif kind == "dash":
         b = replace(b, mp=b.mp + u.spec.move, acted=True)
         events.append(("dashed", u.id))
@@ -352,9 +366,9 @@ def step(b, action, check=True):
         stance = a.stance or ("attack" if u.spec.shield and a.damage else None)
         if stance and stance != u.stance:
             b = _set(b, u.id, stance=stance)
-            if stance == "attack":                  # switching stances makes the shield whole
-                b = _set(b, u.id, shield=u.spec.shield)
             events.append(("stance", u.id, stance))
+        if t.side != u.side:
+            b = _mend(b, u.id, a)
         if a.taunt:
             for e in sorted(b.units, key=lambda e: e.id):
                 if e.side != u.side and dist(e.pos, u.pos) <= a.taunt:

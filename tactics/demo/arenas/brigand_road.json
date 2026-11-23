@@ -1,0 +1,12 @@
+{
+  "about": "Monk and knight against two brigands on a road with a wall in the middle: each brigand starts on one hero.",
+  "board": {"width": 15, "height": 9, "blocked": [[7, 3], [7, 4], [7, 5]]},
+  "heroes": [
+    {"unit": "monk", "at": [2, 5]},
+    {"unit": "knight", "at": [3, 3]}
+  ],
+  "enemies": [
+    {"unit": "brigand", "at": [11, 3], "focus": "knight"},
+    {"unit": "brigand", "at": [11, 6], "focus": "monk"}
+  ]
+}

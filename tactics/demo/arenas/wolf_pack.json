@@ -1,0 +1,14 @@
+{
+  "about": "Mage and knight against a pack of three (presets cut it with place.enemies): rocks split the approach.",
+  "power": 1,
+  "board": {"width": 15, "height": 9, "blocked": [[6, 0], [6, 1], [6, 2], [8, 6], [8, 7], [8, 8]]},
+  "heroes": [
+    {"unit": "mage", "at": [1, 4]},
+    {"unit": "knight", "at": [3, 4]}
+  ],
+  "enemies": [
+    {"unit": "wolf", "at": [12, 2]},
+    {"unit": "wolf", "at": [13, 4]},
+    {"unit": "wolf", "at": [12, 6]}
+  ]
+}

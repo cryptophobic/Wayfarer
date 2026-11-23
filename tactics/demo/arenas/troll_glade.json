@@ -1,0 +1,11 @@
+{
+  "about": "Knight and rogue against the troll: a glade with two rock clusters the rogue can slip around.",
+  "board": {"width": 15, "height": 9, "blocked": [[7, 1], [7, 2], [6, 6], [7, 6], [10, 7]]},
+  "heroes": [
+    {"unit": "knight", "at": [3, 4]},
+    {"unit": "rogue", "at": [1, 6]}
+  ],
+  "enemies": [
+    {"unit": "troll", "at": [11, 4], "focus": "knight"}
+  ]
+}

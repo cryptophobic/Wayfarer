@@ -418,12 +418,12 @@ def test_the_shield_soaks_damage_only_when_raised_and_breaking_it_leaves_no_stan
     assert ("use", "block", 0) not in legal(b)               # nothing left to raise
 
 
-def test_a_blow_off_the_attack_stance_is_half_and_the_attack_stance_makes_the_shield_whole():
+def test_a_blow_off_the_attack_stance_is_half_and_a_melee_blow_makes_the_shield_whole():
     b = battle((GART, 0, (5, 5)), (BITER, 1, (6, 5)))
     b = replace(b, units=tuple(replace(u, shield=0) if u.id == 0 else u for u in b.units))
     b, ev = step(b, ("use", "sword", 1))
     assert ("hit", 0, "sword", 1, 1) in ev and b.unit(0).stance == "attack"
-    assert b.unit(0).shield == 3                            # whole again on the switch
+    assert b.unit(0).shield == 3                            # whole again: he struck
     b, _ = step(b, ("end",))
     b, _ = step(b, ("use", "bite", 0))                      # no shield up in attack
     assert b.unit(0).hp == 6 and b.unit(0).shield == 3
@@ -450,6 +450,34 @@ def test_the_challenge_turns_every_enemy_near_and_takes_the_attack_stance():
     b, ev = step(b, ("use", "challenge", 0))
     assert b.unit(0).stance == "attack"
     assert [u.focus for u in b.units[1:]] == [0, 0, None]   # the third is 4 away
+
+
+def test_only_a_melee_blow_mends_the_shield_not_the_challenge_nor_a_shot():
+    def broken():
+        b = battle((GART, 0, (5, 5)), (BITER, 1, (6, 5)))
+        return replace(b, units=tuple(replace(u, shield=0) if u.id == 0 else u for u in b.units))
+    b, _ = step(broken(), ("use", "challenge", 0))
+    assert b.unit(0).stance == "attack" and b.unit(0).shield == 0       # attack, still broken
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("use", "sword", 1))                     # from attack too: the blow mends
+    assert b.unit(0).shield == 3
+    archer = UnitSpec("knight", 8, 3, 10, (Ability("bow", 1, range=5),), shield=3)
+    b = battle((archer, 0, (5, 5)), (BITER, 1, (8, 5)))
+    b = replace(b, units=tuple(replace(u, shield=0) if u.id == 0 else u for u in b.units))
+    b, _ = step(b, ("use", "bow", 1))
+    assert b.unit(0).shield == 0                            # nothing from afar
+
+
+def test_an_opportunity_hit_mends_the_shield_too():
+    b = battle((BITER, 1, (5, 5)), (GART, 0, (6, 5)), focus={0: 1})
+    b = replace(b, units=tuple(replace(u, stance="attack", shield=0) if u.id == 1 else u
+                               for u in b.units))
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("end",))
+    b = replace(b, queue=(0,) + tuple(i for i in b.queue if i != 0))
+    b, ev = step(b, ("move", "left"), check=False)
+    assert ("opportunity", 1, "sword", 0, 2) in ev and b.unit(1).shield == 3
 
 
 def test_a_raised_shield_takes_a_friends_spell_too():

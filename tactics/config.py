@@ -143,3 +143,136 @@ def parse_rules(text):
         default = getattr(Rules(), k)
         out[k] = bool(int(v)) if isinstance(default, bool) else type(default)(v)
     return out
+
+
+# --- demo arenas and stat presets (tactics/demo/) -------------------------------------------------
+DEMO = Path(__file__).parent / "demo"
+ARENA_KEYS = {"about", "board", "rules", "power", "heroes", "enemies", "stats"}
+ARENA_ENTRY_KEYS = ENTRY_KEYS | {"control"}
+STATS_KEYS = {"about", "arena", "set"}
+
+
+def apply_params(cfg, params):
+    """A Config with overrides applied, the same keys as a sweep's: 'unit.field' changes a unit,
+    'ability.field' an ability, 'place.power' the strength of the place and 'place.enemies' how
+    many of the listed enemies take part (the first N), in every scenario."""
+    abilities, units = dict(cfg.abilities), {k: dict(v) for k, v in cfg.units.items()}
+    scenarios = cfg.scenarios
+    for key, value in params.items():
+        name, field = key.split(".")
+        if key == "place.power":
+            scenarios = {k: {**s, "power": value} for k, s in scenarios.items()}
+        elif key == "place.enemies":
+            scenarios = {k: {**s, "enemies": s["enemies"][:value]} for k, s in scenarios.items()}
+        elif name in abilities:
+            if field not in ABILITY_KEYS - {"name", "about"}:
+                raise ValueError(f"{key!r}: abilities have no field {field!r}")
+            abilities[name] = replace(abilities[name], **{field: value})
+        elif name in units:
+            if field not in UNIT_KEYS - {"name", "about"}:
+                raise ValueError(f"{key!r}: units have no field {field!r}")
+            units[name][field] = value
+        else:
+            raise ValueError(f"unknown unit or ability in {key!r}")
+    return Config(abilities, units, scenarios, cfg.names)
+
+
+def _read(folder, name):
+    path = Path(folder) / f"{name}.json"
+    if not path.exists():
+        known = sorted(p.stem for p in Path(folder).glob("*.json"))
+        raise ValueError(f"no {path}; know {known}")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def load_stats(name, demo=DEMO):
+    """A stat preset: {about, arena: the arena it was made for, set: {"troll.hp": 20, ...}}."""
+    s = _read(Path(demo) / "stats", name)
+    _check(f"stats/{name}.json", s, STATS_KEYS)
+    return s
+
+
+def load_arena(cfg, name, stats=None, demo=DEMO):
+    """A fixed demo arena from tactics/demo/arenas/<name>.json, with a stat preset applied (its
+    own `stats`, or `stats` given here). Returns (config, scenario key, control): the config
+    holds the arena as scenario 'arena:<name>'; control is the `control` of each entry in
+    placement order (heroes, then enemies), None where the entry has none."""
+    a = _read(Path(demo) / "arenas", name)
+    where = f"arenas/{name}.json"
+    _check(where, a, ARENA_KEYS)
+    _check(f"{where} rules", a.get("rules", {}), RULE_KEYS)
+    board = a.get("board", {})
+    _check(f"{where} board", board, {"width", "height", "blocked"})
+    w, h = board.get("width", 15), board.get("height", 9)
+    walls = {tuple(c) for c in board.get("blocked", [])}
+    taken = set()
+    for c in walls:
+        if not (0 <= c[0] < w and 0 <= c[1] < h):
+            raise ValueError(f"{where}: wall {list(c)} is off the {w}x{h} board")
+    for e in a["heroes"] + a["enemies"]:
+        _check(f"{where} {e.get('unit')}", e, ARENA_ENTRY_KEYS)
+        if "at" not in e:
+            raise ValueError(f"{where}: {e['unit']} has no `at`; every unit of an arena is placed")
+        c = tuple(e["at"])
+        if not (0 <= c[0] < w and 0 <= c[1] < h) or c in walls or c in taken:
+            raise ValueError(f"{where}: {e['unit']} at {list(c)} is off the board, on a wall or "
+                             f"on another unit")
+        taken.add(c)
+    control = [e.get("control") for e in a["heroes"] + a["enemies"]]
+    scenario = {k: v for k, v in a.items() if k not in ("stats",)}
+    scenario["board"] = {"width": w, "height": h, "blocked": [list(c) for c in sorted(walls)]}
+    for side in ("heroes", "enemies"):
+        scenario[side] = [{k: v for k, v in e.items() if k != "control"} for e in a[side]]
+    key = f"arena:{name}"
+    cfg = Config(cfg.abilities, cfg.units, {**cfg.scenarios, key: scenario}, cfg.names)
+    preset = stats or a.get("stats")
+    if preset:
+        cfg = apply_params(cfg, load_stats(preset, demo)["set"])
+    n = len(cfg.scenarios[key]["heroes"]) + len(cfg.scenarios[key]["enemies"])
+    for e in cfg.scenarios[key]["heroes"] + cfg.scenarios[key]["enemies"]:
+        spec(cfg, e["unit"], e, where=where)
+    return cfg, key, control[:n]
+
+
+CONTROLS = ("human", "agent")
+
+
+def apply_control(cfg, key, control):
+    """Who plays each unit of scenario `key`. control: one value per entry (heroes, then
+    enemies; None = as the unit is: its script if it has one, else a human), each 'human',
+    'agent' (the planner, for that unit's own side) or a script name. Returns (config, the
+    indices of agent units); human and agent units lose their script."""
+    s = dict(cfg.scenarios[key])
+    entries = s["heroes"] + s["enemies"]
+    agents, out = set(), []
+    for i, (e, c) in enumerate(zip(entries, list(control) + [None] * len(entries))):
+        e = dict(e)
+        if c in CONTROLS:
+            e["script"] = None
+            if c == "agent":
+                agents.add(i)
+        elif c is not None:
+            if c not in SCRIPTS:
+                raise ValueError(f"control {c!r}: say human, agent or a script {list(SCRIPTS)}")
+            e["script"] = c
+        out.append(e)
+    s["heroes"], s["enemies"] = out[:len(s["heroes"])], out[len(s["heroes"]):]
+    return Config(cfg.abilities, cfg.units, {**cfg.scenarios, key: s}, cfg.names), agents
+
+
+def parse_control(text, cfg, key, control=None):
+    """'troll=human,rogue=agent' (by kind), 'heroes=agent', 'enemies=human' on top of `control`
+    (one value per entry of scenario `key`)."""
+    s = cfg.scenarios[key]
+    entries = [(0, e) for e in s["heroes"]] + [(1, e) for e in s["enemies"]]
+    out = list(control or [None] * len(entries))
+    out += [None] * (len(entries) - len(out))
+    for item in filter(None, text.split(",")):
+        who, value = item.split("=")
+        hit = False
+        for i, (side, e) in enumerate(entries):
+            if who == e["unit"] or who == ("heroes", "enemies")[side]:
+                out[i], hit = value, True
+        if not hit:
+            raise ValueError(f"control {who!r}: no such unit in {key}")
+    return out

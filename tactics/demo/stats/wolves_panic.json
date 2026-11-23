@@ -1,0 +1,3 @@
+{"about": "Interesting, too easy. Findings 18-19: prudent wolves (fear 2); one falls, the rest break, the battle is over in 2 rounds.",
+ "arena": "wolf_pack",
+ "set": {"wolf.fear": 2.0, "wolf.hp": 6, "wolf.script": "nearest", "bite.damage": 1}}

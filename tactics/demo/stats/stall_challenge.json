@@ -1,0 +1,3 @@
+{"about": "The stall found with troll_standard on troll_glade (round 10: the rogue fallen, the knight on his last HP, the troll on 5). The knight moves first here, as he did then. Block, step away under the shield (it takes the opportunity hit), challenge (the shield is whole again), walk on; block before the troll arrives. The troll never gets through.",
+ "arena": "troll_duel",
+ "set": {"knight.hp": 1, "knight.initiative": 13, "troll.hp": 5, "troll.script": "finisher", "club.damage": 1}}

@@ -126,7 +126,7 @@ class MCTS:
         room = 1 + int(self.widen * math.sqrt(node.visits))
         if node.pending and len(node.children) < room:
             path, nb = node.pending.pop(0)
-            child = Node(advance(nb, guess=guess), path)
+            child = Node(advance(nb, guess=guess, side=self.side), path)
             node.children.append(child)
             return child
         if not node.children:                             # nothing to try: a leaf
