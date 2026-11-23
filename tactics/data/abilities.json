@@ -28,7 +28,7 @@
   },
   "challenge": {
     "name": {"uk": "виклик", "en": "challenge"},
-    "about": "The knight takes the attack stance (no shield) and every enemy within 2 turns to him.",
+    "about": "The knight takes the attack stance (the shield is down, but whole again) and every enemy within 2 turns to him.",
     "target": "self",
     "stance": "attack",
     "taunt": 2
