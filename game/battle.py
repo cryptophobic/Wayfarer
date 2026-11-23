@@ -5,6 +5,7 @@
     .venv/bin/python -m game.battle --shot x.png --keys right,square,cross   # headless picture
     .venv/bin/python -m game.battle --arena troll_glade [--stats troll_sacrifice]
                                     [--control troll=human,rogue=agent]
+    .venv/bin/python -m game.battle --replay runs/stalls/troll_sacrifice_s0_heroes.json
 
 Units with a `script` (the troll) are played by it; you play the others (--watch: the planner
 plays them all; --ai rogue: the planner plays the rogue, you the rest). A demo arena
@@ -12,6 +13,11 @@ plays them all; --ai rogue: the planner plays the rogue, you the rest). A demo a
 (tactics/demo/stats/) is a set of sweep-style overrides ("troll.hp": 20), so one arena can be
 tried with many. --control says who plays whom, on either side: human, agent (the planner, for
 that unit's own side) or a script name; by unit kind, or `heroes` / `enemies`.
+
+Every battle played on the screen is logged to runs/battles/ (tactics/replay.py): the setup and
+every action. --replay plays a log back (Cross: one action while paused, Circle: pause / go on,
+R1: to the end of the round, L1: take over and play on from here; at the end of the log you
+take over too). The stall finder logs its battles to runs/stalls/.
 
 Controls (Sony DualSense through SDL's game controller API, or the keyboard):
   D-pad / arrows         move one cell (asks first only if an enemy will hit you as you leave)
@@ -28,10 +34,12 @@ import math
 import os
 import sys
 from collections import deque
+from pathlib import Path
 
 import pygame
 
 from game.icons import SIZE as ICON_SIZE, icon
+from tactics import replay
 from tactics.agents import ALL_GUESSES, Planner, endure, scripted_action
 from tactics.mcts import MCTS
 from tactics.config import apply_control, apply_params, build, load, load_arena, load_stats, parse_control
@@ -71,21 +79,27 @@ PAD = {pygame.CONTROLLER_BUTTON_DPAD_UP: "up", pygame.CONTROLLER_BUTTON_DPAD_DOW
        pygame.CONTROLLER_BUTTON_START: "start"}
 TRIGGERS = {pygame.CONTROLLER_AXIS_TRIGGERLEFT: "l2", pygame.CONTROLLER_AXIS_TRIGGERRIGHT: "r2"}
 AGENT_STEP = 0.25                                  # seconds between a planner's or script's actions
+REPLAY_STEP = 0.15                                 # seconds between the actions of a log played back
 
 
 class BattleScreen:
     def __init__(self, scenario, seed=0, watch=False, ai=(), depth=1, lang=DEFAULT, mcts=0,
-                 arena=None, stats=None, control="", endure=False):
+                 arena=None, stats=None, control="", endure=False, replay_from=None, log_dir=None):
         self.t = BATTLE_LANGUAGES[lang]()
         self.scenario, self.watch, self.ai = scenario, watch, set(ai)
         self.arena, self.stats, self.control = arena, stats, control
         self.depth, self.mcts, self.endure = depth, mcts, endure
+        self.replay_from, self.log_dir = replay_from, log_dir
         self.cfg = self.configure()
-        self.new(seed)
+        self.new(self.reel_seed if replay_from else seed)
 
     def configure(self):
         """tactics/data/, the arena and the stat preset; then who plays whom (self.agents: unit
         ids the planner plays, each for its own side)."""
+        if self.replay_from:                         # a log: its own data, everyone played back
+            cfg, self.scenario, self.reel_seed, self.reel, _ = replay.load(self.replay_from)
+            self.agents = set()
+            return cfg
         cfg, control = load(), []
         if self.stats and not self.arena:           # a preset knows the arena it was made for
             self.arena = load_stats(self.stats).get("arena")
@@ -113,6 +127,7 @@ class BattleScreen:
         self.seed = seed
         self.planners = {}
         self.b = build(self.cfg, self.scenario, seed)
+        self.start = self.b                         # who stood at the start, for the log
         self.cell = min(BOARD_W // self.b.width, BOARD_H // self.b.height)
         kinds = [u.spec.kind for u in self.b.units]
         self.label = {}
@@ -124,6 +139,11 @@ class BattleScreen:
         self.log, self.plan, self.floaters = [], [], []
         self.toast, self.clock, self.timer = None, 0.0, 0.0
         self.pos = {u.id: self.center(u.pos) for u in self.b.units}
+        self.actions, self.saved = [], False        # this battle's log
+        self.tape = list(self.reel) if self.replay_from else None   # a log being played back
+        self.cursor, self.paused = 0, False
+        if self.tape is not None:
+            self.say(self.t.replay_help)
 
     def reload(self):
         try:
@@ -151,11 +171,12 @@ class BattleScreen:
     # --- whose turn ------------------------------------------------------------------------------
     def human_turn(self):
         u = self.b.active
-        return (u is not None and u.spec.script is None and not self.watch
+        return (self.tape is None and u is not None and u.spec.script is None and not self.watch
                 and u.id not in self.agents)
 
     def apply(self, actions):
         for a in actions:
+            self.actions.append(a)
             self.b, events = step(self.b, a)
             for e in events:
                 line = self.t.event(e, self.who, self.word)
@@ -164,6 +185,52 @@ class BattleScreen:
                 if e[0] in ("hit", "opportunity"):
                     self.floaters.append([e[3], f"-{e[4]}", self.clock])
         self.mode, self.prompt, self.target = "idle", None, None
+        if self.b.winner is not None:
+            self.save_log()
+
+    def save_log(self):
+        """Write this battle to log_dir (once a battle ends, or when the screen closes)."""
+        if not self.log_dir or not self.actions or self.saved or self.tape is not None:
+            return None
+        self.saved = True
+        label = "_".join(filter(None, (self.arena or self.scenario, self.stats)))
+        who = {self.label[u.id]: ("agent" if u.id in self.agents or self.watch and u.spec.script is None
+                                  else u.spec.script or "human") for u in self.start.units}
+        head = replay.record(self.cfg, self.scenario, self.seed, arena=self.arena, stats=self.stats,
+                             control=self.control, who=who, replayed_from=self.replay_from)
+        return replay.save(Path(self.log_dir) / replay.stamp(label), head, self.actions, self.b)
+
+    # --- playing a log back ----------------------------------------------------------------------
+    def play_tape(self, until_round_ends=False):
+        r = self.b.round
+        while self.tape is not None and self.b.winner is None:
+            if self.cursor >= len(self.tape):
+                return self.take_over(self.t.tape_end)
+            self.apply([self.tape[self.cursor]])
+            self.cursor += 1
+            if not until_round_ends or self.b.round != r:
+                return
+
+    def take_over(self, text):
+        """Stop playing the log: from here on the battle is played as usual."""
+        self.tape, self.planners = None, {}
+        self.say(text)
+
+    def press_tape(self, button):
+        if self.b.winner is not None:
+            if button == "cross":
+                self.new(self.seed)
+        elif button == "circle":
+            self.paused = not self.paused
+        elif button == "cross":
+            if self.paused:
+                self.play_tape()
+            else:
+                self.paused = True
+        elif button == "r1":
+            self.play_tape(until_round_ends=True)
+        elif button == "l1":
+            self.take_over(self.t.took_over)
 
     def say(self, text):
         self.toast = (text, self.clock)
@@ -177,6 +244,8 @@ class BattleScreen:
     def press(self, button):
         if button == "start":
             return self.reload()
+        if self.tape is not None:
+            return self.press_tape(button)
         if self.b.winner is not None or self.b.active is None:
             if button == "cross":
                 self.new(self.seed + 1)
@@ -233,7 +302,14 @@ class BattleScreen:
     def update(self, dt, instant=False):
         self.clock += dt
         self.timer -= dt
-        while (self.b.winner is None and self.b.active is not None and not self.human_turn()
+        while self.tape is not None and not self.paused and (self.timer <= 0 or instant):
+            if self.b.winner is not None:
+                break
+            self.play_tape()
+            self.timer = REPLAY_STEP
+            if not instant:
+                break
+        while (self.tape is None and self.b.winner is None and self.b.active is not None and not self.human_turn()
                and (self.timer <= 0 or instant)):
             if not self.plan:
                 if self.b.active.spec.script is not None:
@@ -445,6 +521,8 @@ class BattleScreen:
         u = b.active
         if u is not None and b.winner is None:
             note = t.your_turn if self.human_turn() else t.thinking
+            if self.tape is not None:
+                note = t.replay_note.format(self.cursor, len(self.tape)) + (t.paused if self.paused else "")
             _text(s, small, note, (x + 190, y + 10), GREY)
         y += 40
         _text(s, small, " · ".join(filter(None, (self.scenario, self.stats))), (x, y), DIM)
@@ -606,6 +684,7 @@ def main():
     ap.add_argument("--control", default="", help="who plays whom: troll=human,rogue=agent,heroes=agent")
     ap.add_argument("--endure", action="store_true",
                     help="agents play like the stall finder: staying alive is all that counts")
+    ap.add_argument("--replay", help="play back a battle log (runs/battles/, runs/stalls/)")
     ap.add_argument("--lang", default=DEFAULT)
     ap.add_argument("--shot", help="save a screenshot after --keys and exit (headless)")
     ap.add_argument("--keys", default="", help="buttons to press first, e.g. right,square,cross")
@@ -619,7 +698,7 @@ def main():
     fonts = (pygame.font.Font(None, 40), pygame.font.Font(None, 30), pygame.font.Font(None, 24))
     game = BattleScreen(args.scenario, args.seed, args.watch, filter(None, args.ai.split(",")),
                         args.depth, args.lang, args.mcts, args.arena, args.stats, args.control,
-                        args.endure)
+                        args.endure, args.replay, None if args.shot else replay.RUNS / "battles")
 
     if args.shot:
         game.update(0, instant=True)
@@ -640,6 +719,7 @@ def main():
         dt = clock.tick(60) / 1000
         for e in pygame.event.get():
             if e.type == pygame.QUIT or e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE:
+                game.save_log()
                 pygame.quit()
                 return
             if e.type == pygame.KEYDOWN and e.key in KEYS:

@@ -63,12 +63,15 @@ def _key(b):
     return (b.units, b.queue, b.round, b.winner)
 
 
-def advance(b, log=None, guess=None, watch=None, side=None):
-    """Play scripted units until one of `ours` is to move; `watch` (an agent) sees each action."""
+def advance(b, log=None, guess=None, watch=None, side=None, actions=None):
+    """Play scripted units until one of `ours` is to move; `watch` (an agent) sees each action;
+    `actions` (a list) gets every action played, for a battle log (tactics/replay.py)."""
     while b.winner is None and not ours(b.active, side):
         a = scripted_action(b, guess)
         if watch is not None:
             watch.observe(b, a)
+        if actions is not None:
+            actions.append(a)
         b, ev = step(b, a, check=False)
         if log is not None:
             log.extend(ev)
@@ -203,13 +206,16 @@ class Planner:
         return self.value(b, self.side, self.aggression, self.mercy)
 
 
-def play_battle(b, planner, max_rounds=40):
-    """Unscripted units by the planner, the rest by script. Returns (final battle, events)."""
+def play_battle(b, planner, max_rounds=40, actions=None):
+    """Unscripted units by the planner, the rest by script. Returns (final battle, events);
+    `actions` (a list) gets every action, for a battle log."""
     log = []
-    b = advance(b, log, watch=planner, side=planner.side)
+    b = advance(b, log, watch=planner, side=planner.side, actions=actions)
     while b.winner is None and b.round <= max_rounds:
         for a in planner.choose(b):
+            if actions is not None:
+                actions.append(a)
             b, ev = step(b, a, check=False)
             log.extend(ev)
-        b = advance(b, log, watch=planner, side=planner.side)
+        b = advance(b, log, watch=planner, side=planner.side, actions=actions)
     return b, log
