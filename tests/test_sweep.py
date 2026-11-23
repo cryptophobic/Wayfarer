@@ -16,7 +16,8 @@ def test_overrides_reach_units_and_abilities():
 
 
 def test_distance_is_zero_only_when_every_goal_is_met():
-    used = {k: 1.0 for k in ("knight.sword", "knight.challenge", "rogue.backstab", "rogue.dagger", "rogue.bow")}
+    used = {k: 1.0 for k in ("knight.sword", "knight.challenge", "knight.block", "rogue.backstab", "rogue.dagger",
+                             "rogue.bow")}
     good = {"win": 0.9, "rounds": 8.0, "costly": 0.3, "used": used}
     assert distance(good) == 0
     assert distance({**good, "win": 1.0}) > 0 and distance({**good, "used": {}}) > 0

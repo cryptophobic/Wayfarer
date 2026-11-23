@@ -19,7 +19,16 @@ or a dash (the move again). Abilities are data (tactics/data/abilities.json), ea
   start of the user's next turn (who steps out of the area by then is safe); a blow that hurts
   the caster in between breaks the cast;
 - surge S: damage + S x the battle's `power` (rounded down): the strength of the place (springs,
-  living water), which a mage's spells draw on (design_notes.md §9).
+  living water), which a mage's spells draw on (design_notes.md §9);
+- stance "defense" | "attack": for a unit with a `shield` (stances, RULES_HISTORY.md §13). The
+  shield is full at the start, with no stance. Defense raises it (not from defense, and not when
+  it is empty); in defense it soaks up damage from anyone (a friend's spell too) until it is
+  empty, which leaves the unit with no stance and an empty shield. Taking the attack stance makes
+  it whole again (a broken shield needs a pass through attack, or a lone knight would block
+  forever against weak blows). Attack: full blows and opportunity hits. A blow from any other
+  stance is half as strong (rounded down) and puts the unit in attack; with no attack stance, no
+  opportunity hits;
+- taunt R: every enemy within R of the user turns its attention (and face) to it.
 
 Spirit (design_notes.md §15): a second gauge next to health, full at the unit's HP. It falls by
 the unit's `fear` (its temperament: 0 never breaks and fights to the end, 1 as fast as health,
@@ -93,6 +102,8 @@ class Ability:
     area: int = 0                        # strikes everyone within this of the target's cell
     delay: bool = False                  # cast now, lands at the start of the user's next turn
     surge: float = 0.0                   # extra damage per point of the battle's power
+    stance: str | None = None            # "defense" | "attack": the user takes this stance
+    taunt: int = 0                       # enemies within this of the user turn to it
 
     @property
     def total(self):
@@ -115,6 +126,7 @@ class UnitSpec:
     script: str | None = None            # None: played by a person or a planner
     knows: tuple = ()                    # unit kinds whose weak spots it knows
     fear: float = 0.0                    # how fast its spirit falls; 0 = never breaks
+    shield: int = 0                      # > 0: the unit has stances; damage its block soaks up
 
     def ability(self, name):
         return next(a for a in self.abilities if a.name == name)
@@ -141,6 +153,8 @@ class Unit:
     reaction: bool = True                # opportunity attack still available this round
     spirit: float = 0.0                  # breaks (yields) at 0; starts at its HP
     casting: tuple | None = None         # (ability name, cell): lands at its next turn
+    stance: str | None = None            # "defense" | "attack" | None (units with a shield)
+    shield: int = 0                      # what is left of the shield; soaks only in defense
 
 
 @dataclass(frozen=True)
@@ -170,6 +184,16 @@ def dist(a, b):
     return max(abs(a[0] - b[0]), abs(a[1] - b[1]))
 
 
+OFF_STANCE = 0.5                         # a blow not from the attack stance
+
+
+def stance_factor(user, ability):
+    """A unit with stances strikes at full strength only from the attack stance."""
+    if user.spec.shield and ability.damage and user.stance != "attack":
+        return OFF_STANCE
+    return 1.0
+
+
 def strength(b, ability):
     """Damage of one blow before facing and guard: the base plus the place's power."""
     return int(ability.damage + ability.surge * b.power)
@@ -178,7 +202,7 @@ def strength(b, ability):
 def new_battle(placements, rules=Rules(), width=15, height=9, blocked=(), focus=None, power=0):
     """placements: [(spec, side, (x, y))]. focus: {unit index: target index} to start with.
     power: the strength of the place (abilities with `surge` grow with it)."""
-    units = tuple(Unit(i, side, spec, tuple(pos), spec.hp, spirit=float(spec.hp))
+    units = tuple(Unit(i, side, spec, tuple(pos), spec.hp, spirit=float(spec.hp), shield=spec.shield)
                   for i, (spec, side, pos) in enumerate(placements))
     if focus:
         units = tuple(replace(u, focus=focus.get(u.id)) for u in units)
@@ -237,6 +261,8 @@ def free(b, cell):
 
 
 def can_use(b, user, ability, target):
+    if ability.stance == "defense" and (user.stance == "defense" or not user.shield):
+        return False                     # already raised, or nothing left to raise
     if ability.target == "self":
         return target.id == user.id
     if target.side == user.side or dist(user.pos, target.pos) > ability.range:
@@ -302,6 +328,8 @@ def step(b, action, check=True):
         if b.rules.opportunity:
             for e in sorted(b.units, key=lambda e: e.id):
                 melee = [a for a in e.spec.abilities if a.plain_melee]
+                if e.spec.shield and e.stance != "attack":
+                    melee = []
                 if (e.side != u.side and e.reaction and melee and b.unit(u.id)
                         and dist(e.pos, old) == 1 and dist(e.pos, new) > 1):
                     a = max(melee, key=lambda a: a.total)
@@ -313,7 +341,7 @@ def step(b, action, check=True):
     elif kind == "use":
         a = u.spec.ability(action[1])
         t = b.unit(action[2])
-        factor = damage_factor(b, u, a, t)
+        factor = damage_factor(b, u, a, t) * stance_factor(u, a)
         b = replace(b, acted=True)
         events.append(("used", u.id, a.name, t.id))
         if t.id != u.id:
@@ -321,6 +349,17 @@ def step(b, action, check=True):
         if a.guard:
             b = _set(b, u.id, guarded=True)
             events.append(("guarded", u.id))
+        stance = a.stance or ("attack" if u.spec.shield and a.damage else None)
+        if stance and stance != u.stance:
+            b = _set(b, u.id, stance=stance)
+            if stance == "attack":                  # switching stances makes the shield whole
+                b = _set(b, u.id, shield=u.spec.shield)
+            events.append(("stance", u.id, stance))
+        if a.taunt:
+            for e in sorted(b.units, key=lambda e: e.id):
+                if e.side != u.side and dist(e.pos, u.pos) <= a.taunt:
+                    b = _set(b, e.id, focus=u.id, facing=facing_to(e.pos, u.pos))
+                    events.append(("turned", e.id, u.id))
         if a.delay:
             b = _set(b, u.id, casting=(a.name, t.pos))
             events.append(("cast", u.id, a.name, t.pos))
@@ -359,6 +398,14 @@ def _hit(b, attacker_id, target, ability, events, how, factor=1.0):
     dmg = int(strength(b, ability) * factor)
     if target.guarded:
         dmg -= dmg // 2
+    if target.stance == "defense" and dmg > 0:
+        soaked = min(dmg, target.shield)
+        dmg -= soaked
+        left = target.shield - soaked
+        b = _set(b, target.id, shield=left, stance="defense" if left else None)
+        events.append(("blocked", target.id, soaked))
+        if not left:
+            events.append(("broken", target.id))
     hp = target.hp - dmg
     events.append((how, attacker_id, ability.name, target.id, dmg))
     if hp > 0:

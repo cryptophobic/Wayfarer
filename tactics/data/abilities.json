@@ -28,10 +28,16 @@
   },
   "challenge": {
     "name": {"uk": "виклик", "en": "challenge"},
-    "about": "The target turns to the knight; the knight takes half damage until its next turn.",
-    "range": 3,
-    "turns": true,
-    "guard": true
+    "about": "The knight takes the attack stance (no shield) and every enemy within 2 turns to him.",
+    "target": "self",
+    "stance": "attack",
+    "taunt": 2
+  },
+  "block": {
+    "name": {"uk": "блок", "en": "block"},
+    "about": "The defense stance: the shield soaks up damage until it is empty; taking the attack stance makes it whole again.",
+    "target": "self",
+    "stance": "defense"
   },
   "defend": {
     "name": {"uk": "захист", "en": "defend"},

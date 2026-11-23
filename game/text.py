@@ -381,6 +381,8 @@ class BattleText:
     action_used, action_free = "action used", "action ready"
     guarded = "guarded"
     casting = "casting: {}"
+    shield = "Shield"
+    stances = {None: "no stance", "defense": "defense stance", "attack": "attack stance"}
     power = "strength of the place: {}"
     thinking = "planning..."
     your_turn = "your turn"
@@ -435,6 +437,12 @@ class BattleText:
             bits.append("half damage till your turn")
         if a.calm:
             bits.append(f"spirit -{a.calm} x its fear, only if it looks at you")
+        if a.stance == "defense":
+            bits.append("defense stance: the shield soaks up damage till it breaks")
+        if a.stance == "attack":
+            bits.append("attack stance: full blows and blows as they leave; the shield is whole again")
+        if a.taunt:
+            bits.append(f"every enemy within {a.taunt} turns to you")
         return ", ".join(bits)
 
     def event(self, e, who, word):
@@ -461,6 +469,12 @@ class BattleText:
             return f"{who(e[1])}: {word(e[2])} lands"
         if k == "interrupted":
             return f"{who(e[1])} is hit and loses the spell"
+        if k == "stance":
+            return f"{who(e[1])}: {self.stances[e[2]]}"
+        if k == "blocked":
+            return f"{who(e[1])}: the shield takes {e[2]}"
+        if k == "broken":
+            return f"{who(e[1])}: the shield breaks"
         return None
 
 
@@ -472,6 +486,8 @@ class UkrainianBattle(BattleText):
     action_used, action_free = "дію використано", "дія доступна"
     guarded = "у захисті"
     casting = "кастує: {}"
+    shield = "Щит"
+    stances = {None: "без стійки", "defense": "оборонна стійка", "attack": "атакуюча стійка"}
     power = "сила місця: {}"
     thinking = "думає..."
     your_turn = "твій хід"
@@ -526,6 +542,12 @@ class UkrainianBattle(BattleText):
             bits.append("пів шкоди до свого ходу")
         if a.calm:
             bits.append(f"дух -{a.calm} × його страх, лише коли дивиться на тебе")
+        if a.stance == "defense":
+            bits.append("оборонна стійка: щит тримає шкоду, доки не проб'ють")
+        if a.stance == "attack":
+            bits.append("атакуюча стійка: повні удари й навздогін; щит знову цілий")
+        if a.taunt:
+            bits.append(f"усі вороги в межах {a.taunt} повертаються до тебе")
         return ", ".join(bits)
 
     def event(self, e, who, word):
@@ -552,6 +574,12 @@ class UkrainianBattle(BattleText):
             return f"{who(e[1])}: {word(e[2])} спрацьовує"
         if k == "interrupted":
             return f"{who(e[1])}: удар збиває закляття"
+        if k == "stance":
+            return f"{who(e[1])}: {self.stances[e[2]]}"
+        if k == "blocked":
+            return f"{who(e[1])}: щит тримає {e[2]}"
+        if k == "broken":
+            return f"{who(e[1])}: щит пробито"
         return None
 
 

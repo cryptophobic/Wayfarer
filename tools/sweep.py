@@ -48,17 +48,18 @@ from tactics.script import SCRIPTS  # noqa: E402
 
 SCENARIOS = {    # what the goals check per scenario: hero abilities, how B groups configs, spared wins
     "knight_rogue_vs_troll": dict(
-        abilities=(("knight", "sword"), ("knight", "challenge"), ("rogue", "backstab"),
-                   ("rogue", "dagger"), ("rogue", "bow")),
+        abilities=(("knight", "sword"), ("knight", "challenge"), ("knight", "block"),
+                   ("rogue", "backstab"), ("rogue", "dagger"), ("rogue", "bow")),
         group=("troll.script", "troll.initiative"), spared=None),
     "monk_knight_vs_brigands": dict(
         abilities=(("monk", "calm"), ("monk", "beckon"), ("knight", "sword"), ("knight", "challenge")),
         group=("brigand.script", "brigand.fear"), spared=(0.30, 0.70)),
-    # a random encounter (design_notes.md §15): easier and shorter than a key fight
+    # a random encounter (design_notes.md §15): easier and shorter than a key fight; no challenge
+    # in the goals, wolves don't care whom they look at (finding 19)
     "knight_mage_vs_wolves": dict(
-        abilities=(("knight", "sword"), ("knight", "challenge"), ("mage", "fire_wave"),
+        abilities=(("knight", "sword"), ("knight", "block"), ("mage", "fire_wave"),
                    ("mage", "lightning")),
-        group=("wolf.script", "place.power"), spared=None,
+        group=("place.enemies", "wolf.script", "place.power"), spared=None,
         goals={"win": (0.90, 0.98), "rounds": (3.0, 6.0), "costly": (0.05, 0.25)}),
 }
 PRESETS = {
@@ -106,6 +107,34 @@ PRESETS["mage"] = dict(scenario="knight_mage_vs_wolves",
                              "bite.damage": [1, 2],
                              "mage.hp": [3, 4, 5]},
                        n=(20, 20, 20), b_max=400, c_max=40)
+# finding 19: the knight alone can't hold three wolves; try two (2x2), a tougher knight, fear that
+# breaks the pack later
+PRESETS["mage2"] = dict(scenario="knight_mage_vs_wolves",
+                        grid={"place.enemies": [2, 3],
+                              "knight.hp": [6, 8],
+                              "wolf.fear": [0.5, 1.0],
+                              "place.power": [0, 1, 2],
+                              "wolf.hp": [4, 6, 8],
+                              "wolf.script": ["nearest", "weakest", "finisher"],
+                              "bite.damage": [1, 2]},
+                        n=(20, 20, 20), b_max=400, c_max=40)
+# stances (RULES_HISTORY.md §13): Gart's shield against the pack, around the best of mage2
+PRESETS["stance"] = dict(scenario="knight_mage_vs_wolves",
+                         grid={"knight.shield": [2, 3, 4],
+                               "place.enemies": [2, 3],
+                               "wolf.fear": [0.5, 1.0],
+                               "place.power": [0, 1, 2],
+                               "wolf.hp": [6, 8],
+                               "wolf.script": ["nearest", "weakest"],
+                               "bite.damage": [1, 2]},
+                         n=(20, 20, 20), b_max=400, c_max=40)
+# the challenge no longer halves damage: the troll fight again, with the shield
+PRESETS["stance_troll"] = dict(scenario="knight_rogue_vs_troll",
+                               grid={"knight.shield": [2, 3, 4],
+                                     "troll.hp": [20, 23, 26],
+                                     "club.damage": [1, 2],
+                                     "troll.script": ["finisher", "brute"]},
+                               n=(20, 20, 20), b_max=400, c_max=40)
 PRESETS["mage_smoke"] = dict(scenario="knight_mage_vs_wolves",
                              grid={"place.power": [0, 2], "wolf.fear": [0.0, 2.0]},
                              n=(4, 2, 2), b_max=4, c_max=2)
@@ -130,13 +159,16 @@ _BASE = None
 
 def configure(base, params):
     """A Config with the overrides applied: 'unit.field' for units, 'ability.field' for abilities,
-    'place.power' for the strength of the place in every scenario."""
+    'place.power' for the strength of the place and 'place.enemies' for how many of the listed
+    enemies take part (the first N), in every scenario."""
     abilities, units = dict(base.abilities), {k: dict(v) for k, v in base.units.items()}
     scenarios = base.scenarios
     for key, value in params.items():
         name, field = key.split(".")
         if key == "place.power":
             scenarios = {k: {**s, "power": value} for k, s in scenarios.items()}
+        elif key == "place.enemies":
+            scenarios = {k: {**s, "enemies": s["enemies"][:value]} for k, s in scenarios.items()}
         elif name in abilities:
             abilities[name] = replace(abilities[name], **{field: value})
         elif name in units:

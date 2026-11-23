@@ -76,12 +76,17 @@ def evaluate(b, side=0, aggression=1.0, mercy=0.0):
     theirs = [u for u in b.units if u.side != side]
     due = pending(b)
     for u in mine:
-        score += 150 + 100 * max(0, u.hp - due.get(u.id, 0)) / u.spec.hp
+        score += 150 + 100 * max(0, u.hp + _shield(u) - due.get(u.id, 0)) / u.spec.hp
         score -= aggression * min(max(abs(u.pos[0] - e.pos[0]), abs(u.pos[1] - e.pos[1]))
                                   for e in theirs)
     for e in theirs:
-        score -= 150 + 300 * max(0, standing(e) - due.get(e.id, 0)) / e.spec.hp
+        score -= 150 + 300 * max(0, standing(e) + _shield(e) - due.get(e.id, 0)) / e.spec.hp
     return score
+
+
+def _shield(u):
+    """A raised shield counts as health; one kept in store, as half of that."""
+    return u.shield if u.stance == "defense" else u.shield / 2
 
 
 LANDS = 0.6                              # how likely a cast spell is counted to land

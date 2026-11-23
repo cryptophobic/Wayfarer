@@ -28,7 +28,7 @@ import pygame
 from tactics.agents import Planner, scripted_action
 from tactics.mcts import MCTS
 from tactics.config import build, load
-from tactics.core import DIRS, damage_factor, dist, free, legal, rear, step, strength
+from tactics.core import DIRS, damage_factor, dist, free, legal, rear, stance_factor, step, strength
 
 from .text import BATTLE_LANGUAGES, DEFAULT
 
@@ -48,6 +48,7 @@ HP_C, MOVE_C, GUARD_C = (120, 200, 120), (140, 180, 240), (230, 196, 90)
 SPIRIT_C = (190, 150, 230)
 WARN = (240, 150, 120)
 CAST_C = (250, 130, 60)                            # where a delayed spell will land
+SHIELD_C, ATTACK_C = (150, 190, 255), (240, 90, 80)  # stances: defense (shield), attack
 BACK_C = (236, 200, 90)                            # an enemy's back: where a blow from behind lands
 
 ABILITY_BUTTONS = ("square", "triangle", "l2", "r2")
@@ -355,8 +356,10 @@ class BattleScreen:
         ab = u.spec.ability(a[1])
         t = self.b.unit(a[2])
         if ab.damage:
-            dmg = int(strength(self.b, ab) * damage_factor(self.b, u, ab, t))
+            dmg = int(strength(self.b, ab) * damage_factor(self.b, u, ab, t) * stance_factor(u, ab))
             dmg = (dmg - (dmg // 2 if t.guarded else 0)) * ab.hits
+            if t.stance == "defense":
+                dmg = max(0, dmg - t.shield)
             x, y = self.pos[t.id]
             _text(s, font, f"-{dmg}", (x, y - 44), WARN, center=True)
 
@@ -381,7 +384,14 @@ class BattleScreen:
             pygame.draw.circle(s, GUARD_C, (x + r - 2, y - r + 2), 7)
         if u.casting:
             pygame.draw.circle(s, CAST_C, (x - r + 2, y - r + 2), 7)
+        if u.stance == "defense":                    # a shield on the left, its strength below
+            pygame.draw.rect(s, SHIELD_C, (x - r - 10, y - 8, 8, 16), border_radius=3)
+        elif u.stance == "attack":
+            pygame.draw.polygon(s, ATTACK_C, [(x - r - 12, y), (x - r - 4, y - 7), (x - r - 4, y + 7)])
         _bar(s, (x - r, y + r + 2, 2 * r, 5), u.hp / u.spec.hp, HP_C)
+        if u.spec.shield:                            # the shield's store; bright when raised
+            _bar(s, (x - r, y - r - 8, 2 * r, 4), u.shield / u.spec.shield,
+                 SHIELD_C if u.stance == "defense" else DIM)
         if u.spec.fear:                              # spirit under health, for those who can break
             _bar(s, (x - r, y + r + 8, 2 * r, 4), u.spirit / u.spec.hp, SPIRIT_C)
 
@@ -423,6 +433,8 @@ class BattleScreen:
         gauges = [(t.hp, u.hp, u.spec.hp, HP_C)]
         if u.spec.fear:
             gauges.append((t.spirit, round(u.spirit, 1), u.spec.hp, SPIRIT_C))
+        if u.spec.shield:
+            gauges.append((t.shield, u.shield, u.spec.shield, SHIELD_C))
         for label, value, top, color in gauges + [(t.moves, b.mp, u.spec.move, MOVE_C)]:
             _text(s, small, label, (x, y), GREY)
             _bar(s, (x + 100, y + 4, 140, 8), min(1, value / top), color)
@@ -433,6 +445,8 @@ class BattleScreen:
             status += f", {t.guarded}"
         if u.casting:
             status += ", " + t.casting.format(self.word(u.casting[0]))
+        if u.spec.shield:
+            status += ", " + t.stances[u.stance]
         _text(s, small, status, (x, y), GUARD_C if u.guarded else GREY)
         y += 22
         if u.spec.knows:

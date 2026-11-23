@@ -4,7 +4,8 @@
     "hp": 6,
     "move": 3,
     "initiative": 10,
-    "abilities": ["sword", "challenge"]
+    "abilities": ["sword", "block", "challenge"],
+    "shield": 3
   },
   "rogue": {
     "name": {"uk": "Розбійник", "en": "Rogue"},

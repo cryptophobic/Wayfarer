@@ -12,8 +12,10 @@ from tactics.script import brute
 
 CFG = load()
 # The rules are tested on fixed numbers, so tuning the JSON (balance) doesn't break them.
-MECHANICS = {"knight": {"hp": 8}, "rogue": {}, "troll": {"hp": 16, "initiative": 8, "script": "brute"}}
+MECHANICS = {"knight": {"hp": 8, "shield": 0, "abilities": ["sword", "challenge"]}, "rogue": {}, "troll": {"hp": 16, "initiative": 8, "script": "brute"}}
 CFG.abilities["club"] = replace(CFG.abilities["club"], damage=2)
+# the old challenge (before stances): turn the target, half damage till your turn
+CFG.abilities["challenge"] = Ability("challenge", range=3, turns=True, guard=True)
 KNIGHT, ROGUE, TROLL = (spec(CFG, k, o) for k, o in MECHANICS.items())
 
 
@@ -389,3 +391,72 @@ def test_a_wave_can_take_its_caster_with_it_and_the_battle_goes_on():
     b, _ = step(b, ("end",))                                 # the dummy stands still
     b, ev = step(b, ("end",))
     assert ("died", 0) in ev and b.active.spec.kind == "knight" and b.winner is None
+
+
+# --- stances: a shield that lasts the battle, blows from the attack stance --------------------------
+SWORD = Ability("sword", 2)
+BLOCK = Ability("block", target="self", stance="defense")
+TAUNT = Ability("challenge", target="self", stance="attack", taunt=2)
+GART = UnitSpec("knight", 8, 3, 10, (SWORD, BLOCK, TAUNT), shield=3)
+BITER = UnitSpec("biter", 20, 3, 1, (Ability("bite", 2),), script="nearest")
+
+
+def test_the_shield_soaks_damage_only_when_raised_and_breaking_it_leaves_no_stance():
+    b = battle((GART, 0, (5, 5)), (BITER, 1, (6, 5)))
+    assert b.unit(0).shield == 3 and b.unit(0).stance is None
+    b, ev = step(b, ("use", "block", 0))
+    assert b.unit(0).stance == "defense" and ("use", "block", 0) not in legal(b)
+    b, _ = step(b, ("end",))
+    b, ev = step(b, ("use", "bite", 0))                     # 2 into the shield
+    assert ("blocked", 0, 2) in ev and b.unit(0).hp == 8 and b.unit(0).shield == 1
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("end",))                                # the knight waits in defense
+    b, ev = step(b, ("use", "bite", 0))                     # 1 soaked, 1 gets through
+    assert ("broken", 0) in ev and b.unit(0).hp == 7
+    assert b.unit(0).stance is None and b.unit(0).shield == 0
+    b, _ = step(b, ("end",))
+    assert ("use", "block", 0) not in legal(b)               # nothing left to raise
+
+
+def test_a_blow_off_the_attack_stance_is_half_and_the_attack_stance_makes_the_shield_whole():
+    b = battle((GART, 0, (5, 5)), (BITER, 1, (6, 5)))
+    b = replace(b, units=tuple(replace(u, shield=0) if u.id == 0 else u for u in b.units))
+    b, ev = step(b, ("use", "sword", 1))
+    assert ("hit", 0, "sword", 1, 1) in ev and b.unit(0).stance == "attack"
+    assert b.unit(0).shield == 3                            # whole again on the switch
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("use", "bite", 0))                      # no shield up in attack
+    assert b.unit(0).hp == 6 and b.unit(0).shield == 3
+    b, _ = step(b, ("end",))
+    b, ev = step(b, ("use", "sword", 1))
+    assert ("hit", 0, "sword", 1, 2) in ev
+
+
+def test_opportunity_hits_only_from_the_attack_stance():
+    def leave(stance):
+        b = battle((BITER, 1, (5, 5)), (GART, 0, (6, 5)), focus={0: 1})
+        b = replace(b, units=tuple(replace(u, stance=stance) if u.id == 1 else u for u in b.units))
+        b, _ = step(b, ("end",))                            # the knight passes
+        b, _ = step(b, ("end",))
+        b = replace(b, queue=(0,) + tuple(i for i in b.queue if i != 0))   # now the biter moves
+        b, ev = step(b, ("move", "left"), check=False)
+        return [e for e in ev if e[0] == "opportunity"]
+    assert leave("attack") == [("opportunity", 1, "sword", 0, 2)]
+    assert leave("defense") == [] and leave(None) == []
+
+
+def test_the_challenge_turns_every_enemy_near_and_takes_the_attack_stance():
+    b = battle((GART, 0, (5, 5)), (BITER, 1, (7, 5)), (BITER, 1, (5, 7)), (BITER, 1, (9, 5)))
+    b, ev = step(b, ("use", "challenge", 0))
+    assert b.unit(0).stance == "attack"
+    assert [u.focus for u in b.units[1:]] == [0, 0, None]   # the third is 4 away
+
+
+def test_a_raised_shield_takes_a_friends_spell_too():
+    b = battle((MAGE, 0, (3, 5)), (GART, 0, (6, 5)), (DUMMY, 1, (7, 5)))
+    b = replace(b, units=tuple(replace(u, stance="defense") if u.id == 1 else u for u in b.units))
+    b, _ = step(b, ("use", "wave", 2))
+    for _ in range(3):                                      # mage, knight, dummy: the wave lands
+        b, _ = step(b, ("end",))
+    assert b.unit(2).hp == 7
+    assert b.unit(1).hp == 8 and b.unit(1).shield == 1      # the wave's 2 went into the shield
