@@ -139,7 +139,7 @@ def tactician(b):
                         return ("use", a.name, e.id)
             if a.taunt and any(e.side != u.side and dist(e.pos, u.pos) <= a.taunt
                                and e.focus not in (None, u.id) and b.unit(e.focus)
-                               and b.unit(e.focus).side == u.side and heeds(e, u) for e in b.units):
+                               and b.unit(e.focus).side == u.side and heeds(e) for e in b.units):
                 return ("use", a.name, u.id)
         options = [(a.total, -e.id, a, e) for e in b.units if e.side != u.side
                    for a in [_strongest_on(b, u, e)] if a]

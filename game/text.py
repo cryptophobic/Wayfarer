@@ -387,9 +387,13 @@ class BattleText:
     thinking = "planning..."
     your_turn = "your turn"
     replay_note, paused = "log {}/{}", " · paused"
+    groups = {"trick": "trick"}
+    group_notes = {"trick": "one at hand; a melee blow gives it back"}
+    trick_ready, trick_spent = "a trick at hand", "no trick"
     replay_help = "Log: Cross step · Circle pause · R1 to round's end · L1 take over"
     took_over = "You play from here"
     tape_end = "The log ends here: you play on"
+    tape_broken = "Action {}/{} no longer fits the rules: you play on from here"
     confirm, cancel = "confirm", "cancel"
     unavailable = "Nothing to use it on"
     no_action = "The action is already used this turn"
@@ -408,8 +412,8 @@ class BattleText:
     def ask_end(self):
         return "End the turn?"
 
-    def ask_dash(self, move, slips=False):
-        return f"Dash: +{move} moves instead of an action" + (", slipping past blows?" if slips else "?")
+    def ask_dash(self, move):
+        return f"Dash: +{move} moves instead of an action?"
 
     def ask_provoke(self, hits):
         return "Leave reach? " + ", ".join(f"{w} hits you for {d}" for w, d in hits)
@@ -427,7 +431,7 @@ class BattleText:
             bits.append("lands at your next turn, a blow on you breaks it")
         if a.range > 1:
             bits.append(f"range {a.range}")
-        if a.target == "self":
+        if a.target == "self" and not a.group:
             bits.append("on yourself")
         if a.requires == "unseen":
             bits.append("only if it looks away")
@@ -446,11 +450,13 @@ class BattleText:
         if a.stance == "attack":
             bits.append("attack stance: full blows and blows as they leave")
         if a.taunt:
-            bits.append(f"every enemy within {a.taunt} turns to you; one that looked away since "
-                        "won't, until you strike it")
+            bits.append(f"every open enemy within {a.taunt} turns to you, and is open no more")
+        if a.exposes:
+            bits.append("opens the one you strike to a challenge")
         if a.wait:
-            bits.append("move at the end of this round; only before doing anything, "
-                        "again after a melee blow")
+            bits.append("to the end of the round, before doing anything")
+        if a.slip:
+            bits.append("a dash with no blows as you leave")
         return ", ".join(bits)
 
     def event(self, e, who, word):
@@ -466,7 +472,7 @@ class BattleText:
         if k == "dashed":
             return f"{who(e[1])}: dash"
         if k == "unmoved":
-            return f"{who(e[1])} won't fall for {who(e[2])}'s challenge again"
+            return f"{who(e[1])} doesn't fall for the challenge"
         if k == "died":
             return f"{who(e[1])} falls"
         if k == "calmed":
@@ -502,9 +508,13 @@ class UkrainianBattle(BattleText):
     thinking = "думає..."
     your_turn = "твій хід"
     replay_note, paused = "лог {}/{}", " · пауза"
+    groups = {"trick": "хитрість"}
+    group_notes = {"trick": "одна; повертає удар зблизька"}
+    trick_ready, trick_spent = "хитрість є", "хитрості нема"
     replay_help = "Лог: Хрестик — крок · Коло — пауза · R1 — до кінця раунду · L1 — перехопити"
     took_over = "Далі граєш ти"
     tape_end = "Лог скінчився: далі граєш ти"
+    tape_broken = "Дія {}/{} вже не за правилами: далі граєш ти"
     confirm, cancel = "так", "скасувати"
     unavailable = "Нема на кого"
     no_action = "Дію в цьому ході вже використано"
@@ -523,8 +533,8 @@ class UkrainianBattle(BattleText):
     def ask_end(self):
         return "Закінчити хід?"
 
-    def ask_dash(self, move, slips=False):
-        return f"Ривок: +{move} руху замість дії" + (", вислизаючи з-під ударів?" if slips else "?")
+    def ask_dash(self, move):
+        return f"Ривок: +{move} руху замість дії?"
 
     def ask_provoke(self, hits):
         return "Вийти з досяжності? " + ", ".join(f"{w} вдарить на {d}" for w, d in hits)
@@ -542,7 +552,7 @@ class UkrainianBattle(BattleText):
             bits.append("спрацює на твоєму наступному ході, удар по тобі збиває")
         if a.range > 1:
             bits.append(f"дальність {a.range}")
-        if a.target == "self":
+        if a.target == "self" and not a.group:
             bits.append("на себе")
         if a.requires == "unseen":
             bits.append("коли не дивиться на тебе")
@@ -561,11 +571,14 @@ class UkrainianBattle(BattleText):
         if a.stance == "attack":
             bits.append("атакуюча стійка: повні удари й навздогін")
         if a.taunt:
-            bits.append(f"усі вороги в межах {a.taunt} повертаються до тебе; хто відвернувся "
-                        "після виклику, вдруге не поведеться, доки не вдариш")
+            bits.append(f"усі вразливі вороги в межах {a.taunt} повертаються до тебе "
+                        "й перестають бути вразливими")
+        if a.exposes:
+            bits.append("робить ціль вразливою до виклику")
         if a.wait:
-            bits.append("походиш наприкінці раунду; лише поки нічого не зробив, "
-                        "знову — після удару зблизька")
+            bits.append("у кінець раунду, поки нічого не зробив")
+        if a.slip:
+            bits.append("ривок без ударів навздогін")
         return ", ".join(bits)
 
     def event(self, e, who, word):
@@ -581,7 +594,7 @@ class UkrainianBattle(BattleText):
         if k == "dashed":
             return f"{who(e[1])}: ривок"
         if k == "unmoved":
-            return f"{who(e[1])} вдруге не ведеться на виклик: {who(e[2])}"
+            return f"{who(e[1])} не ведеться на виклик"
         if k == "died":
             return f"{who(e[1])} падає"
         if k == "calmed":

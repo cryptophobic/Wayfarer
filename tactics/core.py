@@ -29,12 +29,13 @@ or a dash (the move again). Abilities are data (tactics/data/abilities.json), ea
   and switch stances to be as good as new. Attack: full blows and opportunity hits. A blow from
   any other stance is half as strong (rounded down) and puts the unit in attack; with no attack
   stance, no opportunity hits;
-- taunt R: every enemy within R of the user turns its attention (and face) to it; one that was
-  challenged by this user before and has looked away since won't heed it again until the user
-  strikes it (`heeds`);
-- wait: given only before anything is done this turn: the user goes to the end of this round's
-  queue (back in its place next round); spent by waiting, back after a melee blow (`mends`).
-  A unit whose spec `slips` (the rogue) slips with its dash: no opportunity hits after it.
+- taunt R and exposes: every creature starts open to a challenge (`Unit.taunt_open`). A taunt
+  turns the attention (and face) of every open enemy within R to the user, and that enemy is open
+  no more. An ability that `exposes` (Gart's sword) opens the one it strikes again;
+- tricks (Rhen; one button on the screen, `group`): a unit has one trick at hand (`Unit.trick`),
+  spent by either, back after a melee blow (`mends`). wait: only before anything is done this
+  turn, the user goes to the end of this round's queue (back in its place next round). slip: a
+  dash (the action, + its move) with no opportunity hits for the rest of the turn.
 
 Spirit (design_notes.md §15): a second gauge next to health, full at the unit's HP. It falls by
 the unit's `fear` (its temperament: 0 never breaks and fights to the end, 1 as fast as health,
@@ -110,7 +111,10 @@ class Ability:
     surge: float = 0.0                   # extra damage per point of the battle's power
     stance: str | None = None            # "defense" | "attack": the user takes this stance
     taunt: int = 0                       # enemies within this of the user turn to it
-    wait: bool = False                   # the user gives its place: to the end of this round
+    exposes: bool = False                # a blow opens the target to a challenge again
+    wait: bool = False                   # trick: the user gives its place, to the end of this round
+    slip: bool = False                   # trick: a dash with no opportunity hits after it
+    group: str | None = None             # abilities that share one button on the screen ("trick")
 
     @property
     def total(self):
@@ -134,7 +138,6 @@ class UnitSpec:
     knows: tuple = ()                    # unit kinds whose weak spots it knows
     fear: float = 0.0                    # how fast its spirit falls; 0 = never breaks
     shield: int = 0                      # > 0: the unit has stances; damage its block soaks up
-    slips: bool = False                  # its dash is a slip: no opportunity hits after it
 
     def ability(self, name):
         return next(a for a in self.abilities if a.name == name)
@@ -163,9 +166,9 @@ class Unit:
     casting: tuple | None = None         # (ability name, cell): lands at its next turn
     stance: str | None = None            # "defense" | "attack" | None (units with a shield)
     shield: int = 0                      # what is left of the shield; soaks only in defense
-    wait_ready: bool = True              # may wait; spent by waiting, back after a melee blow
-    taunted_by: int | None = None        # who challenged it last; once it looks away, it won't
-                                         # heed that one again until struck by them
+    trick: bool = True                   # a trick (wait, slip) at hand; back after a melee blow
+    taunt_open: bool = True              # falls for a challenge; a challenge closes it, a blow
+                                         # of an ability that `exposes` (the sword) opens it again
 
 
 @dataclass(frozen=True)
@@ -182,7 +185,7 @@ class Battle:
     winner: int | None = None
     dead: tuple = ()                     # the side of every unit that died (not yielded)
     power: int = 0                       # the strength of the place, for abilities with surge
-    slip: bool = False                   # the active unit has slipped (dashed, with `slips`)
+    slip: bool = False                   # the active unit has slipped this turn
 
     def unit(self, uid):
         return next((u for u in self.units if u.id == uid), None)
@@ -200,7 +203,7 @@ OFF_STANCE = 0.5                         # a blow not from the attack stance
 
 
 def mends(ability):
-    """A melee blow: it makes the striker's shield whole and lets it wait again (RULES_HISTORY.md
+    """A melee blow: it makes the striker's shield whole and gives its trick back (RULES_HISTORY.md
     §13, §14): what a hero spends, fighting gives back."""
     return bool(ability.damage) and ability.range == 1 and not ability.area and not ability.delay
 
@@ -211,15 +214,14 @@ def _mend(b, uid, ability):
         return b
     if u.spec.shield and u.shield < u.spec.shield:
         b = _set(b, uid, shield=u.spec.shield)
-    if not u.wait_ready:
-        b = _set(b, uid, wait_ready=True)
+    if not u.trick:
+        b = _set(b, uid, trick=True)
     return b
 
 
-def heeds(enemy, user):
-    """Whether `enemy` turns to `user`'s challenge: not if it was challenged by them before and
-    has looked away since, until they strike it."""
-    return enemy.taunted_by != user.id or enemy.focus == user.id
+def heeds(enemy):
+    """Whether `enemy` falls for a challenge (RULES_HISTORY.md §14)."""
+    return enemy.taunt_open
 
 
 def stance_factor(user, ability):
@@ -296,9 +298,12 @@ def free(b, cell):
 
 
 def can_use(b, user, ability, target):
-    if ability.wait:                     # only before anything is done, once per melee blow
-        return (target.id == user.id and user.wait_ready and not b.acted
-                and b.mp == user.spec.move and len(b.queue) > 1)
+    if ability.wait or ability.slip:     # a trick: one at hand, back after a melee blow
+        if target.id != user.id or not user.trick or b.acted:
+            return False
+        if ability.wait:                 # only before anything is done, never as the last
+            return b.mp == user.spec.move and len(b.queue) > 1
+        return b.rules.dash
     if ability.stance == "defense" and (user.stance == "defense" or not user.shield):
         return False                     # already raised, or nothing left to raise
     if ability.target == "self":
@@ -375,15 +380,19 @@ def step(b, action, check=True):
                     b = _strike(b, e.id, u.id, a, events, "opportunity")
                     b = _mend(b, e.id, a)
     elif kind == "dash":
-        b = replace(b, mp=b.mp + u.spec.move, acted=True, slip=u.spec.slips)
+        b = replace(b, mp=b.mp + u.spec.move, acted=True)
         events.append(("dashed", u.id))
     elif kind == "use":
         a = u.spec.ability(action[1])
         t = b.unit(action[2])
         if a.wait:                                  # to the end of the queue; the turn starts later
             events.append(("used", u.id, a.name, u.id))
-            b = replace(_set(b, u.id, wait_ready=False), queue=b.queue[1:] + (u.id,))
+            b = replace(_set(b, u.id, trick=False), queue=b.queue[1:] + (u.id,))
             return _start_turn(b, events), events
+        if a.slip:                                  # a dash, and nobody hits him as he goes
+            events.append(("used", u.id, a.name, u.id))
+            b = replace(_set(b, u.id, trick=False), mp=b.mp + u.spec.move, acted=True, slip=True)
+            return b, events
         factor = damage_factor(b, u, a, t) * stance_factor(u, a)
         b = replace(b, acted=True)
         events.append(("used", u.id, a.name, t.id))
@@ -401,10 +410,10 @@ def step(b, action, check=True):
         if a.taunt:
             for e in sorted(b.units, key=lambda e: e.id):
                 if e.side != u.side and dist(e.pos, u.pos) <= a.taunt:
-                    if not heeds(e, u):
+                    if not heeds(e):
                         events.append(("unmoved", e.id, u.id))
                         continue
-                    b = _set(b, e.id, focus=u.id, facing=facing_to(e.pos, u.pos), taunted_by=u.id)
+                    b = _set(b, e.id, focus=u.id, facing=facing_to(e.pos, u.pos), taunt_open=False)
                     events.append(("turned", e.id, u.id))
         if a.delay:
             b = _set(b, u.id, casting=(a.name, t.pos))
@@ -433,8 +442,8 @@ def step(b, action, check=True):
 def _strike(b, attacker_id, target_id, ability, events, how, factor=1.0):
     """All the blows of one use, while the target still stands."""
     t = b.unit(target_id)
-    if t is not None and t.taunted_by == attacker_id:    # struck: it heeds their challenge again
-        b = _set(b, target_id, taunted_by=None)
+    if t is not None and ability.exposes and not t.taunt_open:   # the sword: open to a challenge
+        b = _set(b, target_id, taunt_open=True)
     for _ in range(ability.hits):
         t = b.unit(target_id)
         if t is None or b.winner is not None:

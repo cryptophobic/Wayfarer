@@ -2,12 +2,12 @@
 and tried without touching code (the battle screen reloads them with R / Options).
 
 abilities.json  name -> {name: {uk, en}, damage, range, target, requires, weak_spot, hits, turns,
-                         guard, calm, area, delay, surge, stance, taunt, wait, about}
+                         guard, calm, area, delay, surge, stance, taunt, exposes, wait, slip, group,
+                         about}
 units.json      name -> {name: {uk, en}, hp, move, initiative, abilities: [...], script,
                          knows: [unit kinds whose weak spots it knows], fear (how fast its
                          spirit falls, 0 = never breaks), shield (> 0: stances, what the block
-                         soaks up), slips (its dash is a slip: no opportunity hits after
-                         it), about}
+                         soaks up), about}
 scenarios.json  name -> {rules: {...}, board: {width, height, rocks: [min, max] | blocked: [[x, y]]},
                          power: the strength of the place (0 by default; spells with surge grow),
                          heroes: [entry], enemies: [entry], about}
@@ -26,7 +26,7 @@ from tactics.script import SCRIPTS
 DATA = Path(__file__).parent / "data"
 ABILITY_KEYS = {f.name for f in fields(Ability)} - {"name"} | {"name", "about"}
 UNIT_KEYS = {"name", "hp", "move", "initiative", "abilities", "script", "knows", "fear", "shield",
-             "slips", "about"}
+             "about"}
 ENTRY_KEYS = UNIT_KEYS - {"name", "about"} | {"unit", "at", "focus"}
 SCENARIO_KEYS = {"rules", "board", "power", "heroes", "enemies", "about"}
 BOARD_KEYS = {"width", "height", "rocks", "blocked"}

@@ -1,7 +1,8 @@
 {
   "sword": {
     "name": {"uk": "меч", "en": "sword"},
-    "damage": 2
+    "damage": 2,
+    "exposes": true
   },
   "club": {
     "name": {"uk": "дубина", "en": "club"},
@@ -28,16 +29,24 @@
   },
   "challenge": {
     "name": {"uk": "виклик", "en": "challenge"},
-    "about": "The knight takes the attack stance (the shield is down and not mended: only a melee blow mends it) and every enemy within 2 turns to him; one that has looked away since his last challenge won't heed him again until he strikes it.",
+    "about": "The knight takes the attack stance (the shield is down and not mended: only a melee blow mends it) and every enemy within 2 that is open to a challenge turns to him and is open no more; his sword opens them again.",
     "target": "self",
     "stance": "attack",
     "taunt": 2
   },
   "wait": {
     "name": {"uk": "вичікувати", "en": "wait"},
-    "about": "Rhen gives his place: he moves at the end of this round, and in his own place again the next. Only before doing anything this turn; again only after a melee blow (dagger, backstab).",
+    "about": "A trick: Rhen gives his place, he moves at the end of this round and in his own place again the next. Only before doing anything this turn.",
     "target": "self",
-    "wait": true
+    "wait": true,
+    "group": "trick"
+  },
+  "slip": {
+    "name": {"uk": "вислизнути", "en": "slip"},
+    "about": "A trick: a dash (the action, as many moves again), and nobody hits Rhen as he leaves for the rest of the turn.",
+    "target": "self",
+    "slip": true,
+    "group": "trick"
   },
   "block": {
     "name": {"uk": "блок", "en": "block"},

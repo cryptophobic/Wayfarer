@@ -493,8 +493,9 @@ def test_a_raised_shield_takes_a_friends_spell_too():
 # --- Rhen's wait and slip, the challenge that isn't heeded twice (RULES_HISTORY.md §14) -----------
 DAGGER = Ability("dagger", 1, hits=2)
 BOW = Ability("bow", 1, range=5)
-WAIT = Ability("wait", target="self", wait=True)
-REN = UnitSpec("rogue", 3, 5, 15, (DAGGER, BOW, WAIT), slips=True)
+WAIT = Ability("wait", target="self", wait=True, group="trick")
+SLIP = Ability("slip", target="self", slip=True, group="trick")
+REN = UnitSpec("rogue", 3, 5, 15, (DAGGER, BOW, WAIT, SLIP))
 
 
 def test_waiting_goes_to_the_end_of_this_round_and_back_to_its_place_the_next():
@@ -518,42 +519,55 @@ def test_waiting_only_before_anything_is_done_and_never_as_the_last_in_the_round
     assert ("use", "wait", 1) not in legal(b)
 
 
-def test_a_melee_blow_lets_him_wait_again_a_shot_does_not():
+def test_a_melee_blow_gives_the_trick_back_a_shot_does_not():
     def spent():
         b = battle((REN, 0, (5, 5)), (BITER, 1, (6, 5)))
-        return replace(b, units=tuple(replace(u, wait_ready=False) if u.id == 0 else u
+        return replace(b, units=tuple(replace(u, trick=False) if u.id == 0 else u
                                       for u in b.units))
     b, _ = step(spent(), ("use", "bow", 1))
-    assert not b.unit(0).wait_ready
+    assert not b.unit(0).trick
     b, _ = step(spent(), ("use", "dagger", 1))
-    assert b.unit(0).wait_ready
+    assert b.unit(0).trick
 
 
-def test_his_dash_is_a_slip_no_blows_as_he_leaves_after_it():
-    def leave(spec, dash):
-        b = battle((spec, 0, (5, 5)), (BITER, 1, (6, 5)))
-        if dash:
-            b, _ = step(b, ("dash",))
+def test_a_slip_is_a_dash_with_no_blows_as_he_leaves_and_spends_the_trick():
+    def leave(first):
+        b = battle((REN, 0, (5, 5)), (BITER, 1, (6, 5)))
+        if first:
+            b, _ = step(b, first)
         b, ev = step(b, ("move", "left"))
-        return [e for e in ev if e[0] == "opportunity"]
-    assert leave(REN, dash=True) == []
-    assert leave(REN, dash=False) != []                            # only after the dash
-    plain_dash = UnitSpec("rogue", 3, 5, 15, (DAGGER,))
-    assert leave(plain_dash, dash=True) != []                      # others just run
+        return b, [e for e in ev if e[0] == "opportunity"]
+    b, hits = leave(("use", "slip", 0))
+    assert hits == [] and b.mp == 9 and b.acted and not b.unit(0).trick
+    assert leave(("dash",))[1] != []                               # a plain dash: they hit
+    assert leave(None)[1] != []
 
 
-def test_a_challenged_enemy_that_looked_away_wont_heed_again_until_struck():
-    b = battle((GART, 0, (5, 5)), (BITER, 1, (6, 5)), (REN, 0, (8, 5)))
-    b = replace(b, queue=(0, 1, 2), mp=GART.move)                 # the knight first, for the test
+def test_one_trick_for_both_wait_and_slip():
+    b = battle((REN, 0, (1, 1)), (GART, 0, (1, 5)), (BITER, 1, (12, 8)))
+    b, _ = step(b, ("use", "wait", 0))
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("end",))
+    assert b.active.id == 0
+    assert ("use", "slip", 0) not in legal(b)                      # spent on the wait
+
+
+def test_a_challenge_closes_the_enemy_to_challenges_and_only_the_sword_opens_it_again():
+    sword = Ability("sword", 2, exposes=True)
+    gart = UnitSpec("knight", 8, 3, 10, (sword, BLOCK, TAUNT), shield=3)
+    b = battle((gart, 0, (5, 5)), (BITER, 1, (6, 5)), (REN, 0, (7, 5)))
+    assert b.unit(1).taunt_open                                     # everyone starts open
+    b = replace(b, queue=(0, 1, 2), mp=gart.move)                  # the knight first, for the test
     b, _ = step(b, ("use", "challenge", 0))
-    assert b.unit(1).focus == 0
+    assert b.unit(1).focus == 0 and not b.unit(1).taunt_open
     b = replace(b, units=tuple(replace(u, focus=2) if u.id == 1 else u for u in b.units))
     b = replace(b, acted=False)
     b, ev = step(b, ("use", "challenge", 0))
-    assert ("unmoved", 1, 0) in ev and b.unit(1).focus == 2      # it saw through him
-    b = replace(b, acted=False)
-    b, _ = step(b, ("use", "sword", 1))                           # struck: it listens again
-    b = replace(b, units=tuple(replace(u, focus=2) if u.id == 1 else u for u in b.units),
-                acted=False)
-    b, ev = step(b, ("use", "challenge", 0))
-    assert ("turned", 1, 0) in ev and b.unit(1).focus == 0
+    assert ("unmoved", 1, 0) in ev and b.unit(1).focus == 2       # closed
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("use", "dagger", 1))                           # Rhen's dagger doesn't open it
+    assert not b.unit(1).taunt_open
+    b = replace(b, queue=(0,) + tuple(i for i in b.queue if i != 0), acted=False, mp=gart.move)
+    b, _ = step(b, ("use", "sword", 1))                            # the sword does
+    assert b.unit(1).taunt_open

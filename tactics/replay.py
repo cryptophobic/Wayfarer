@@ -9,7 +9,9 @@ screen come with it too.
      "actions": [["move", "left"], ["use", "sword", 2], ...], "result": {"winner", "round"}}
 
 `record` / `save` write one, `load` reads it back as (config, scenario key, seed, actions, data),
-`play` steps through it with every action checked (a log that no longer fits the rules raises).
+`play` steps through it with every action checked (a log that no longer fits the rules raises;
+the screen then stops playing it back and hands the battle over). Fields dropped from the code
+since are left out, so an old log still opens.
 Written by the battle screen (runs/battles/) and the stall finder (runs/stalls/); played by
 `python -m game.battle --replay <file>`.
 """
@@ -18,7 +20,7 @@ import time
 from dataclasses import asdict
 from pathlib import Path
 
-from tactics.config import Config, build
+from tactics.config import UNIT_KEYS, Config, build
 from tactics.core import Ability, step
 
 VERSION = 1
@@ -50,9 +52,11 @@ def load(path):
     d = json.loads(Path(path).read_text(encoding="utf-8"))
     if d.get("version") != VERSION:
         raise ValueError(f"{path}: log version {d.get('version')}, this code reads {VERSION}")
-    abilities = {k: Ability(**{f: tuple(v) if isinstance(v, list) else v for f, v in a.items()})
-                 for k, a in d["abilities"].items()}
-    cfg = Config(abilities, d["units"], d["scenarios"], d.get("names", {}))
+    known = set(Ability.__dataclass_fields__)
+    abilities = {k: Ability(**{f: tuple(v) if isinstance(v, list) else v for f, v in a.items()
+                               if f in known}) for k, a in d["abilities"].items()}
+    units = {k: {f: v for f, v in u.items() if f in UNIT_KEYS} for k, u in d["units"].items()}
+    cfg = Config(abilities, units, d["scenarios"], d.get("names", {}))   # fields since dropped: off
     return cfg, d["scenario"], d["seed"], [tuple(a) for a in d["actions"]], d
 
 

@@ -67,6 +67,21 @@ SHIELD_C, ATTACK_C = (150, 190, 255), (240, 90, 80)  # stances: defense (shield)
 BACK_C = (236, 200, 90)                            # an enemy's back: where a blow from behind lands
 
 ABILITY_BUTTONS = ("square", "triangle", "l2", "r2")
+
+
+def slots(spec):
+    """The ability buttons: one per ability, but abilities of one `group` (Rhen's tricks) share
+    a button, and the target choice goes through them all: fewer buttons to learn."""
+    out = []
+    for a in spec.abilities:
+        key = a.group or a.name
+        for k, group in out:
+            if k == key:
+                group.append(a)
+                break
+        else:
+            out.append((key, [a]))
+    return out[:len(ABILITY_BUTTONS)]
 KEYS = {pygame.K_UP: "up", pygame.K_DOWN: "down", pygame.K_LEFT: "left", pygame.K_RIGHT: "right",
         pygame.K_a: "square", pygame.K_s: "triangle", pygame.K_d: "l2", pygame.K_f: "r2",
         pygame.K_RETURN: "cross", pygame.K_z: "cross", pygame.K_BACKSPACE: "circle",
@@ -176,8 +191,8 @@ class BattleScreen:
 
     def apply(self, actions):
         for a in actions:
-            self.actions.append(a)
             self.b, events = step(self.b, a)
+            self.actions.append(a)
             for e in events:
                 line = self.t.event(e, self.who, self.word)
                 if line:
@@ -206,7 +221,10 @@ class BattleScreen:
         while self.tape is not None and self.b.winner is None:
             if self.cursor >= len(self.tape):
                 return self.take_over(self.t.tape_end)
-            self.apply([self.tape[self.cursor]])
+            try:
+                self.apply([self.tape[self.cursor]])
+            except ValueError:                       # the rules changed since it was written
+                return self.take_over(self.t.tape_broken.format(self.cursor + 1, len(self.tape)))
             self.cursor += 1
             if not until_round_ends or self.b.round != r:
                 return
@@ -278,18 +296,18 @@ class BattleScreen:
                 self.apply([("move", button)])
         elif button in ABILITY_BUTTONS:
             k = ABILITY_BUTTONS.index(button)
-            if k >= len(u.spec.abilities):
+            if k >= len(slots(u.spec)):
                 return
             if b.acted:
                 return self.say(self.t.no_action)
-            name = u.spec.abilities[k].name
-            options = [a for a in legal(b) if a[0] == "use" and a[1] == name]
+            names = {a.name for a in slots(u.spec)[k][1]}   # a group: choose among them too
+            options = [a for a in legal(b) if a[0] == "use" and a[1] in names]
             if not options:
                 return self.say(self.t.unavailable)
             self.mode, self.target = "target", (options, 0, button)
         elif button == "l1":
             if ("dash",) in legal(b):
-                self.ask(self.t.ask_dash(u.spec.move, u.spec.slips), [("dash",)])
+                self.ask(self.t.ask_dash(u.spec.move), [("dash",)])
             else:
                 self.say(self.t.no_action)
         elif button == "r1":
@@ -501,6 +519,9 @@ class BattleScreen:
             pygame.draw.circle(s, GUARD_C, (x + r - 2, y - r + 2), 7)
         if u.casting:
             pygame.draw.circle(s, CAST_C, (x - r + 2, y - r + 2), 7)
+        if not u.taunt_open:                         # fell for a challenge: not again till the sword
+            pygame.draw.circle(s, DIM, (x - r + 2, y + r - 2), 6, 2)
+            pygame.draw.line(s, DIM, (x - r - 2, y + r + 2), (x - r + 6, y + r - 6), 2)
         if u.stance == "defense":                    # a shield on the left, its strength below
             pygame.draw.rect(s, SHIELD_C, (x - r - 10, y - 8, 8, 16), border_radius=3)
         elif u.stance == "attack":
@@ -566,6 +587,8 @@ class BattleScreen:
             status += ", " + t.casting.format(self.word(u.casting[0]))
         if u.spec.shield:
             status += ", " + t.stances[u.stance]
+        if any(a.group == "trick" for a in u.spec.abilities):
+            status += ", " + (t.trick_ready if u.trick else t.trick_spent)
         _text(s, small, status, (x, y), GUARD_C if u.guarded else GREY)
         y += 22
         if u.spec.knows:
@@ -573,14 +596,21 @@ class BattleScreen:
             _text(s, small, f"{t.knows}: {known}", (x, y), BACK_C)
             y += 22
         y += 8
-        for k, a in enumerate(u.spec.abilities[:4]):
-            ok = not b.acted and any(o[0] == "use" and o[1] == a.name for o in legal(b))
+        for k, (key, group) in enumerate(slots(u.spec)):
+            ok = not b.acted and any(o[0] == "use" and o[1] in {a.name for a in group}
+                                     for o in legal(b))
             _glyph(s, small, ABILITY_BUTTONS[k], (x + 10, y + 9))
-            _text(s, small, self.word(a.name), (x + 28, y), WHITE if ok else DIM)
+            single = len(group) == 1
+            _text(s, small, self.word(key) if single else t.groups.get(key, key), (x + 28, y),
+                  WHITE if ok else DIM)
             y += 20
-            for line in _wrap(small, t.describe(a, b.power), W - x - 42):
-                _text(s, small, line, (x + 28, y), GREY if ok else DIM)
-                y += 20
+            lines = [] if single else [t.group_notes.get(key, "")]
+            lines += [t.describe(a, b.power) if single else f"{self.word(a.name)}: {t.describe(a, b.power)}"
+                      for a in group]
+            for text in lines:
+                for line in _wrap(small, text, W - x - 42):
+                    _text(s, small, line, (x + 28, y), GREY if ok else DIM)
+                    y += 18
             y += 4
         y += 6
         if self.mode in ("confirm", "target") and self.human_turn():
