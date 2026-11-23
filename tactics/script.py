@@ -19,7 +19,7 @@ that feels good, then teach an enemy (RL) to behave like that depending on circu
 """
 from collections import deque
 
-from tactics.core import DIRS, can_use, dist, free
+from tactics.core import DIRS, can_use, dist, free, heeds
 
 STEPS = tuple(DIRS.values())
 
@@ -139,7 +139,7 @@ def tactician(b):
                         return ("use", a.name, e.id)
             if a.taunt and any(e.side != u.side and dist(e.pos, u.pos) <= a.taunt
                                and e.focus not in (None, u.id) and b.unit(e.focus)
-                               and b.unit(e.focus).side == u.side for e in b.units):
+                               and b.unit(e.focus).side == u.side and heeds(e, u) for e in b.units):
                 return ("use", a.name, u.id)
         options = [(a.total, -e.id, a, e) for e in b.units if e.side != u.side
                    for a in [_strongest_on(b, u, e)] if a]

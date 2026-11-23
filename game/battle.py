@@ -32,7 +32,7 @@ from collections import deque
 import pygame
 
 from game.icons import SIZE as ICON_SIZE, icon
-from tactics.agents import Planner, scripted_action
+from tactics.agents import ALL_GUESSES, Planner, endure, scripted_action
 from tactics.mcts import MCTS
 from tactics.config import apply_control, apply_params, build, load, load_arena, load_stats, parse_control
 from tactics.core import DIRS, damage_factor, dist, free, legal, rear, stance_factor, step, strength
@@ -75,11 +75,11 @@ AGENT_STEP = 0.25                                  # seconds between a planner's
 
 class BattleScreen:
     def __init__(self, scenario, seed=0, watch=False, ai=(), depth=1, lang=DEFAULT, mcts=0,
-                 arena=None, stats=None, control=""):
+                 arena=None, stats=None, control="", endure=False):
         self.t = BATTLE_LANGUAGES[lang]()
         self.scenario, self.watch, self.ai = scenario, watch, set(ai)
         self.arena, self.stats, self.control = arena, stats, control
-        self.depth, self.mcts = depth, mcts
+        self.depth, self.mcts, self.endure = depth, mcts, endure
         self.cfg = self.configure()
         self.new(seed)
 
@@ -101,8 +101,12 @@ class BattleScreen:
 
     def planner(self, side):
         if side not in self.planners:
-            self.planners[side] = (MCTS(self.mcts, seed=self.seed, side=side) if self.mcts
-                                   else Planner(self.depth, side=side))
+            if self.mcts:
+                self.planners[side] = MCTS(self.mcts, seed=self.seed, side=side)
+            elif self.endure:                        # the stall finder (tools/stalls.py)
+                self.planners[side] = Planner(self.depth, side=side, value=endure, guesses=ALL_GUESSES)
+            else:
+                self.planners[side] = Planner(self.depth, side=side)
         return self.planners[side]
 
     def new(self, seed):
@@ -216,7 +220,7 @@ class BattleScreen:
             self.mode, self.target = "target", (options, 0, button)
         elif button == "l1":
             if ("dash",) in legal(b):
-                self.ask(self.t.ask_dash(u.spec.move), [("dash",)])
+                self.ask(self.t.ask_dash(u.spec.move, u.spec.slips), [("dash",)])
             else:
                 self.say(self.t.no_action)
         elif button == "r1":
@@ -303,7 +307,7 @@ class BattleScreen:
                 n = (c[0] + dx, c[1] + dy)
                 if not free(b, n):
                     continue
-                left = len(self.threats(c) - self.threats(n)) if b.rules.opportunity else 0
+                left = len(self.threats(c) - self.threats(n)) if b.rules.opportunity and not b.slip else 0
                 h = hits + left
                 if h < best.get(n, 99):
                     best[n] = h
@@ -600,6 +604,8 @@ def main():
     ap.add_argument("--arena", help="a demo arena from tactics/demo/arenas/ instead of --scenario")
     ap.add_argument("--stats", help="a stat preset from tactics/demo/stats/ (an arena's own by default)")
     ap.add_argument("--control", default="", help="who plays whom: troll=human,rogue=agent,heroes=agent")
+    ap.add_argument("--endure", action="store_true",
+                    help="agents play like the stall finder: staying alive is all that counts")
     ap.add_argument("--lang", default=DEFAULT)
     ap.add_argument("--shot", help="save a screenshot after --keys and exit (headless)")
     ap.add_argument("--keys", default="", help="buttons to press first, e.g. right,square,cross")
@@ -612,7 +618,8 @@ def main():
     pygame.display.set_caption("Wayfarer: battle")
     fonts = (pygame.font.Font(None, 40), pygame.font.Font(None, 30), pygame.font.Font(None, 24))
     game = BattleScreen(args.scenario, args.seed, args.watch, filter(None, args.ai.split(",")),
-                        args.depth, args.lang, args.mcts, args.arena, args.stats, args.control)
+                        args.depth, args.lang, args.mcts, args.arena, args.stats, args.control,
+                        args.endure)
 
     if args.shot:
         game.update(0, instant=True)

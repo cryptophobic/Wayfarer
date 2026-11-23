@@ -28,10 +28,16 @@
   },
   "challenge": {
     "name": {"uk": "виклик", "en": "challenge"},
-    "about": "The knight takes the attack stance (the shield is down and not mended: only a melee blow mends it) and every enemy within 2 turns to him.",
+    "about": "The knight takes the attack stance (the shield is down and not mended: only a melee blow mends it) and every enemy within 2 turns to him; one that has looked away since his last challenge won't heed him again until he strikes it.",
     "target": "self",
     "stance": "attack",
     "taunt": 2
+  },
+  "wait": {
+    "name": {"uk": "вичікувати", "en": "wait"},
+    "about": "Rhen gives his place: he moves at the end of this round, and in his own place again the next. Only before doing anything this turn; again only after a melee blow (dagger, backstab).",
+    "target": "self",
+    "wait": true
   },
   "block": {
     "name": {"uk": "блок", "en": "block"},

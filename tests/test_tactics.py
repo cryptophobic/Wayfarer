@@ -488,3 +488,72 @@ def test_a_raised_shield_takes_a_friends_spell_too():
         b, _ = step(b, ("end",))
     assert b.unit(2).hp == 7
     assert b.unit(1).hp == 8 and b.unit(1).shield == 1      # the wave's 2 went into the shield
+
+
+# --- Rhen's wait and slip, the challenge that isn't heeded twice (RULES_HISTORY.md §14) -----------
+DAGGER = Ability("dagger", 1, hits=2)
+BOW = Ability("bow", 1, range=5)
+WAIT = Ability("wait", target="self", wait=True)
+REN = UnitSpec("rogue", 3, 5, 15, (DAGGER, BOW, WAIT), slips=True)
+
+
+def test_waiting_goes_to_the_end_of_this_round_and_back_to_its_place_the_next():
+    b = battle((REN, 0, (1, 1)), (GART, 0, (1, 5)), (BITER, 1, (12, 8)))
+    b, ev = step(b, ("use", "wait", 0))
+    assert b.active.id == 1 and b.queue == (1, 2, 0) and ("used", 0, "wait", 0) in ev
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("end",))
+    assert b.active.id == 0 and b.mp == 5 and b.round == 1        # his turn, whole, at the end
+    assert ("use", "wait", 0) not in legal(b)                      # spent: no blow since
+    b, _ = step(b, ("end",))
+    assert b.round == 2 and b.active.id == 0                       # first again
+
+
+def test_waiting_only_before_anything_is_done_and_never_as_the_last_in_the_round():
+    b = battle((REN, 0, (1, 1)), (BITER, 1, (12, 8)))
+    b, _ = step(b, ("move", "right"))
+    assert ("use", "wait", 0) not in legal(b)
+    b = battle((BITER, 1, (12, 8)), (REN, 0, (1, 1)))
+    b = replace(b, queue=(1,))                                     # the last one left this round
+    assert ("use", "wait", 1) not in legal(b)
+
+
+def test_a_melee_blow_lets_him_wait_again_a_shot_does_not():
+    def spent():
+        b = battle((REN, 0, (5, 5)), (BITER, 1, (6, 5)))
+        return replace(b, units=tuple(replace(u, wait_ready=False) if u.id == 0 else u
+                                      for u in b.units))
+    b, _ = step(spent(), ("use", "bow", 1))
+    assert not b.unit(0).wait_ready
+    b, _ = step(spent(), ("use", "dagger", 1))
+    assert b.unit(0).wait_ready
+
+
+def test_his_dash_is_a_slip_no_blows_as_he_leaves_after_it():
+    def leave(spec, dash):
+        b = battle((spec, 0, (5, 5)), (BITER, 1, (6, 5)))
+        if dash:
+            b, _ = step(b, ("dash",))
+        b, ev = step(b, ("move", "left"))
+        return [e for e in ev if e[0] == "opportunity"]
+    assert leave(REN, dash=True) == []
+    assert leave(REN, dash=False) != []                            # only after the dash
+    plain_dash = UnitSpec("rogue", 3, 5, 15, (DAGGER,))
+    assert leave(plain_dash, dash=True) != []                      # others just run
+
+
+def test_a_challenged_enemy_that_looked_away_wont_heed_again_until_struck():
+    b = battle((GART, 0, (5, 5)), (BITER, 1, (6, 5)), (REN, 0, (8, 5)))
+    b = replace(b, queue=(0, 1, 2), mp=GART.move)                 # the knight first, for the test
+    b, _ = step(b, ("use", "challenge", 0))
+    assert b.unit(1).focus == 0
+    b = replace(b, units=tuple(replace(u, focus=2) if u.id == 1 else u for u in b.units))
+    b = replace(b, acted=False)
+    b, ev = step(b, ("use", "challenge", 0))
+    assert ("unmoved", 1, 0) in ev and b.unit(1).focus == 2      # it saw through him
+    b = replace(b, acted=False)
+    b, _ = step(b, ("use", "sword", 1))                           # struck: it listens again
+    b = replace(b, units=tuple(replace(u, focus=2) if u.id == 1 else u for u in b.units),
+                acted=False)
+    b, ev = step(b, ("use", "challenge", 0))
+    assert ("turned", 1, 0) in ev and b.unit(1).focus == 0

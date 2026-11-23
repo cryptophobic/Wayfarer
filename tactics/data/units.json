@@ -12,7 +12,8 @@
     "hp": 3,
     "move": 5,
     "initiative": 15,
-    "abilities": ["bow", "backstab", "dagger"]
+    "abilities": ["bow", "backstab", "dagger", "wait"],
+    "slips": true
   },
   "troll": {
     "name": {"uk": "Троль", "en": "Troll"},

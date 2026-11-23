@@ -94,6 +94,25 @@ def evaluate(b, side=0, aggression=1.0, mercy=0.0):
     return score
 
 
+ALL_GUESSES = ("brute", "steady", "finisher", "nearest", "weakest")   # every script a planner may guess
+
+
+def endure(b, side=0, aggression=0.0, mercy=0.0):
+    """The stall finder's view: staying on its feet is all that counts; a win still beats
+    anything, harm done to the foe is a small tie-break. A player who plays like this and can't
+    be beaten, but doesn't win either, has found a stall (tools/stalls.py)."""
+    if b.winner is not None:
+        return 10000 if b.winner == side else -10000
+    due = pending(b)
+    score = 0.0
+    for u in b.units:
+        if u.side == side:
+            score += 1000 + 300 * max(0, u.hp + _shield(u) - due.get(u.id, 0)) / u.spec.hp
+        else:
+            score -= 30 * max(0, standing(u) - due.get(u.id, 0)) / u.spec.hp
+    return score
+
+
 def _shield(u):
     """A raised shield counts as health; one kept in store, as half of that."""
     return u.shield if u.stance == "defense" else u.shield / 2
@@ -141,8 +160,9 @@ class Belief:
 
 class Planner:
     def __init__(self, depth=1, width=5, side=0, aggression=1.0, guesses=None, blend=0.5,
-                 learn=True, mercy=0.0):
+                 learn=True, mercy=0.0, value=None):
         self.depth, self.width, self.side, self.aggression = depth, width, side, aggression
+        self.value = value or evaluate              # endure: the stall finder
         self.mercy = mercy
         self.blend = blend
         self.belief = Belief(guesses) if guesses else None
@@ -180,7 +200,7 @@ class Planner:
         return max(self._value(n, depth - 1, guess) for n in nexts[:self.width])
 
     def _eval(self, b):
-        return evaluate(b, self.side, self.aggression, self.mercy)
+        return self.value(b, self.side, self.aggression, self.mercy)
 
 
 def play_battle(b, planner, max_rounds=40):

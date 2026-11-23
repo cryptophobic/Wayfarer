@@ -404,8 +404,8 @@ class BattleText:
     def ask_end(self):
         return "End the turn?"
 
-    def ask_dash(self, move):
-        return f"Dash: +{move} moves instead of an action?"
+    def ask_dash(self, move, slips=False):
+        return f"Dash: +{move} moves instead of an action" + (", slipping past blows?" if slips else "?")
 
     def ask_provoke(self, hits):
         return "Leave reach? " + ", ".join(f"{w} hits you for {d}" for w, d in hits)
@@ -442,7 +442,11 @@ class BattleText:
         if a.stance == "attack":
             bits.append("attack stance: full blows and blows as they leave")
         if a.taunt:
-            bits.append(f"every enemy within {a.taunt} turns to you")
+            bits.append(f"every enemy within {a.taunt} turns to you; one that looked away since "
+                        "won't, until you strike it")
+        if a.wait:
+            bits.append("move at the end of this round; only before doing anything, "
+                        "again after a melee blow")
         return ", ".join(bits)
 
     def event(self, e, who, word):
@@ -457,6 +461,8 @@ class BattleText:
             return f"{who(e[1])} now looks at {who(e[2])}"
         if k == "dashed":
             return f"{who(e[1])}: dash"
+        if k == "unmoved":
+            return f"{who(e[1])} won't fall for {who(e[2])}'s challenge again"
         if k == "died":
             return f"{who(e[1])} falls"
         if k == "calmed":
@@ -509,8 +515,8 @@ class UkrainianBattle(BattleText):
     def ask_end(self):
         return "Закінчити хід?"
 
-    def ask_dash(self, move):
-        return f"Ривок: +{move} руху замість дії?"
+    def ask_dash(self, move, slips=False):
+        return f"Ривок: +{move} руху замість дії" + (", вислизаючи з-під ударів?" if slips else "?")
 
     def ask_provoke(self, hits):
         return "Вийти з досяжності? " + ", ".join(f"{w} вдарить на {d}" for w, d in hits)
@@ -547,7 +553,11 @@ class UkrainianBattle(BattleText):
         if a.stance == "attack":
             bits.append("атакуюча стійка: повні удари й навздогін")
         if a.taunt:
-            bits.append(f"усі вороги в межах {a.taunt} повертаються до тебе")
+            bits.append(f"усі вороги в межах {a.taunt} повертаються до тебе; хто відвернувся "
+                        "після виклику, вдруге не поведеться, доки не вдариш")
+        if a.wait:
+            bits.append("походиш наприкінці раунду; лише поки нічого не зробив, "
+                        "знову — після удару зблизька")
         return ", ".join(bits)
 
     def event(self, e, who, word):
@@ -562,6 +572,8 @@ class UkrainianBattle(BattleText):
             return f"{who(e[1])}: увага » {who(e[2])}"
         if k == "dashed":
             return f"{who(e[1])}: ривок"
+        if k == "unmoved":
+            return f"{who(e[1])} вдруге не ведеться на виклик: {who(e[2])}"
         if k == "died":
             return f"{who(e[1])} падає"
         if k == "calmed":
