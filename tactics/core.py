@@ -32,6 +32,8 @@ or a dash (the move again). Abilities are data (tactics/data/abilities.json), ea
 - taunt R and exposes: every creature starts open to a challenge (`Unit.taunt_open`). A taunt
   turns the attention (and face) of every open enemy within R to the user, and that enemy is open
   no more. An ability that `exposes` (Gart's sword) opens the one it strikes again;
+- rally N (morale; the challenge can carry it, off in the data for now): allies within
+  `rally_range` of the user get +N Initiative for the next round's order;
 - tricks (Rhen; one button on the screen, `group`): a unit has one trick at hand (`Unit.trick`),
   spent by either, back after a melee blow (`mends`). wait: only before anything is done this
   turn, the user goes to the end of this round's queue (back in its place next round). slip: a
@@ -112,6 +114,8 @@ class Ability:
     stance: str | None = None            # "defense" | "attack": the user takes this stance
     taunt: int = 0                       # enemies within this of the user turn to it
     exposes: bool = False                # a blow opens the target to a challenge again
+    rally: int = 0                       # allies within rally_range: + this Initiative next round
+    rally_range: int = 2
     wait: bool = False                   # trick: the user gives its place, to the end of this round
     slip: bool = False                   # trick: a dash with no opportunity hits after it
     group: str | None = None             # abilities that share one button on the screen ("trick")
@@ -169,6 +173,7 @@ class Unit:
     trick: bool = True                   # a trick (wait, slip) at hand; back after a melee blow
     taunt_open: bool = True              # falls for a challenge; a challenge closes it, a blow
                                          # of an ability that `exposes` (the sword) opens it again
+    rallied: int = 0                     # extra Initiative for the next round's order
 
 
 @dataclass(frozen=True)
@@ -257,11 +262,14 @@ def new_battle(placements, rules=Rules(), width=15, height=9, blocked=(), focus=
 
 
 def _order(units):
-    return tuple(u.id for u in sorted(units, key=lambda u: (-u.spec.initiative, u.side, u.id)))
+    return tuple(u.id for u in sorted(units, key=lambda u: (-u.spec.initiative - u.rallied, u.side,
+                                                            u.id)))
 
 
 def _new_round(b, first=False, events=None):
     b = replace(b, queue=_order(b.units), round=b.round if first else b.round + 1)
+    if any(u.rallied for u in b.units):              # a rally lasts one round's order
+        b = replace(b, units=tuple(replace(u, rallied=0) if u.rallied else u for u in b.units))
     return _start_turn(b, events)
 
 
@@ -415,6 +423,11 @@ def step(b, action, check=True):
                         continue
                     b = _set(b, e.id, focus=u.id, facing=facing_to(e.pos, u.pos), taunt_open=False)
                     events.append(("turned", e.id, u.id))
+        if a.rally:
+            for x in sorted(b.units, key=lambda x: x.id):
+                if x.side == u.side and x.id != u.id and dist(x.pos, u.pos) <= a.rally_range:
+                    b = _set(b, x.id, rallied=max(x.rallied, a.rally))
+                    events.append(("rallied", x.id, u.id, a.rally))
         if a.delay:
             b = _set(b, u.id, casting=(a.name, t.pos))
             events.append(("cast", u.id, a.name, t.pos))

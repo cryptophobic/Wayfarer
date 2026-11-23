@@ -9,7 +9,10 @@ that feels good, then teach an enemy (RL) to behave like that depending on circu
   won't get there. It ignores opportunity attacks.
 - nearest: like the brute, but always goes for the nearest enemy, whoever it looks at.
 - weakest: hit the weakest enemy in reach, else go for the weakest overall (finishes the wounded).
-- finisher: hit the weakest enemy in reach, else go after whom it attends to.
+- finisher: hit the weakest enemy in reach, else go after whom it attends to; but if that one
+  can't be reached and struck this turn while someone else can, go for the weakest of those
+  instead (it doesn't chase what it can't catch: a slipping rogue doesn't lead it away from the
+  knight; RULES_HISTORY.md finding 22).
 - steady: the brute that never dashes, so it arrives ready to swing.
 - guard: stay put; hit the strongest-hitting enemy in reach (for watchmen and turrets).
 - tactician: a hero's rule of thumb, built on effects rather than names (MCTS rollouts use it):
@@ -99,8 +102,16 @@ def weakest(b):
     return _chase(b, u, min(enemies, key=lambda e: (e.hp, e.id)))
 
 
+def reachable(b, u, t):
+    """Whether u can walk (without a dash) into reach of t this turn."""
+    reach = max((a.range for a in u.spec.abilities if a.damage), default=1)
+    here = distances(b, u, t, reach).get(u.pos)
+    return here is not None and here <= b.mp
+
+
 def finisher(b):
-    """Hit the weakest enemy in reach (finish the wounded), else go after whom it attends to."""
+    """Hit the weakest enemy in reach (finish the wounded), else go after whom it attends to,
+    unless that one is out of reach this turn and someone else isn't."""
     u = b.active
     if not b.acted:
         hits = [(e.hp, e.id, a, e) for e in b.units if e.side != u.side
@@ -108,7 +119,12 @@ def finisher(b):
         if hits:
             _, _, a, e = min(hits, key=lambda o: o[:2])
             return ("use", a.name, e.id)
-    return _chase(b, u, target_of(b, u))
+    t = target_of(b, u)
+    if not b.acted and not reachable(b, u, t):
+        near = [e for e in b.units if e.side != u.side and e.id != t.id and reachable(b, u, e)]
+        if near:
+            t = min(near, key=lambda e: (e.hp, e.id))
+    return _chase(b, u, t)
 
 
 def steady(b):

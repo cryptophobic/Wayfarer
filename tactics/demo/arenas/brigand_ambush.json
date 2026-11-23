@@ -1,0 +1,13 @@
+{
+  "about": "Kael and Rhen meet two brigands among rocks: one goes for the rogue, one for the mage.",
+  "power": 1,
+  "board": {"width": 15, "height": 9, "blocked": [[6, 2], [6, 3], [5, 6], [9, 6], [9, 7], [10, 1]]},
+  "heroes": [
+    {"unit": "mage", "at": [1, 5]},
+    {"unit": "rogue", "at": [4, 2]}
+  ],
+  "enemies": [
+    {"unit": "brigand", "at": [11, 3], "focus": "rogue"},
+    {"unit": "brigand", "at": [11, 6], "focus": "mage"}
+  ]
+}

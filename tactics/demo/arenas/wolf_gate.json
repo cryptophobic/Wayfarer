@@ -1,0 +1,14 @@
+{
+  "about": "Kael and Rhen against a pack: a wall across the field with one gap in the middle. The pack must come through the gate, and the gate is where a fire wave goes.",
+  "power": 1,
+  "board": {"width": 15, "height": 9, "blocked": [[7, 0], [7, 1], [7, 2], [7, 6], [7, 7], [7, 8]]},
+  "heroes": [
+    {"unit": "mage", "at": [1, 4]},
+    {"unit": "rogue", "at": [4, 3]}
+  ],
+  "enemies": [
+    {"unit": "wolf", "at": [12, 2]},
+    {"unit": "wolf", "at": [13, 4]},
+    {"unit": "wolf", "at": [12, 6]}
+  ]
+}

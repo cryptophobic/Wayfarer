@@ -134,6 +134,22 @@ PRESETS["stance_troll"] = dict(scenario="knight_rogue_vs_troll",
                                      "club.damage": [1, 2],
                                      "troll.script": ["finisher", "brute"]},
                                n=(20, 20, 20), b_max=400, c_max=40)
+# after Rhen's trick, the challenge as a status and the finisher that doesn't chase what it can't
+# catch (RULES_HISTORY.md §14, findings 22-23): the troll at 20-23 got too easy, so heavier
+PRESETS["troll2"] = dict(scenario="knight_rogue_vs_troll",
+                         grid={"troll.hp": [23, 26, 29, 32],
+                               "club.damage": [1, 2],
+                               "troll.script": ["finisher", "brute"],
+                               "troll.initiative": [10, 12]},
+                         n=(20, 20, 20), b_max=400, c_max=40)
+# troll2 sent only 3 configs to the strong player: the weak one either always lost or (finisher,
+# Initiative 12) found the tank cycle and won in 15+ rounds; every config to B this time
+PRESETS["troll3"] = dict(scenario="knight_rogue_vs_troll",
+                         grid={"troll.hp": [26, 29, 32],
+                               "club.damage": [1],
+                               "troll.script": ["finisher", "brute"],
+                               "troll.initiative": [10, 12]},
+                         n=(20, 20, 20), b_max=12, c_max=12, every_b=True)
 PRESETS["mage_smoke"] = dict(scenario="knight_mage_vs_wolves",
                              grid={"place.power": [0, 2], "wolf.fear": [0.0, 2.0]},
                              n=(4, 2, 2), b_max=4, c_max=2)
@@ -341,9 +357,12 @@ def main():
     A = run_stage("A", [(p, "weak", na, scenario) for p in grid], out / "A.jsonl", args.workers)
     report(out, args.preset)
     g = goals_for(SCENARIOS[scenario])            # the weak player's window around the goals
+    if pre.get("every_b"):                        # the weak player is no guide here: all to B
+        window = dict(rounds=(0, 999), win=(0.0, 1.0))
+    else:
+        window = dict(rounds=(g["rounds"][0] - 2, g["rounds"][1] + 4), win=(0.2, max(0.9, g["win"][1])))
     chosen = pick_for_b([r for (cid, ag), r in A.items() if ag == "weak"], pre["b_max"],
-                        SCENARIOS[scenario]["group"], rounds=(g["rounds"][0] - 2, g["rounds"][1] + 4),
-                        win=(0.2, max(0.9, g["win"][1])))
+                        SCENARIOS[scenario]["group"], **window)
     B = run_stage("B", [(r["params"], "strong", nb, scenario) for r in chosen], out / "B.jsonl",
                   args.workers)
     report(out, args.preset)

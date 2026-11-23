@@ -1,0 +1,3 @@
+{"about": "To try: Rhen lures the pack through the gate while Kael's wave waits there; the wolves don't see a cast coming. Wolves that don't panic at once (fear 1, not 2), as in wolves_goal.",
+ "arena": "wolf_gate",
+ "set": {"wolf.fear": 1.0, "wolf.hp": 6, "wolf.script": "nearest", "bite.damage": 1}}

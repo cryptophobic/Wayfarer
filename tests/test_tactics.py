@@ -8,7 +8,7 @@ import pytest
 from tactics.agents import Planner, play_battle, scripted_action, turns
 from tactics.config import build, load, parse_rules, spec
 from tactics.core import Ability, Rules, UnitSpec, facing_to, legal, new_battle, replace, step
-from tactics.script import brute
+from tactics.script import brute, finisher
 
 CFG = load()
 # The rules are tested on fixed numbers, so tuning the JSON (balance) doesn't break them.
@@ -571,3 +571,34 @@ def test_a_challenge_closes_the_enemy_to_challenges_and_only_the_sword_opens_it_
     b = replace(b, queue=(0,) + tuple(i for i in b.queue if i != 0), acted=False, mp=gart.move)
     b, _ = step(b, ("use", "sword", 1))                            # the sword does
     assert b.unit(1).taunt_open
+
+
+def test_the_finisher_doesnt_chase_what_it_cant_catch():
+    troll = UnitSpec("troll", 20, 3, 12, (Ability("club", 1),), script="finisher")
+    knight = UnitSpec("knight", 8, 3, 10, (SWORD,))
+    rogue = UnitSpec("rogue", 3, 5, 15, (DAGGER,))
+    # it attends to the rogue, far away; the knight is three steps off: it goes for the knight
+    b = battle((knight, 0, (5, 4)), (rogue, 0, (14, 8)), (troll, 1, (9, 4)), focus={2: 1})
+    b = replace(b, queue=(2, 0, 1), mp=3)
+    assert finisher(b) == ("move", "left")
+    # nobody in reach this turn: it keeps after the rogue
+    b = battle((knight, 0, (0, 0)), (rogue, 0, (14, 8)), (troll, 1, (7, 4)), focus={2: 1})
+    b = replace(b, queue=(2, 0, 1), mp=3)
+    assert finisher(b) in (("move", "right"), ("move", "down"))
+
+
+def test_a_rally_moves_allies_near_up_the_next_rounds_queue_only():
+    shout = Ability("challenge", target="self", stance="attack", taunt=2, rally=10)
+    gart = UnitSpec("knight", 8, 3, 10, (SWORD, shout), shield=3)
+    slow = UnitSpec("monk", 5, 3, 1, (DAGGER,))
+    far = UnitSpec("mage", 3, 3, 2, (DAGGER,))
+    b = battle((gart, 0, (5, 5)), (slow, 0, (5, 6)), (far, 0, (0, 0)), (BITER, 1, (12, 8)))
+    assert b.queue == (0, 2, 1, 3)
+    b, ev = step(b, ("use", "challenge", 0))
+    assert ("rallied", 1, 0, 10) in ev and b.unit(2).rallied == 0
+    for _ in range(4):
+        b, _ = step(b, ("end",))
+    assert b.round == 2 and b.queue == (1, 0, 2, 3)               # the monk goes first
+    for _ in range(4):
+        b, _ = step(b, ("end",))
+    assert b.round == 3 and b.queue == (0, 2, 1, 3)               # one round only

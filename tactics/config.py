@@ -2,7 +2,8 @@
 and tried without touching code (the battle screen reloads them with R / Options).
 
 abilities.json  name -> {name: {uk, en}, damage, range, target, requires, weak_spot, hits, turns,
-                         guard, calm, area, delay, surge, stance, taunt, exposes, wait, slip, group,
+                         guard, calm, area, delay, surge, stance, taunt, exposes, rally,
+                         rally_range, wait, slip, group,
                          about}
 units.json      name -> {name: {uk, en}, hp, move, initiative, abilities: [...], script,
                          knows: [unit kinds whose weak spots it knows], fear (how fast its

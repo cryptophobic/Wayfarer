@@ -453,6 +453,8 @@ class BattleText:
             bits.append(f"every open enemy within {a.taunt} turns to you, and is open no more")
         if a.exposes:
             bits.append("opens the one you strike to a challenge")
+        if a.rally:
+            bits.append(f"allies within {a.rally_range} act earlier next round (+{a.rally})")
         if a.wait:
             bits.append("to the end of the round, before doing anything")
         if a.slip:
@@ -473,6 +475,8 @@ class BattleText:
             return f"{who(e[1])}: dash"
         if k == "unmoved":
             return f"{who(e[1])} doesn't fall for the challenge"
+        if k == "rallied":
+            return f"{who(e[1])} takes heart: +{e[3]} Initiative next round"
         if k == "died":
             return f"{who(e[1])} falls"
         if k == "calmed":
@@ -575,6 +579,8 @@ class UkrainianBattle(BattleText):
                         "й перестають бути вразливими")
         if a.exposes:
             bits.append("робить ціль вразливою до виклику")
+        if a.rally:
+            bits.append(f"союзники в межах {a.rally_range} наступного раунду ходять раніше (+{a.rally})")
         if a.wait:
             bits.append("у кінець раунду, поки нічого не зробив")
         if a.slip:
@@ -595,6 +601,8 @@ class UkrainianBattle(BattleText):
             return f"{who(e[1])}: ривок"
         if k == "unmoved":
             return f"{who(e[1])} не ведеться на виклик"
+        if k == "rallied":
+            return f"{who(e[1])}: бойовий дух, +{e[3]} до ініціативи наступного раунду"
         if k == "died":
             return f"{who(e[1])} падає"
         if k == "calmed":
