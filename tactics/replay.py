@@ -48,6 +48,11 @@ def stamp(label):
     return f"{time.strftime('%Y%m%d-%H%M%S')}_{label.replace(':', '-')}.json"
 
 
+def _action(a):
+    """JSON lists back into tuples (a cell target is a pair inside the action)."""
+    return tuple(_action(x) if isinstance(x, list) else x for x in a)
+
+
 def load(path):
     d = json.loads(Path(path).read_text(encoding="utf-8"))
     if d.get("version") != VERSION:
@@ -57,7 +62,7 @@ def load(path):
                                if f in known}) for k, a in d["abilities"].items()}
     units = {k: {f: v for f, v in u.items() if f in UNIT_KEYS} for k, u in d["units"].items()}
     cfg = Config(abilities, units, d["scenarios"], d.get("names", {}))   # fields since dropped: off
-    return cfg, d["scenario"], d["seed"], [tuple(a) for a in d["actions"]], d
+    return cfg, d["scenario"], d["seed"], [_action(a) for a in d["actions"]], d
 
 
 def play(path):

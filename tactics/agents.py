@@ -40,6 +40,15 @@ def ours(u, side=None):
     return u.spec.script is None and (side is None or u.side == side)
 
 
+def worth(b, a):
+    """Planners aim a cell ability only at a cell an enemy stands on: every cell in range is legal,
+    but trying them all would multiply the turns by ~80 (luring is left to the player for now)."""
+    if a[0] != "use" or not isinstance(a[2], tuple):
+        return True
+    u = b.active
+    return any(e.side != u.side and e.pos == a[2] for e in b.units)
+
+
 def turns(b, limit=20000):
     out = {}
     best_mp = {}
@@ -47,6 +56,8 @@ def turns(b, limit=20000):
     while stack and len(best_mp) < limit:
         s, path = stack.pop()
         for a in legal(s):
+            if not worth(s, a):
+                continue
             n, _ = step(s, a, check=False)
             if a[0] == "end" or n.active is None or n.active.id != s.active.id:
                 out.setdefault(_key(n), (path + (a,), n))

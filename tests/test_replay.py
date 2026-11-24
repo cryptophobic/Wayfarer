@@ -75,3 +75,21 @@ def test_up_and_down_change_the_replay_speed(tmp_path):
     r.press("down")
     r.press("down")
     assert r.speed == start - 1
+
+
+def test_a_cell_spell_is_aimed_with_the_d_pad_and_tied_with_l1_r1():
+    g = BattleScreen("duel_close", lang="uk", stats="kael_rhen_wolves")
+    while g.b.active.spec.kind != "mage":
+        g.press("r1")
+        g.press("cross")
+        g.update(0, instant=True)
+    g.press("square")                                        # the fire wave
+    start = g.aimed()
+    assert isinstance(start[2], tuple) and any(e.pos == start[2] for e in g.b.units if e.side)
+    g.press("left")
+    assert g.aimed()[2] == (start[2][0] - 1, start[2][1])
+    g.press("r1")
+    a = g.aimed()
+    assert len(a) == 4 and g.b.unit(a[3]).spec.kind == "rogue"
+    g.press("cross")
+    assert any(u.casting and u.cast_after == a[3] for u in g.b.units)

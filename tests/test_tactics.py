@@ -393,6 +393,79 @@ def test_a_wave_can_take_its_caster_with_it_and_the_battle_goes_on():
     assert ("died", 0) in ev and b.active.spec.kind == "knight" and b.winner is None
 
 
+
+# --- a spell tied to an ally: lands at the end of its turn, once ready --------------------------------
+FAST = UnitSpec("rogue", 3, 3, 30, (Ability("hit", 1),))      # moves before everyone
+QUICK = UnitSpec("dummy", 9, 3, 25, (Ability("hit", 1),))     # ... and this one next
+
+
+def tied_battle():
+    """The rogue (id 1) acts first every round, the dummy next, the mage last."""
+    b = new_battle([(MAGE, 0, (0, 0)), (FAST, 0, (4, 0)), (QUICK, 1, (4, 4))],
+                   rules=Rules(opportunity=False), power=1)
+    b, _ = step(b, ("end",))                                 # round 1: the rogue
+    b, _ = step(b, ("end",))                                 # the dummy
+    assert b.active.id == 0
+    return b
+
+
+def test_a_spell_tied_to_an_ally_lands_after_its_turn_once_ready_never_sooner():
+    b = tied_battle()
+    assert ("use", "wave", 2, 1) in legal(b) and ("use", "wave", 2, 2) not in legal(b)
+    b, ev = step(b, ("use", "wave", 2, 1))
+    assert ("cast", 0, "wave", (4, 4), 1) in ev
+    b, _ = step(b, ("end",))
+    b, ev = step(b, ("end",))                                # round 2: the rogue's turn, not ready
+    assert not any(e[0] == "landed" for e in ev)
+    b, _ = step(b, ("end",))                                 # the dummy
+    assert b.active.id == 0 and b.unit(0).cast_ready         # the mage holds it: ready now
+    assert [a for a in legal(b) if a[0] == "use"] == []      # and casts nothing else
+    b, _ = step(b, ("end",))
+    b, ev = step(b, ("end",))                                # round 3: the rogue's turn ends
+    assert ("landed", 0, "wave", (4, 4)) in ev and b.unit(2).hp == 9 - 3
+    assert b.active.id == 2                                  # ... before the dummy can move
+
+
+def test_a_tied_spell_lands_at_once_when_its_ally_falls_after_it_is_ready():
+    b = new_battle([(MAGE, 0, (0, 0)), (FAST, 0, (4, 3)), (DUMMY, 1, (4, 4))],
+                   rules=Rules(opportunity=False), power=1)   # the rogue, the mage, the dummy
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("use", "wave", 2, 1))
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("end",))                                 # the dummy
+    b, _ = step(b, ("end",))                                 # round 2: the rogue, not ready
+    b, _ = step(b, ("end",))                                 # the mage: ready, held
+    b = replace(b, units=tuple(replace(u, hp=1) if u.id == 1 else u for u in b.units))
+    b, ev = step(b, ("use", "hit", 1))                       # the dummy kills the rogue
+    assert ("died", 1) in ev and ("landed", 0, "wave", (4, 4)) in ev and b.unit(2).hp == 9 - 3
+
+
+def test_a_tied_spell_whose_ally_falls_before_it_is_ready_lands_as_usual():
+    b = tied_battle()
+    b, _ = step(b, ("use", "wave", 2, 1))
+    b = replace(b, units=tuple(replace(u, hp=1, pos=(4, 3)) if u.id == 1 else u for u in b.units))
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("end",))                                 # round 2: the rogue
+    b, ev = step(b, ("use", "hit", 1))
+    assert ("died", 1) in ev and b.unit(0).cast_after is None
+    b, ev = step(b, ("end",))                                # the mage's turn: it lands
+    assert ("landed", 0, "wave", (4, 4)) in ev
+
+
+def test_a_cell_spell_is_aimed_at_any_cell_in_range_even_an_empty_one():
+    wave = replace(WAVE, target="cell")
+    mage = UnitSpec("mage", 3, 3, 20, (wave,))
+    b = new_battle([(mage, 0, (0, 0)), (DUMMY, 1, (5, 2)), (DUMMY, 1, (6, 6))], power=1)
+    assert ("use", "wave", (4, 2)) in legal(b) and ("use", "wave", (5, 2)) not in legal(b)  # range 4
+    assert ("use", "wave", (4, 2), 1) not in legal(b)        # tied only to an ally, none here
+    b, ev = step(b, ("use", "wave", (4, 2)))
+    assert ("cast", 0, "wave", (4, 2)) in ev and b.unit(0).focus is None
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("end",))
+    b, ev = step(b, ("end",))
+    assert ("landed", 0, "wave", (4, 2)) in ev
+    assert b.unit(1).hp == 9 - 3 and b.unit(2).hp == 9      # on the square's edge, and outside
+
 # --- stances: a shield that lasts the battle, blows from the attack stance --------------------------
 SWORD = Ability("sword", 2)
 BLOCK = Ability("block", target="self", stance="defense")

@@ -22,7 +22,7 @@ that feels good, then teach an enemy (RL) to behave like that depending on circu
 """
 from collections import deque
 
-from tactics.core import DIRS, can_use, dist, free, heeds
+from tactics.core import DIRS, aim, can_use, dist, free, heeds
 
 STEPS = tuple(DIRS.values())
 
@@ -65,7 +65,7 @@ def _chase(b, u, t, dash=True):
     if not b.acted:
         a = _strongest_on(b, u, t)
         if a:
-            return ("use", a.name, t.id)
+            return ("use", a.name, aim(a, t))
     reach = max((a.range for a in u.spec.abilities if a.damage), default=1)
     d = distances(b, u, t, reach)
     here = d.get(u.pos)
@@ -98,7 +98,7 @@ def weakest(b):
         hits = [(e.hp, e.id, a, e) for e in enemies for a in [_strongest_on(b, u, e)] if a]
         if hits:
             _, _, a, e = min(hits, key=lambda o: o[:2])
-            return ("use", a.name, e.id)
+            return ("use", a.name, aim(a, e))
     return _chase(b, u, min(enemies, key=lambda e: (e.hp, e.id)))
 
 
@@ -118,7 +118,7 @@ def finisher(b):
                 for a in [_strongest_on(b, u, e)] if a]
         if hits:
             _, _, a, e = min(hits, key=lambda o: o[:2])
-            return ("use", a.name, e.id)
+            return ("use", a.name, aim(a, e))
     t = target_of(b, u)
     if not b.acted and not reachable(b, u, t):
         near = [e for e in b.units if e.side != u.side and e.id != t.id and reachable(b, u, e)]
@@ -140,7 +140,7 @@ def guard(b):
                    for a in [_strongest_on(b, u, e)] if a]
         if options:
             _, _, a, e = max(options, key=lambda o: o[:2])
-            return ("use", a.name, e.id)
+            return ("use", a.name, aim(a, e))
     return ("end",)
 
 
@@ -152,7 +152,7 @@ def tactician(b):
                 for e in b.units:
                     if (e.side != u.side and e.focus not in (None, u.id) and b.unit(e.focus)
                             and b.unit(e.focus).side == u.side and can_use(b, u, a, e)):
-                        return ("use", a.name, e.id)
+                        return ("use", a.name, aim(a, e))
             if a.taunt and any(e.side != u.side and dist(e.pos, u.pos) <= a.taunt
                                and e.focus not in (None, u.id) and b.unit(e.focus)
                                and b.unit(e.focus).side == u.side and heeds(e) for e in b.units):
@@ -163,7 +163,7 @@ def tactician(b):
                     for a in u.spec.abilities if a.calm and e.spec.fear and can_use(b, u, a, e)]
         if options:
             _, _, a, e = max(options, key=lambda o: o[:2])
-            return ("use", a.name, e.id)
+            return ("use", a.name, aim(a, e))
     return brute(b)
 
 

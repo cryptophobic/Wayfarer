@@ -86,7 +86,8 @@
   },
   "fire_wave": {
     "name": {"uk": "вогняна хвиля", "en": "fire wave"},
-    "about": "Cast on the cell where the target stands; lands at the start of the mage's next turn on everyone within 1 of it (3x3), allies too. A blow that hurts the mage breaks it. +1 per point of power.",
+    "about": "Cast on any cell in range; lands on everyone within 1 of it (3x3), allies too, at the start of the mage's next turn or at the end of a chosen ally's turn once ready. A blow that hurts the mage breaks it. +1 per point of power.",
+    "target": "cell",
     "damage": 2,
     "range": 4,
     "area": 1,

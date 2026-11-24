@@ -17,7 +17,11 @@ or a dash (the move again). Abilities are data (tactics/data/abilities.json), ea
 - area R: every unit within R (Chebyshev) of the target's cell is struck, allies and the user
   too; delay: the ability is only cast now, on the cell where the target stands, and lands at the
   start of the user's next turn (who steps out of the area by then is safe); a blow that hurts
-  the caster in between breaks the cast;
+  the caster in between breaks the cast. The caster may instead tie it to an ally
+  (`("use", ability, target, ally)`): then it lands at the end of that ally's first turn after
+  the spell is ready (the start of the caster's next turn), so never sooner and often up to a
+  round later. While it holds a spell the caster uses no ability and can't let it go; if the ally
+  falls, the spell lands at once if it is ready, else at the caster's next turn as usual;
 - surge S: damage + S x the battle's `power` (rounded down): the strength of the place (springs,
   living water), which a mage's spells draw on (design_notes.md §9);
 - stance "defense" | "attack": for a unit with a `shield` (stances, RULES_HISTORY.md §13). The
@@ -102,7 +106,7 @@ class Ability:
     damage: int = 0
     hits: int = 1                        # blows per use, each `damage`
     range: int = 1                       # Chebyshev distance; 1 = melee, 8 directions
-    target: str = "enemy"                # "enemy" | "self"
+    target: str = "enemy"                # "enemy" | "self" | "cell" (any cell in range: an area)
     requires: str | None = None          # "unseen" | "behind"
     weak_spot: float = 0.0               # "behind": damage factor from the rear diagonals if known
     turns: bool = False
@@ -168,6 +172,8 @@ class Unit:
     reaction: bool = True                # opportunity attack still available this round
     spirit: float = 0.0                  # breaks (yields) at 0; starts at its HP
     casting: tuple | None = None         # (ability name, cell): lands at its next turn
+    cast_after: int | None = None        # ... or at the end of this ally's turn, once ready
+    cast_ready: bool = False             # the caster's next turn has begun: a tied spell is ready
     stance: str | None = None            # "defense" | "attack" | None (units with a shield)
     shield: int = 0                      # what is left of the shield; soaks only in defense
     trick: bool = True                   # a trick (wait, slip) at hand; back after a melee blow
@@ -277,7 +283,9 @@ def _start_turn(b, events=None):
     u = b.active
     b = _set(b, u.id, guarded=False, reaction=True)
     b = replace(b, mp=u.spec.move, acted=False, slip=False)
-    if u.casting:
+    if u.casting and u.cast_after is not None and not u.cast_ready:
+        b = _set(b, u.id, cast_ready=True)               # tied to an ally: held until its turn ends
+    elif u.casting:
         b = _land(b, u, [] if events is None else events)
         if b.winner is None and b.unit(u.id) is None:
             return _next_turn(b, events)
@@ -288,7 +296,7 @@ def _land(b, u, events):
     """A delayed area ability lands at the start of its caster's turn, on the cell it was cast on."""
     name, cell = u.casting
     a = u.spec.ability(name)
-    b = _set(b, u.id, casting=None)
+    b = _set(b, u.id, casting=None, cast_after=None, cast_ready=False)
     events.append(("landed", u.id, name, cell))
     for t in sorted((x for x in b.units if dist(x.pos, cell) <= a.area), key=lambda x: x.id):
         b = _strike(b, u.id, t.id, a, events, "hit")
@@ -305,7 +313,18 @@ def free(b, cell):
             and all(u.pos != cell for u in b.units))
 
 
+def aim(ability, unit):
+    """What an action names as the target when it means this unit: its cell for a cell ability."""
+    return unit.pos if ability.target == "cell" else unit.id
+
+
 def can_use(b, user, ability, target):
+    """target: a unit, or for a cell ability a cell (or a unit, meaning the cell it stands on)."""
+    if user.casting:                     # holding a spell tied to an ally
+        return False
+    if ability.target == "cell":
+        x, y = target if isinstance(target, tuple) else target.pos
+        return 0 <= x < b.width and 0 <= y < b.height and dist(user.pos, (x, y)) <= ability.range
     if ability.wait or ability.slip:     # a trick: one at hand, back after a melee blow
         if target.id != user.id or not user.trick or b.acted:
             return False
@@ -344,6 +363,11 @@ def damage_factor(b, user, ability, target):
 
 
 def targets(b, user, ability):
+    """Units the ability can be used on, or for a cell ability every cell in range."""
+    if ability.target == "cell":
+        r, (ux, uy) = ability.range, user.pos
+        return [(x, y) for x in range(ux - r, ux + r + 1) for y in range(uy - r, uy + r + 1)
+                if can_use(b, user, ability, (x, y))]
     return [t for t in b.units if can_use(b, user, ability, t)]
 
 
@@ -359,8 +383,13 @@ def legal(b):
     if not b.acted:
         if b.rules.dash:
             out.append(("dash",))
+        allies = [x.id for x in b.units if x.side == u.side and x.id != u.id]
         for a in u.spec.abilities:
-            out += [("use", a.name, t.id) for t in targets(b, u, a)]
+            for t in targets(b, u, a):
+                t = t if a.target == "cell" else t.id
+                out.append(("use", a.name, t))
+                if a.delay:                          # or tied to an ally's turn
+                    out += [("use", a.name, t, x) for x in allies]
     out.append(("end",))
     return out
 
@@ -392,6 +421,8 @@ def step(b, action, check=True):
         events.append(("dashed", u.id))
     elif kind == "use":
         a = u.spec.ability(action[1])
+        if a.target == "cell":                      # a cell: nobody is aimed at, nobody turns
+            return _use_on_cell(b, u, a, action, events)
         t = b.unit(action[2])
         if a.wait:                                  # to the end of the queue; the turn starts later
             events.append(("used", u.id, a.name, u.id))
@@ -429,8 +460,9 @@ def step(b, action, check=True):
                     b = _set(b, x.id, rallied=max(x.rallied, a.rally))
                     events.append(("rallied", x.id, u.id, a.rally))
         if a.delay:
-            b = _set(b, u.id, casting=(a.name, t.pos))
-            events.append(("cast", u.id, a.name, t.pos))
+            after = action[3] if len(action) > 3 else None
+            b = _set(b, u.id, casting=(a.name, t.pos), cast_after=after, cast_ready=False)
+            events.append(("cast", u.id, a.name, t.pos) + ((after,) if after is not None else ()))
         elif a.area:
             for x in sorted((x for x in b.units if dist(x.pos, t.pos) <= a.area), key=lambda x: x.id):
                 b = _strike(b, u.id, x.id, a, events, "hit")
@@ -448,6 +480,24 @@ def step(b, action, check=True):
             b = _set(b, u.id, facing=facing_to(u.pos, t.pos))
         events.append(("ended", u.id))
     if b.winner is None and (kind == "end" or b.unit(u.id) is None):
+        b = _next_turn(b, events)
+    return b, events
+
+
+def _use_on_cell(b, u, a, action, events):
+    cell = action[2]
+    b = replace(b, acted=True)
+    events.append(("used", u.id, a.name, cell))
+    if cell != u.pos:
+        b = _set(b, u.id, facing=facing_to(u.pos, cell))
+    if a.delay:
+        after = action[3] if len(action) > 3 else None
+        b = _set(b, u.id, casting=(a.name, cell), cast_after=after, cast_ready=False)
+        events.append(("cast", u.id, a.name, cell) + ((after,) if after is not None else ()))
+    else:
+        for x in sorted((x for x in b.units if dist(x.pos, cell) <= a.area), key=lambda x: x.id):
+            b = _strike(b, u.id, x.id, a, events, "hit")
+    if b.winner is None and b.unit(u.id) is None:
         b = _next_turn(b, events)
     return b, events
 
@@ -482,7 +532,7 @@ def _hit(b, attacker_id, target, ability, events, how, factor=1.0):
     if hp > 0:
         b = _set(b, target.id, hp=hp)
         if target.casting and dmg > 0:
-            b = _set(b, target.id, casting=None)
+            b = _set(b, target.id, casting=None, cast_after=None, cast_ready=False)
             events.append(("interrupted", target.id))
         return _shake(b, target.id, dmg + (ability.requires == "behind"), events)
     return _remove(b, target, "died", events)
@@ -521,10 +571,22 @@ def _remove(b, gone, why, events):
                            else "near" if not alone else "both"))
         if loss:
             b = _shake(b, x.id, loss, events)
+    for c in sorted(b.units, key=lambda c: c.id):          # a spell tied to the one who is gone
+        c = b.unit(c.id)
+        if c is None or b.winner is not None or not c.casting or c.cast_after != gone.id:
+            continue
+        b = _land(b, c, events) if c.cast_ready else _set(b, c.id, cast_after=None)
     return b
 
 
 def _next_turn(b, events=None):
+    done = b.queue[0]                                       # spells tied to this turn land now
+    for c in sorted(b.units, key=lambda c: c.id):
+        c = b.unit(c.id)
+        if c is not None and b.winner is None and c.casting and c.cast_ready and c.cast_after == done:
+            b = _land(b, c, [] if events is None else events)
+    if b.winner is not None:
+        return b
     queue = tuple(i for i in b.queue[1:] if b.unit(i))
     b = replace(b, queue=queue)
     return _start_turn(b, events) if queue else _new_round(b, events=events)

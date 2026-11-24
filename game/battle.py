@@ -282,11 +282,20 @@ class BattleScreen:
                 self.mode, self.prompt = "idle", None
             return
         if self.mode == "target":
-            options, i, origin = self.target
-            if button in DIRS:
-                self.target = (options, (i + (1 if button in ("right", "down") else -1)) % len(options), origin)
+            options, i, origin, when = self.target
+            whens = self.whens(options[i])
+            if button in ("l1", "r1") and len(whens) > 1:        # a delayed spell: when it lands
+                self.target = (options, i, origin, (when + (1 if button == "r1" else -1)) % len(whens))
+            elif button in DIRS and isinstance(options[i][2], tuple):   # a cell: the D-pad moves it
+                (x, y), (dx, dy) = options[i][2], DIRS[button]
+                j = next((k for k, o in enumerate(options) if o[1] == options[i][1]
+                          and o[2] == (x + dx, y + dy)), i)
+                self.target = (options, j, origin, when)
+            elif button in DIRS:
+                self.target = (options, (i + (1 if button in ("right", "down") else -1)) % len(options),
+                               origin, when)
             elif button in ("cross", origin):
-                self.apply([options[i]])
+                self.apply([self.aimed()])
             elif button == "circle":
                 self.mode, self.target = "idle", None
             return
@@ -306,10 +315,10 @@ class BattleScreen:
             if b.acted:
                 return self.say(self.t.no_action)
             names = {a.name for a in slots(u.spec)[k][1]}   # a group: choose among them too
-            options = [a for a in legal(b) if a[0] == "use" and a[1] in names]
+            options = [a for a in legal(b) if a[0] == "use" and a[1] in names and len(a) == 3]
             if not options:
                 return self.say(self.t.unavailable)
-            self.mode, self.target = "target", (options, 0, button)
+            self.mode, self.target = "target", (options, self.first_aim(options), button, 0)
         elif button == "l1":
             if ("dash",) in legal(b):
                 self.ask(self.t.ask_dash(u.spec.move), [("dash",)])
@@ -317,6 +326,32 @@ class BattleScreen:
                 self.say(self.t.no_action)
         elif button == "r1":
             self.ask(self.t.ask_end(), [("end",)])
+
+    def first_aim(self, options):
+        """Where aiming starts: for a cell ability, the cell of the nearest enemy in range."""
+        u = self.b.active
+        foes = sorted((dist(u.pos, e.pos), e.id, e.pos) for e in self.b.units if e.side != u.side)
+        for _, _, cell in foes:
+            for k, o in enumerate(options):
+                if o[2] == cell:
+                    return k
+        return next((k for k, o in enumerate(options) if o[2] == u.pos), 0)
+
+    def spot(self, action):
+        """The cell an aimed action points at."""
+        return action[2] if isinstance(action[2], tuple) else self.b.unit(action[2]).pos
+
+    def under(self, ab, cell):
+        return [x for x in self.b.units if dist(x.pos, cell) <= ab.area]
+
+    def whens(self, action):
+        """When a delayed spell may land: as soon as it is ready, or after one of the allies."""
+        return [None] + [a[3] for a in legal(self.b) if a[:3] == action and len(a) == 4]
+
+    def aimed(self):
+        options, i, _, when = self.target
+        after = self.whens(options[i])[when]
+        return options[i] if after is None else options[i] + (after,)
 
     def ask(self, text, actions):
         self.mode, self.prompt = "confirm", (text, actions)
@@ -459,10 +494,10 @@ class BattleScreen:
                 name, cell = u.casting
                 cells.append((cell, u.spec.ability(name).area, 70))
         if self.mode == "target":
-            options, i, _ = self.target
+            options, i, _, _ = self.target
             ab = self.b.active.spec.ability(options[i][1])
             if ab.area:
-                cells.append((self.b.unit(options[i][2]).pos, ab.area, 40))
+                cells.append((self.spot(options[i]), ab.area, 40))
         if not cells:
             return
         overlay = pygame.Surface((W, H), pygame.SRCALPHA)
@@ -475,8 +510,17 @@ class BattleScreen:
         s.blit(overlay, (0, 0))
 
     def draw_targeting(self, s, font):
-        options, i, _ = self.target
+        options, i, _, _ = self.target
         u = self.b.active
+        a = options[i]
+        ab = u.spec.ability(a[1])
+        if isinstance(a[2], tuple):                  # a cell: its square is drawn by draw_casts
+            overlay = pygame.Surface((W, H), pygame.SRCALPHA)
+            pygame.draw.rect(overlay, (255, 255, 255, 230), self.rect(a[2]), 3, border_radius=6)
+            s.blit(overlay, (0, 0))
+            for t in self.under(ab, a[2]):
+                self.draw_damage(s, font, u, ab, t)
+            return
         overlay = pygame.Surface((W, H), pygame.SRCALPHA)
         for k, a in enumerate(options):
             t = self.b.unit(a[2])
@@ -488,11 +532,12 @@ class BattleScreen:
             pygame.draw.rect(overlay, (255, 255, 255, 230 if chosen else 90), self.rect(t.pos),
                              3 if chosen else 1, border_radius=6)
         s.blit(overlay, (0, 0))
-        a = options[i]
-        ab = u.spec.ability(a[1])
-        t = self.b.unit(a[2])
+        self.draw_damage(s, font, u, ab, self.b.unit(options[i][2]))
+
+    def draw_damage(self, s, font, u, ab, t):
         if ab.damage:
-            dmg = int(strength(self.b, ab) * damage_factor(self.b, u, ab, t) * stance_factor(u, ab))
+            factor = 1.0 if ab.target == "cell" else damage_factor(self.b, u, ab, t)
+            dmg = int(strength(self.b, ab) * factor * stance_factor(u, ab))
             dmg = (dmg - (dmg // 2 if t.guarded else 0)) * ab.hits
             if t.stance == "defense":
                 dmg = max(0, dmg - t.shield)
@@ -590,6 +635,8 @@ class BattleScreen:
             status += f", {t.guarded}"
         if u.casting:
             status += ", " + t.casting.format(self.word(u.casting[0]))
+            if u.cast_after is not None:
+                status += " " + t.cast_after.format(self.who(u.cast_after))
         if u.spec.shield:
             status += ", " + t.stances[u.stance]
         if any(a.group == "trick" for a in u.spec.abilities):
@@ -622,9 +669,15 @@ class BattleScreen:
             if self.mode == "confirm":
                 text = self.prompt[0]
             else:
-                options, i, _ = self.target
-                a = options[i]
-                text = f"{self.word(a[1])} » {self.who(a[2])}  ({i + 1}/{len(options)})"
+                options, i, _, _ = self.target
+                a = self.aimed()
+                if isinstance(a[2], tuple):
+                    hit = [self.who(x.id) for x in self.under(u.spec.ability(a[1]), a[2])]
+                    text = f"{self.word(a[1])}: {t.under.format(', '.join(hit) if hit else t.nobody)}"
+                else:
+                    text = f"{self.word(a[1])} » {self.who(a[2])}  ({i + 1}/{len(options)})"
+                if len(self.whens(a[:3])) > 1:
+                    text += ", " + (t.cast_after.format(self.who(a[3])) if len(a) > 3 else t.cast_ready)
             box = pygame.Rect(x - 10, y, W - x - 8, 84)
             pygame.draw.rect(s, FRAME, box, border_radius=10)
             pygame.draw.rect(s, WHITE, box, 2, border_radius=10)
