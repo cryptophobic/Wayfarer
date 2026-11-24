@@ -62,3 +62,16 @@ def test_pause_step_and_take_over(tmp_path):
     assert r.tape is None
     if r.b.active is not None and r.b.active.spec.script is None:
         assert r.human_turn()
+
+
+def test_up_and_down_change_the_replay_speed(tmp_path):
+    g = BattleScreen("duel_close", 0, lang="uk", watch=True, log_dir=tmp_path)
+    while g.b.winner is None and g.b.round < 30:
+        g.update(0, instant=True)
+    r = BattleScreen("duel_close", lang="uk", replay_from=next(tmp_path.glob("*.json")))
+    start = r.speed
+    r.press("up")
+    assert r.speed == start + 1 and r.cursor == 0             # faster, nothing played
+    r.press("down")
+    r.press("down")
+    assert r.speed == start - 1

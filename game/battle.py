@@ -94,7 +94,8 @@ PAD = {pygame.CONTROLLER_BUTTON_DPAD_UP: "up", pygame.CONTROLLER_BUTTON_DPAD_DOW
        pygame.CONTROLLER_BUTTON_START: "start"}
 TRIGGERS = {pygame.CONTROLLER_AXIS_TRIGGERLEFT: "l2", pygame.CONTROLLER_AXIS_TRIGGERRIGHT: "r2"}
 AGENT_STEP = 0.25                                  # seconds between a planner's or script's actions
-REPLAY_STEP = 0.15                                 # seconds between the actions of a log played back
+REPLAY_SPEEDS = (1.0, 0.5, 0.25, 0.15, 0.07, 0.03)  # seconds between the actions of a log played back
+REPLAY_SPEED = 3                                   # the default: 0.15 s
 
 
 class BattleScreen:
@@ -157,6 +158,7 @@ class BattleScreen:
         self.actions, self.saved = [], False        # this battle's log
         self.tape = list(self.reel) if self.replay_from else None   # a log being played back
         self.cursor, self.paused = 0, False
+        self.speed = getattr(self, "speed", REPLAY_SPEED)   # kept when the log restarts
         if self.tape is not None:
             self.say(self.t.replay_help)
 
@@ -235,6 +237,9 @@ class BattleScreen:
         self.say(text)
 
     def press_tape(self, button):
+        if button in ("up", "down"):                 # faster / slower, also after the end
+            self.speed = max(0, min(len(REPLAY_SPEEDS) - 1, self.speed + (1 if button == "up" else -1)))
+            return self.say(self.t.replay_speed.format(1 / REPLAY_SPEEDS[self.speed]))
         if self.b.winner is not None:
             if button == "cross":
                 self.new(self.seed)
@@ -324,7 +329,7 @@ class BattleScreen:
             if self.b.winner is not None:
                 break
             self.play_tape()
-            self.timer = REPLAY_STEP
+            self.timer = REPLAY_SPEEDS[self.speed]
             if not instant:
                 break
         while (self.tape is None and self.b.winner is None and self.b.active is not None and not self.human_turn()

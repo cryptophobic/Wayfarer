@@ -514,7 +514,11 @@ def _remove(b, gone, why, events):
     allies = [x for x in b.units if x.side == gone.side]
     foes = len(b.units) - len(allies)
     for x in allies:
-        loss = 2 * (dist(x.pos, gone.pos) <= 2) + 2 * (len(allies) == 1 and foes >= 2)
+        near, alone = dist(x.pos, gone.pos) <= 2, len(allies) == 1 and foes >= 2
+        loss = 2 * near + 2 * alone
+        if loss and x.spec.fear and b.winner is None:      # said aloud, so the log explains a rout
+            events.append(("shaken", x.id, gone.id, loss * x.spec.fear, "alone" if alone and not near
+                           else "near" if not alone else "both"))
         if loss:
             b = _shake(b, x.id, loss, events)
     return b

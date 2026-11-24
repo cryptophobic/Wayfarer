@@ -390,7 +390,8 @@ class BattleText:
     groups = {"trick": "trick"}
     group_notes = {"trick": "one at hand; a melee blow gives it back"}
     trick_ready, trick_spent = "a trick at hand", "no trick"
-    replay_help = "Log: Cross step · Circle pause · R1 to round's end · L1 take over"
+    replay_help = "Log: Cross step · Circle pause · Up/Down speed · R1 to round's end · L1 take over"
+    replay_speed = "Speed: {:.0f} actions a second"
     took_over = "You play from here"
     tape_end = "The log ends here: you play on"
     tape_broken = "Action {}/{} no longer fits the rules: you play on from here"
@@ -477,6 +478,10 @@ class BattleText:
             return f"{who(e[1])} doesn't fall for the challenge"
         if k == "rallied":
             return f"{who(e[1])} takes heart: +{e[3]} Initiative next round"
+        if k == "shaken":
+            why = {"near": f"{who(e[2])} is out of the fight next to it", "alone": "left alone against many",
+                   "both": f"{who(e[2])} is out and it is alone"}[e[4]]
+            return f"{who(e[1])} wavers: {why} (spirit -{e[3]:g})"
         if k == "died":
             return f"{who(e[1])} falls"
         if k == "calmed":
@@ -515,7 +520,8 @@ class UkrainianBattle(BattleText):
     groups = {"trick": "хитрість"}
     group_notes = {"trick": "одна; повертає удар зблизька"}
     trick_ready, trick_spent = "хитрість є", "хитрості нема"
-    replay_help = "Лог: Хрестик — крок · Коло — пауза · R1 — до кінця раунду · L1 — перехопити"
+    replay_help = "Лог: Хрестик — крок · Коло — пауза · вгору/вниз — швидкість · R1 — до кінця раунду · L1 — перехопити"
+    replay_speed = "Швидкість: {:.0f} дій за секунду"
     took_over = "Далі граєш ти"
     tape_end = "Лог скінчився: далі граєш ти"
     tape_broken = "Дія {}/{} вже не за правилами: далі граєш ти"
@@ -603,6 +609,10 @@ class UkrainianBattle(BattleText):
             return f"{who(e[1])} не ведеться на виклик"
         if k == "rallied":
             return f"{who(e[1])}: бойовий дух, +{e[3]} до ініціативи наступного раунду"
+        if k == "shaken":
+            why = {"near": f"поруч вибув {who(e[2])}", "alone": "лишився сам проти кількох",
+                   "both": f"поруч вибув {who(e[2])}, і лишився сам"}[e[4]]
+            return f"{who(e[1])} тремтить: {why} (дух -{e[3]:g})"
         if k == "died":
             return f"{who(e[1])} падає"
         if k == "calmed":

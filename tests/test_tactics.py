@@ -602,3 +602,11 @@ def test_a_rally_moves_allies_near_up_the_next_rounds_queue_only():
     for _ in range(4):
         b, _ = step(b, ("end",))
     assert b.round == 3 and b.queue == (0, 2, 1, 3)               # one round only
+
+
+def test_a_shock_to_spirit_from_a_fallen_ally_is_said_aloud():
+    wolf = UnitSpec("wolf", 1, 4, 14, (Ability("bite", 1),), script="nearest", fear=1.0)
+    b = battle((GART, 0, (5, 5)), (wolf, 1, (6, 5)), (wolf, 1, (7, 5)))
+    b = replace(b, queue=(0, 1, 2), mp=GART.move)                 # the knight first, for the test
+    b, ev = step(b, ("use", "sword", 1))
+    assert ("died", 1) in ev and ("shaken", 2, 1, 2.0, "near") in ev
