@@ -1,6 +1,6 @@
 {
   "knight": {
-    "name": {"uk": "Лицар", "en": "Knight"},
+    "name": {"uk": "Гарт", "en": "Gart"},
     "hp": 6,
     "move": 3,
     "initiative": 10,
@@ -8,7 +8,7 @@
     "shield": 3
   },
   "rogue": {
-    "name": {"uk": "Розбійник", "en": "Rogue"},
+    "name": {"uk": "Рен", "en": "Rhen"},
     "hp": 3,
     "move": 5,
     "initiative": 15,
@@ -24,7 +24,7 @@
     "script": "finisher"
   },
   "monk": {
-    "name": {"uk": "Чернець", "en": "Monk"},
+    "name": {"uk": "Елі", "en": "Eli"},
     "about": "Never strikes: draws attention, calms, shields himself.",
     "hp": 5,
     "move": 3,
@@ -52,7 +52,7 @@
     "fear": 1.5
   },
   "mage": {
-    "name": {"uk": "Маг", "en": "Mage"},
+    "name": {"uk": "Каел", "en": "Kael"},
     "about": "Fragile and slow; draws on the strength of the place. The fire wave takes a turn to land and needs someone to keep the enemies off.",
     "hp": 3,
     "move": 3,

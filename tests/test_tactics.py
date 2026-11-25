@@ -376,6 +376,17 @@ def test_the_users_table_of_what_is_left_after_moving_five():
                      [10, 8, 6, 4, 2, 0]]
 
 
+
+def test_with_diagonals_a_range_is_counted_as_a_walk_rounded_down():
+    bow = Ability("bow", 1, range=4)
+    archer = UnitSpec("rogue", 3, 5, 15, (bow,))
+    for rules, far_in_range in ((DIAG, False), (Rules(), True)):
+        b = battle((archer, 0, (0, 0)), (TROLL, 1, (4, 4)), (TROLL, 1, (1, 1)), (TROLL, 1, (3, 3)),
+                   rules=rules)
+        assert (("use", "bow", 1) in legal(b)) == far_in_range   # 4 diagonals: 4 + 2 = 6 > 4
+        assert ("use", "bow", 2) in legal(b)                     # a neighbour is still 1
+        assert ("use", "bow", 3) in legal(b)                     # 3 diagonals: 3 + 1 = 4
+
 def test_no_cutting_a_walls_corner():
     b = battle((ROGUE, 0, (1, 1)), (TROLL, 1, (14, 8)), rules=DIAG, blocked=[(2, 1)])
     assert ("move", "down_right") not in legal(b) and ("move", "up_right") not in legal(b)

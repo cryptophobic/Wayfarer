@@ -308,6 +308,14 @@ def _land(b, u, events):
     return b
 
 
+def range_dist(b, a, c):
+    """How far c is from a for an ability's range: Chebyshev, or with Rules.diagonal the steps a
+    walk would cost, rounded down (every second diagonal counts twice, as at 1.5 a step), so a
+    neighbour is still 1 and a square area stays a square."""
+    dx, dy = abs(a[0] - c[0]), abs(a[1] - c[1])
+    return max(dx, dy) + (min(dx, dy) // 2 if b.rules.diagonal else 0)
+
+
 def full_move(u):
     """A turn's movement, in halves."""
     return STRAIGHT * u.spec.move
@@ -353,7 +361,7 @@ def can_use(b, user, ability, target):
         return False
     if ability.target == "cell":
         x, y = target if isinstance(target, tuple) else target.pos
-        return 0 <= x < b.width and 0 <= y < b.height and dist(user.pos, (x, y)) <= ability.range
+        return 0 <= x < b.width and 0 <= y < b.height and range_dist(b, user.pos, (x, y)) <= ability.range
     if ability.wait or ability.slip:     # a trick: one at hand, back after a melee blow
         if target.id != user.id or not user.trick or b.acted:
             return False
@@ -364,7 +372,7 @@ def can_use(b, user, ability, target):
         return False                     # already raised, or nothing left to raise
     if ability.target == "self":
         return target.id == user.id
-    if target.side == user.side or dist(user.pos, target.pos) > ability.range:
+    if target.side == user.side or range_dist(b, user.pos, target.pos) > ability.range:
         return False
     if ability.requires == "behind":
         return damage_factor(b, user, ability, target) > 0

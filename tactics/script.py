@@ -23,7 +23,7 @@ that feels good, then teach an enemy (RL) to behave like that depending on circu
 
 import heapq
 
-from tactics.core import aim, can_use, dist, free, heeds, ways
+from tactics.core import aim, can_use, dist, free, heeds, range_dist, ways
 
 
 def target_of(b, u):
@@ -41,7 +41,7 @@ def distances(b, u, t, reach):
     tx, ty = t.pos
     goals = [(x, y) for x in range(max(0, tx - reach), min(w, tx + reach + 1))
              for y in range(max(0, ty - reach), min(h, ty + reach + 1))
-             if (x, y) not in taken and (x, y) not in b.blocked]
+             if (x, y) not in taken and (x, y) not in b.blocked and range_dist(b, (x, y), t.pos) <= reach]
     d = dict.fromkeys(goals, 0)
     todo = [(0, c) for c in goals]
     while todo:
