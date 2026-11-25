@@ -85,7 +85,10 @@ def test_a_cell_spell_is_aimed_with_the_d_pad_and_tied_with_l1_r1():
         g.update(0, instant=True)
     g.press("square")                                        # the fire wave
     start = g.aimed()
-    assert isinstance(start[2], tuple) and any(e.pos == start[2] for e in g.b.units if e.side)
+    mage = g.b.active                                        # an enemy in range, else his own cell
+    near = [e.pos for e in g.b.units if e.side and max(abs(e.pos[0] - mage.pos[0]),
+                                                        abs(e.pos[1] - mage.pos[1])) <= 4]
+    assert start[2] in (near or [mage.pos])
     g.press("left")
     assert g.aimed()[2] == (start[2][0] - 1, start[2][1])
     g.press("r1")

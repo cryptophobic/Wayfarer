@@ -20,11 +20,10 @@ that feels good, then teach an enemy (RL) to behave like that depending on circu
   can reach (a blow from behind first, being the strongest), counting calm as a blow of calm x
   the target's fear; else walk like the brute.
 """
-from collections import deque
 
-from tactics.core import DIRS, aim, can_use, dist, free, heeds
+import heapq
 
-STEPS = tuple(DIRS.values())
+from tactics.core import aim, can_use, dist, free, heeds, ways
 
 
 def target_of(b, u):
@@ -35,22 +34,24 @@ def target_of(b, u):
 
 
 def distances(b, u, t, reach):
-    """Steps from every cell to a cell within `reach` of t, walking around units and walls."""
-    taken = set(b.blocked) | {x.pos for x in b.units if x.id != u.id}
+    """Movement (in halves, like b.mp) from every cell to a cell within `reach` of t, walking
+    around units and walls. Steps are symmetric, so this is searched from the goals outwards."""
+    taken = {x.pos for x in b.units if x.id != u.id}
     w, h = b.width, b.height
     tx, ty = t.pos
     goals = [(x, y) for x in range(max(0, tx - reach), min(w, tx + reach + 1))
-             for y in range(max(0, ty - reach), min(h, ty + reach + 1)) if (x, y) not in taken]
+             for y in range(max(0, ty - reach), min(h, ty + reach + 1))
+             if (x, y) not in taken and (x, y) not in b.blocked]
     d = dict.fromkeys(goals, 0)
-    todo = deque(goals)
+    todo = [(0, c) for c in goals]
     while todo:
-        c = todo.popleft()
-        nd = d[c] + 1
-        for dx, dy in STEPS:
-            n = (c[0] + dx, c[1] + dy)
-            if n not in d and 0 <= n[0] < w and 0 <= n[1] < h and n not in taken:
-                d[n] = nd
-                todo.append(n)
+        k, c = heapq.heappop(todo)
+        if k > d[c]:
+            continue
+        for _, n, cost in ways(b, c):
+            if n not in taken and k + cost < d.get(n, 1 << 30):
+                d[n] = k + cost
+                heapq.heappush(todo, (k + cost, n))
     return d
 
 
@@ -69,13 +70,14 @@ def _chase(b, u, t, dash=True):
     reach = max((a.range for a in u.spec.abilities if a.damage), default=1)
     d = distances(b, u, t, reach)
     here = d.get(u.pos)
-    if here and b.mp > 0:
-        for name, (dx, dy) in DIRS.items():
-            n = (u.pos[0] + dx, u.pos[1] + dy)
-            if free(b, n) and d.get(n, 99) < here:
-                return ("move", name)
-    if here and b.mp == 0 and not b.acted and b.rules.dash and dash:
-        return ("dash",)
+    if here:
+        closer = [(d[n] + cost, cost, k, name) for k, (name, n, cost) in enumerate(ways(b, u.pos))
+                  if free(b, n) and d.get(n, 1 << 30) < here]
+        steps = [c for c in closer if c[1] <= b.mp]
+        if steps:                              # along a shortest way; on a tie straight, then
+            return ("move", min(steps)[3])     # up, down, left, right
+        if closer and not b.acted and b.rules.dash and dash:
+            return ("dash",)
     return ("end",)
 
 

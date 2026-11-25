@@ -405,9 +405,10 @@ class BattleText:
     reloaded = "Data reloaded from tactics/data/"
     rules_line = "opportunity: {o} · backstab: {u} · dash: {d}"
     yes, no = "on", "off"
+    diagonal_rule = "diagonals: 1.5"
     behind_rule = {"facing": "from behind", "any": "any side"}
     knows = "knows weak spots of"
-    controls = (("dpad", "move", "arrows"), ("square", "ability 1-4", "A S D F"),
+    controls = (("dpad", "move (two: diagonal)", "arrows"), ("square", "ability 1-4", "A S D F"),
                 ("l1", "dash", "Q"), ("r1", "end turn", "E"),
                 ("cross", "confirm", "Enter"), ("circle", "cancel", "Backspace"),
                 ("start", "reload data", "R"))
@@ -538,9 +539,10 @@ class UkrainianBattle(BattleText):
     reloaded = "Дані перечитано з tactics/data/"
     rules_line = "навздогін: {o} · у спину: {u} · ривок: {d}"
     yes, no = "так", "ні"
+    diagonal_rule = "діагоналі: 1,5"
     behind_rule = {"facing": "лише ззаду", "any": "з будь-якого боку"}
     knows = "знає вразливості"
-    controls = (("dpad", "рух", "стрілки"), ("square", "уміння 1-4", "A S D F"),
+    controls = (("dpad", "рух (дві: навскіс)", "стрілки"), ("square", "уміння 1-4", "A S D F"),
                 ("l1", "ривок", "Q"), ("r1", "кінець ходу", "E"),
                 ("cross", "так", "Enter"), ("circle", "скасувати", "Backspace"),
                 ("start", "перечитати дані", "R"))

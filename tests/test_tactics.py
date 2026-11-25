@@ -40,7 +40,7 @@ def test_movement_points_and_one_action_and_dash():
         b, _ = step(b, ("move", "right"))
     assert b.mp == 0 and not any(a[0] == "move" for a in legal(b))
     b, _ = step(b, ("dash",))
-    assert b.mp == 5 and b.acted and ("dash",) not in legal(b)
+    assert b.mp == 10 and b.acted and ("dash",) not in legal(b)           # halves
     assert not any(a[0] == "use" for a in legal(b))
 
 
@@ -341,6 +341,52 @@ def test_a_merciful_planner_prefers_breaking_to_killing_but_still_wins():
     assert evaluate(won, mercy=400) > evaluate(b, mercy=400)     # a win with a kill beats no win
 
 
+
+# --- diagonal steps: 1.5 a step, counted in halves; no cutting a wall's corner ------------------------
+DIAG = Rules(diagonal=True)
+
+
+def test_diagonal_steps_cost_one_and_a_half():
+    b = battle((ROGUE, 0, (0, 0)), (TROLL, 1, (14, 8)), rules=DIAG)    # move 5 = 10 halves
+    for _ in range(3):
+        b, _ = step(b, ("move", "down_right"))
+    assert b.unit(0).pos == (3, 3) and b.mp == 1 and b.unit(0).facing == (1, 1)
+    assert not any(a[0] == "move" for a in legal(b))         # 1 half left: not even a straight step
+    plain_rules = battle((ROGUE, 0, (0, 0)), (TROLL, 1, (14, 8)))
+    assert ("move", "down_right") not in legal(plain_rules)  # off unless the rules say so
+
+
+def test_the_users_table_of_what_is_left_after_moving_five():
+    """The user's check (2026-11-25): from a corner, what is left in every cell (in halves)."""
+    from tactics.core import ways
+    b = battle((ROGUE, 0, (0, 5)), (TROLL, 1, (14, 8)), rules=DIAG)
+    left, todo = {(0, 5): 10}, [(0, 5)]
+    while todo:
+        c = todo.pop()
+        for _, n, cost in ways(b, c):
+            if 0 <= n[0] <= 5 and 0 <= n[1] <= 5 and left[c] - cost >= 0 and left[c] - cost > left.get(n, -1):
+                left[n] = left[c] - cost
+                todo.append(n)
+    table = [[left.get((x, y)) for x in range(6)] for y in range(6)]
+    assert table == [[0, None, None, None, None, None],
+                     [2, 1, 0, None, None, None],
+                     [4, 3, 2, 1, None, None],
+                     [6, 5, 4, 2, 0, None],
+                     [8, 7, 5, 3, 1, None],
+                     [10, 8, 6, 4, 2, 0]]
+
+
+def test_no_cutting_a_walls_corner():
+    b = battle((ROGUE, 0, (1, 1)), (TROLL, 1, (14, 8)), rules=DIAG, blocked=[(2, 1)])
+    assert ("move", "down_right") not in legal(b) and ("move", "up_right") not in legal(b)
+    assert ("move", "down_left") in legal(b)
+
+
+def test_a_brute_walks_the_diagonal_when_it_is_shorter():
+    b = battle((plain("troll", 9, 1), 1, (0, 0)), (ROGUE, 0, (4, 4)), rules=DIAG)
+    b = replace(b, queue=(0, 1))
+    assert brute(b) == ("move", "down_right")
+
 # --- the mage: area, a delayed cast that can be broken, the strength of the place -----------------
 
 WAVE = Ability("wave", damage=2, range=4, area=1, delay=True, surge=1)
@@ -577,7 +623,7 @@ def test_waiting_goes_to_the_end_of_this_round_and_back_to_its_place_the_next():
     assert b.active.id == 1 and b.queue == (1, 2, 0) and ("used", 0, "wait", 0) in ev
     b, _ = step(b, ("end",))
     b, _ = step(b, ("end",))
-    assert b.active.id == 0 and b.mp == 5 and b.round == 1        # his turn, whole, at the end
+    assert b.active.id == 0 and b.mp == 10 and b.round == 1        # his turn, whole, at the end
     assert ("use", "wait", 0) not in legal(b)                      # spent: no blow since
     b, _ = step(b, ("end",))
     assert b.round == 2 and b.active.id == 0                       # first again
@@ -611,7 +657,7 @@ def test_a_slip_is_a_dash_with_no_blows_as_he_leaves_and_spends_the_trick():
         b, ev = step(b, ("move", "left"))
         return b, [e for e in ev if e[0] == "opportunity"]
     b, hits = leave(("use", "slip", 0))
-    assert hits == [] and b.mp == 9 and b.acted and not b.unit(0).trick
+    assert hits == [] and b.mp == 18 and b.acted and not b.unit(0).trick
     assert leave(("dash",))[1] != []                               # a plain dash: they hit
     assert leave(None)[1] != []
 
@@ -630,7 +676,7 @@ def test_a_challenge_closes_the_enemy_to_challenges_and_only_the_sword_opens_it_
     gart = UnitSpec("knight", 8, 3, 10, (sword, BLOCK, TAUNT), shield=3)
     b = battle((gart, 0, (5, 5)), (BITER, 1, (6, 5)), (REN, 0, (7, 5)))
     assert b.unit(1).taunt_open                                     # everyone starts open
-    b = replace(b, queue=(0, 1, 2), mp=gart.move)                  # the knight first, for the test
+    b = replace(b, queue=(0, 1, 2), mp=2 * gart.move)                  # the knight first, for the test
     b, _ = step(b, ("use", "challenge", 0))
     assert b.unit(1).focus == 0 and not b.unit(1).taunt_open
     b = replace(b, units=tuple(replace(u, focus=2) if u.id == 1 else u for u in b.units))
@@ -641,7 +687,7 @@ def test_a_challenge_closes_the_enemy_to_challenges_and_only_the_sword_opens_it_
     b, _ = step(b, ("end",))
     b, _ = step(b, ("use", "dagger", 1))                           # Rhen's dagger doesn't open it
     assert not b.unit(1).taunt_open
-    b = replace(b, queue=(0,) + tuple(i for i in b.queue if i != 0), acted=False, mp=gart.move)
+    b = replace(b, queue=(0,) + tuple(i for i in b.queue if i != 0), acted=False, mp=2 * gart.move)
     b, _ = step(b, ("use", "sword", 1))                            # the sword does
     assert b.unit(1).taunt_open
 
@@ -652,11 +698,11 @@ def test_the_finisher_doesnt_chase_what_it_cant_catch():
     rogue = UnitSpec("rogue", 3, 5, 15, (DAGGER,))
     # it attends to the rogue, far away; the knight is three steps off: it goes for the knight
     b = battle((knight, 0, (5, 4)), (rogue, 0, (14, 8)), (troll, 1, (9, 4)), focus={2: 1})
-    b = replace(b, queue=(2, 0, 1), mp=3)
+    b = replace(b, queue=(2, 0, 1), mp=6)
     assert finisher(b) == ("move", "left")
     # nobody in reach this turn: it keeps after the rogue
     b = battle((knight, 0, (0, 0)), (rogue, 0, (14, 8)), (troll, 1, (7, 4)), focus={2: 1})
-    b = replace(b, queue=(2, 0, 1), mp=3)
+    b = replace(b, queue=(2, 0, 1), mp=6)
     assert finisher(b) in (("move", "right"), ("move", "down"))
 
 
@@ -680,6 +726,6 @@ def test_a_rally_moves_allies_near_up_the_next_rounds_queue_only():
 def test_a_shock_to_spirit_from_a_fallen_ally_is_said_aloud():
     wolf = UnitSpec("wolf", 1, 4, 14, (Ability("bite", 1),), script="nearest", fear=1.0)
     b = battle((GART, 0, (5, 5)), (wolf, 1, (6, 5)), (wolf, 1, (7, 5)))
-    b = replace(b, queue=(0, 1, 2), mp=GART.move)                 # the knight first, for the test
+    b = replace(b, queue=(0, 1, 2), mp=2 * GART.move)                 # the knight first, for the test
     b, ev = step(b, ("use", "sword", 1))
     assert ("died", 1) in ev and ("shaken", 2, 1, 2.0, "near") in ev

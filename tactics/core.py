@@ -1,8 +1,9 @@
 """Tactical skirmish core (design_notes.md §9, RULES_HISTORY.md §1-3). Pure and deterministic.
 
 One shared queue: every round, all living units take one turn each, by Initiative (ties: side 0
-first, then id). A turn has movement points (1 per orthogonal step) and one action: an ability
-or a dash (the move again). Abilities are data (tactics/data/abilities.json), each a few effects:
+first, then id). A turn has movement points, counted in halves (`b.mp`: 2 x the unit's move; a
+straight step costs 2, and with `Rules.diagonal` a diagonal step costs 3, never cutting a wall's
+corner) and one action: an ability or a dash (the move again). Abilities are data (tactics/data/abilities.json), each a few effects:
 
 - damage N to the target (halved, rounded up, if the target is guarded);
 - hits: how many times the damage lands (each blow halved separately by guard);
@@ -80,6 +81,9 @@ def replace(obj, **changes):
 
 
 DIRS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
+DIAGONALS = {"up_left": (-1, -1), "up_right": (1, -1), "down_left": (-1, 1), "down_right": (1, 1)}
+STEPS = {**DIRS, **DIAGONALS}
+STRAIGHT, SLANT = 2, 3                   # what a step costs, in halves of a movement point
 RING = ((0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1))   # clockwise
 
 
@@ -157,6 +161,7 @@ class Rules:
     unseen: str = "attention"            # "attention" | "any"
     behind: str = "facing"               # "facing" | "any"
     dash: bool = True
+    diagonal: bool = False               # diagonal steps (1.5 a step, no cutting a wall's corner)
 
 
 @dataclass(frozen=True)
@@ -282,7 +287,7 @@ def _new_round(b, first=False, events=None):
 def _start_turn(b, events=None):
     u = b.active
     b = _set(b, u.id, guarded=False, reaction=True)
-    b = replace(b, mp=u.spec.move, acted=False, slip=False)
+    b = replace(b, mp=full_move(u), acted=False, slip=False)
     if u.casting and u.cast_after is not None and not u.cast_ready:
         b = _set(b, u.id, cast_ready=True)               # tied to an ally: held until its turn ends
     elif u.casting:
@@ -301,6 +306,30 @@ def _land(b, u, events):
     for t in sorted((x for x in b.units if dist(x.pos, cell) <= a.area), key=lambda x: x.id):
         b = _strike(b, u.id, t.id, a, events, "hit")
     return b
+
+
+def full_move(u):
+    """A turn's movement, in halves."""
+    return STRAIGHT * u.spec.move
+
+
+def ways(b, cell):
+    """(direction, next cell, cost) of every step from cell the board allows: inside it, off the
+    walls, and diagonally only with Rules.diagonal and only if neither side of the corner is a
+    wall. Units in the way are the caller's business."""
+    out = []
+    x, y = cell
+    for name, (dx, dy) in STEPS.items():
+        n = (x + dx, y + dy)
+        if not (0 <= n[0] < b.width and 0 <= n[1] < b.height) or n in b.blocked:
+            continue
+        if dx and dy:
+            if not b.rules.diagonal or (x + dx, y) in b.blocked or (x, y + dy) in b.blocked:
+                continue
+            out.append((name, n, SLANT))
+        else:
+            out.append((name, n, STRAIGHT))
+    return out
 
 
 def _set(b, uid, **kw):
@@ -329,7 +358,7 @@ def can_use(b, user, ability, target):
         if target.id != user.id or not user.trick or b.acted:
             return False
         if ability.wait:                 # only before anything is done, never as the last
-            return b.mp == user.spec.move and len(b.queue) > 1
+            return b.mp == full_move(user) and len(b.queue) > 1
         return b.rules.dash
     if ability.stance == "defense" and (user.stance == "defense" or not user.shield):
         return False                     # already raised, or nothing left to raise
@@ -376,10 +405,9 @@ def legal(b):
     if u is None:
         return []
     out = []
-    if b.mp > 0:
-        for d, (dx, dy) in DIRS.items():
-            if free(b, (u.pos[0] + dx, u.pos[1] + dy)):
-                out.append(("move", d))
+    for d, n, cost in ways(b, u.pos):
+        if cost <= b.mp and free(b, n):
+            out.append(("move", d))
     if not b.acted:
         if b.rules.dash:
             out.append(("dash",))
@@ -401,9 +429,10 @@ def step(b, action, check=True):
     events = []
     kind = action[0]
     if kind == "move":
-        dx, dy = DIRS[action[1]]
+        dx, dy = STEPS[action[1]]
         old, new = u.pos, (u.pos[0] + dx, u.pos[1] + dy)
-        b = replace(_set(b, u.id, pos=new, facing=(dx, dy)), mp=b.mp - 1)
+        cost = SLANT if dx and dy else STRAIGHT
+        b = replace(_set(b, u.id, pos=new, facing=(dx, dy)), mp=b.mp - cost)
         events.append(("moved", u.id, new))
         if b.rules.opportunity and not b.slip:
             for e in sorted(b.units, key=lambda e: e.id):
@@ -417,7 +446,7 @@ def step(b, action, check=True):
                     b = _strike(b, e.id, u.id, a, events, "opportunity")
                     b = _mend(b, e.id, a)
     elif kind == "dash":
-        b = replace(b, mp=b.mp + u.spec.move, acted=True)
+        b = replace(b, mp=b.mp + full_move(u), acted=True)
         events.append(("dashed", u.id))
     elif kind == "use":
         a = u.spec.ability(action[1])
@@ -430,7 +459,7 @@ def step(b, action, check=True):
             return _start_turn(b, events), events
         if a.slip:                                  # a dash, and nobody hits him as he goes
             events.append(("used", u.id, a.name, u.id))
-            b = replace(_set(b, u.id, trick=False), mp=b.mp + u.spec.move, acted=True, slip=True)
+            b = replace(_set(b, u.id, trick=False), mp=b.mp + full_move(u), acted=True, slip=True)
             return b, events
         factor = damage_factor(b, u, a, t) * stance_factor(u, a)
         b = replace(b, acted=True)

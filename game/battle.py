@@ -43,7 +43,8 @@ from tactics import replay
 from tactics.agents import ALL_GUESSES, Planner, endure, scripted_action
 from tactics.mcts import MCTS
 from tactics.config import apply_control, apply_params, build, load, load_arena, load_stats, parse_control
-from tactics.core import DIRS, damage_factor, dist, free, legal, rear, stance_factor, step, strength
+from tactics.core import (DIRS, STEPS, damage_factor, dist, free, legal, rear, stance_factor, step, strength,
+                          ways)
 
 from .text import BATTLE_LANGUAGES, DEFAULT
 
@@ -92,6 +93,9 @@ PAD = {pygame.CONTROLLER_BUTTON_DPAD_UP: "up", pygame.CONTROLLER_BUTTON_DPAD_DOW
        pygame.CONTROLLER_BUTTON_X: "square", pygame.CONTROLLER_BUTTON_Y: "triangle",
        pygame.CONTROLLER_BUTTON_LEFTSHOULDER: "l1", pygame.CONTROLLER_BUTTON_RIGHTSHOULDER: "r1",
        pygame.CONTROLLER_BUTTON_START: "start"}
+KEYS.update({pygame.K_KP8: "up", pygame.K_KP2: "down", pygame.K_KP4: "left", pygame.K_KP6: "right",
+             pygame.K_KP7: "up_left", pygame.K_KP9: "up_right", pygame.K_KP1: "down_left",
+             pygame.K_KP3: "down_right"})
 TRIGGERS = {pygame.CONTROLLER_AXIS_TRIGGERLEFT: "l2", pygame.CONTROLLER_AXIS_TRIGGERRIGHT: "r2"}
 AGENT_STEP = 0.25                                  # seconds between a planner's or script's actions
 REPLAY_SPEEDS = (1.0, 0.5, 0.25, 0.15, 0.07, 0.03)  # seconds between the actions of a log played back
@@ -258,6 +262,11 @@ class BattleScreen:
     def say(self, text):
         self.toast = (text, self.clock)
 
+    def chords(self):
+        """Whether two directions held together mean a diagonal step (then a single direction
+        steps when it is let go, see main)."""
+        return self.b.rules.diagonal and self.tape is None
+
     def provoked(self, direction):
         """Who would hit the active unit if it stepped this way, and how hard."""
         n, events = step(self.b, ("move", direction), check=False)
@@ -286,8 +295,8 @@ class BattleScreen:
             whens = self.whens(options[i])
             if button in ("l1", "r1") and len(whens) > 1:        # a delayed spell: when it lands
                 self.target = (options, i, origin, (when + (1 if button == "r1" else -1)) % len(whens))
-            elif button in DIRS and isinstance(options[i][2], tuple):   # a cell: the D-pad moves it
-                (x, y), (dx, dy) = options[i][2], DIRS[button]
+            elif button in STEPS and isinstance(options[i][2], tuple):  # a cell: the D-pad moves it
+                (x, y), (dx, dy) = options[i][2], STEPS[button]
                 j = next((k for k, o in enumerate(options) if o[1] == options[i][1]
                           and o[2] == (x + dx, y + dy)), i)
                 self.target = (options, j, origin, when)
@@ -300,7 +309,7 @@ class BattleScreen:
                 self.mode, self.target = "idle", None
             return
         u, b = self.b.active, self.b
-        if button in DIRS:
+        if button in STEPS:
             if ("move", button) not in legal(b):
                 return
             hits = self.provoked(button)
@@ -431,21 +440,21 @@ class BattleScreen:
     def draw_reach(self, s):
         """Cells this turn's moves reach: dots, red where every way there draws a hit."""
         b, u = self.b, self.b.active
-        best = {u.pos: 0}
-        todo = deque([(u.pos, 0, 0)])
+        seen = {(u.pos, b.mp): 0}                    # (cell, movement left) -> fewest hits
+        todo = deque([(u.pos, b.mp, 0)])
         while todo:
-            c, steps, hits = todo.popleft()
-            if steps == b.mp:
-                continue
-            for dx, dy in DIRS.values():
-                n = (c[0] + dx, c[1] + dy)
-                if not free(b, n):
+            c, mp, hits = todo.popleft()
+            for _, n, cost in ways(b, c):
+                if cost > mp or not free(b, n):
                     continue
                 left = len(self.threats(c) - self.threats(n)) if b.rules.opportunity and not b.slip else 0
-                h = hits + left
-                if h < best.get(n, 99):
-                    best[n] = h
-                    todo.append((n, steps + 1, h))
+                k = (n, mp - cost)
+                if hits + left < seen.get(k, 99):
+                    seen[k] = hits + left
+                    todo.append((n, mp - cost, hits + left))
+        best = {}
+        for (c, _), h in seen.items():
+            best[c] = min(h, best.get(c, 99))
         for c, h in best.items():
             if c != u.pos:
                 pygame.draw.circle(s, WARN if h else TEAM[u.side], self.center(c), 5 if h else 4)
@@ -601,6 +610,8 @@ class BattleScreen:
         r = b.rules
         rules = t.rules_line.format(o=t.yes if r.opportunity else t.no,
                                     u=t.behind_rule[r.behind], d=t.yes if r.dash else t.no)
+        if r.diagonal:
+            rules += " · " + t.diagonal_rule
         if b.power:
             rules += " · " + t.power.format(b.power)
         for line in _wrap(small, rules, W - x - 14):
@@ -625,10 +636,10 @@ class BattleScreen:
             gauges.append((t.spirit, round(u.spirit, 1), u.spec.hp, SPIRIT_C))
         if u.spec.shield:
             gauges.append((t.shield, u.shield, u.spec.shield, SHIELD_C))
-        for label, value, top, color in gauges + [(t.moves, b.mp, u.spec.move, MOVE_C)]:
+        for label, value, top, color in gauges + [(t.moves, b.mp / 2, u.spec.move, MOVE_C)]:
             _text(s, small, label, (x, y), GREY)
             _bar(s, (x + 100, y + 4, 140, 8), min(1, value / top), color)
-            _text(s, small, f"{value}/{top}", (x + 250, y), WHITE)
+            _text(s, small, f"{value:g}/{top}", (x + 250, y), WHITE)
             y += 22
         status = t.action_used if b.acted else t.action_free
         if u.guarded:
@@ -802,6 +813,27 @@ def main():
     controller.init()
     pads = [controller.Controller(i) for i in range(controller.get_count()) if controller.is_controller(i)]
     held = set()                                   # triggers are axes: fire once per pull
+    pressed, chorded = [], set()                   # directions held; those spent on a diagonal
+
+    def direction_down(name):
+        if not game.chords():
+            return game.press(name)
+        other = next((d for d in pressed if (d in ("up", "down")) != (name in ("up", "down"))), None)
+        pressed.append(name)
+        if other:                                  # two at once: a diagonal step
+            v, h = (other, name) if other in ("up", "down") else (name, other)
+            chorded.update((other, name))
+            game.press(f"{v}_{h}")
+
+    def direction_up(name):
+        if name not in pressed:
+            return
+        pressed.remove(name)
+        if name in chorded:
+            chorded.discard(name)
+        else:                                      # let go alone: a straight step
+            game.press(name)
+
     clock = pygame.time.Clock()
     while True:
         dt = clock.tick(60) / 1000
@@ -810,10 +842,18 @@ def main():
                 game.save_log()
                 pygame.quit()
                 return
-            if e.type == pygame.KEYDOWN and e.key in KEYS:
+            if e.type == pygame.KEYDOWN and e.key in KEYS and KEYS[e.key] in DIRS:
+                direction_down(KEYS[e.key])
+            elif e.type == pygame.KEYUP and e.key in KEYS and KEYS[e.key] in DIRS:
+                direction_up(KEYS[e.key])
+            elif e.type == pygame.KEYDOWN and e.key in KEYS:
                 game.press(KEYS[e.key])
             elif e.type == pygame.CONTROLLERDEVICEADDED:
                 pads.append(controller.Controller(e.device_index))
+            elif e.type == pygame.CONTROLLERBUTTONDOWN and e.button in PAD and PAD[e.button] in DIRS:
+                direction_down(PAD[e.button])
+            elif e.type == pygame.CONTROLLERBUTTONUP and e.button in PAD and PAD[e.button] in DIRS:
+                direction_up(PAD[e.button])
             elif e.type == pygame.CONTROLLERBUTTONDOWN and e.button in PAD:
                 game.press(PAD[e.button])
             elif e.type == pygame.CONTROLLERAXISMOTION and e.axis in TRIGGERS:
