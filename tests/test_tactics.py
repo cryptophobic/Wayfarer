@@ -312,17 +312,53 @@ def test_damage_shakes_spirit_by_fear_and_a_broken_unit_yields_and_loses_the_bat
     assert b.winner == 0 and b.unit(1) is None
 
 
-def test_calm_needs_the_target_to_look_at_you_and_takes_calm_times_fear():
+def test_calm_needs_the_monk_in_front_of_the_target_and_takes_calm_times_fear():
     monk = spec(CFG, "monk")
     brigand = fearful("brigand", 8, 1.5)
-    b = battle((monk, 0, (4, 4)), (KNIGHT, 0, (0, 0)), (brigand, 1, (6, 4)), focus={2: 1})
-    assert ("use", "calm", 2) not in legal(b)               # it looks at the knight
+    b = battle((monk, 0, (4, 4)), (KNIGHT, 0, (10, 0)), (brigand, 1, (6, 4)), focus={2: 1})
+    assert ("use", "calm", 2) not in legal(b)               # it looks at the knight, away from him
     b, _ = step(b, ("use", "beckon", 2))
     assert b.unit(2).focus == 0
     b = replace(b, queue=(0,), acted=False)
     b, ev = step(b, ("use", "calm", 2))
     assert ("calmed", 0, 2) in ev and b.unit(2).hp == 8 and b.unit(2).spirit == 8 - 3 * 1.5
 
+
+
+SERMON = Ability("sermon", target="self", hold=2)
+PREACHER = UnitSpec("monk", 5, 3, 11, (SERMON, Ability("calm", range=3, requires="seen", calm=3)))
+
+
+def test_a_sermon_sits_everyone_near_out_of_one_turn_then_they_go_last():
+    wolf = fearful("wolf", 6, 1.0, initiative=14)
+    b = battle((PREACHER, 0, (4, 4)), (wolf, 1, (6, 4)), (wolf, 1, (5, 6)), (wolf, 1, (9, 4)))
+    b = replace(b, queue=(0, 1, 2, 3), mp=6)
+    b, ev = step(b, ("use", "sermon", 0))
+    assert [e for e in ev if e[0] == "held"] == [("held", 1, 0), ("held", 2, 0)]   # 3 is too far
+    assert b.unit(1).facing == (-1, 0) and b.unit(1).focus == 0
+    b, ev = step(b, ("end",))                                # 1 and 2 sit, 3 takes its turn
+    assert ("sat", 1) in ev and ("sat", 2) in ev and b.active.id == 3
+    b, ev = step(b, ("end",))                                # a new round: the listeners go last
+    assert b.round == 2 and b.queue == (3, 0, 1, 2)
+    b, _ = step(b, ("end",))
+    assert ("use", "sermon", 0) not in legal(b)              # 1 and 2 have heard it, 3 is far
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("end",))
+    b, ev = step(b, ("end",))                                # round 3: back in their places
+    assert b.queue == (1, 2, 3, 0)
+
+
+def test_a_sermon_is_heard_once_and_a_blow_gets_a_listener_up():
+    wolf = fearful("wolf", 6, 1.0, initiative=14)
+    b = battle((PREACHER, 0, (4, 4)), (ROGUE, 0, (0, 0)), (wolf, 1, (5, 4)))
+    b = replace(b, queue=(0, 1, 2), mp=6)
+    b, _ = step(b, ("use", "sermon", 0))
+    assert b.unit(2).held and b.unit(2).heard
+    b, _ = step(b, ("move", "left"))                         # no bite as the monk walks off
+    assert b.unit(0).hp == 5
+    b, _ = step(b, ("end",))
+    b, ev = step(b, ("use", "bow", 2))                       # the bowman's arrow gets it up
+    assert ("woke", 2) in ev and not b.unit(2).held
 
 def test_a_falling_ally_shakes_those_nearby_and_more_if_left_alone():
     b = battle((KNIGHT, 0, (4, 4)), (KNIGHT, 0, (4, 6)),

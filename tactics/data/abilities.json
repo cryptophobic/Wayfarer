@@ -62,10 +62,16 @@
   },
   "calm": {
     "name": {"uk": "заспокоїти", "en": "calm"},
-    "about": "No damage: the target loses 3 x its fear of spirit. Only on someone looking at you.",
-    "range": 2,
+    "about": "No damage: the target loses 3 x its fear of spirit. Only on someone looking at you (you are in front of it: straight ahead or a front diagonal).",
+    "range": 3,
     "requires": "seen",
     "calm": 3
+  },
+  "sermon": {
+    "name": {"uk": "проповідь", "en": "sermon"},
+    "about": "Every enemy within 2 that hasn't heard one yet sits down to listen: it turns to the monk, sits out its next turn (no step, no blow) and goes last in the round after. A blow that hurts it gets it up. Once per enemy per battle.",
+    "target": "self",
+    "hold": 2
   },
   "beckon": {
     "name": {"uk": "покликати", "en": "beckon"},

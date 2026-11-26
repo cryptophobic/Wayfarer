@@ -29,7 +29,7 @@
     "hp": 5,
     "move": 3,
     "initiative": 11,
-    "abilities": ["calm", "beckon", "defend"]
+    "abilities": ["calm", "sermon", "beckon", "defend"]
   },
   "wolf": {
     "name": {"uk": "Вовк", "en": "Wolf"},

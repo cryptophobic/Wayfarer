@@ -1,0 +1,3 @@
+{"about": "To try (RULES_HISTORY §17): Eli calms a wolf that runs at him, preaches the pack down inside Kael's square, calms another; the wave tied to Eli lands right after. Same wolves as kael_rhen_wolves.",
+ "arena": "wolf_gate_eli",
+ "set": {"wolf.fear": 1.0, "wolf.hp": 6, "wolf.script": "nearest", "bite.damage": 1}}

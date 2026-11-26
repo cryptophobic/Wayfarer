@@ -436,7 +436,7 @@ class BattleText:
             bits.append("lands at your next turn or after an ally, a blow on you breaks it")
         if a.range > 1:
             bits.append(f"range {a.range}")
-        if a.target == "self" and not a.group:
+        if a.target == "self" and not a.group and not a.hold:
             bits.append("on yourself")
         if a.requires == "unseen":
             bits.append("only if it looks away")
@@ -449,7 +449,10 @@ class BattleText:
         if a.guard:
             bits.append("half damage till your turn")
         if a.calm:
-            bits.append(f"spirit -{a.calm} x its fear, only if it looks at you")
+            bits.append(f"spirit -{a.calm} x its fear, only if it looks at you (you are in front of it)")
+        if a.hold:
+            bits.append(f"every enemy within {a.hold} who hasn't heard one sits out its next turn, "
+                        "then goes last; a blow gets it up")
         if a.stance == "defense":
             bits.append("defense stance: the shield soaks up damage till it breaks; a melee blow mends it")
         if a.stance == "attack":
@@ -480,6 +483,12 @@ class BattleText:
             return f"{who(e[1])}: dash"
         if k == "unmoved":
             return f"{who(e[1])} doesn't fall for the challenge"
+        if k == "held":
+            return f"{who(e[1])} sits down to listen to {who(e[2])}"
+        if k == "sat":
+            return f"{who(e[1])} sits and listens"
+        if k == "woke":
+            return f"{who(e[1])} jumps up at the blow"
         if k == "rallied":
             return f"{who(e[1])} takes heart: +{e[3]} Initiative next round"
         if k == "shaken":
@@ -570,7 +579,7 @@ class UkrainianBattle(BattleText):
             bits.append("спрацює на твоєму наступному ході або після супутника, удар по тобі збиває")
         if a.range > 1:
             bits.append(f"дальність {a.range}")
-        if a.target == "self" and not a.group:
+        if a.target == "self" and not a.group and not a.hold:
             bits.append("на себе")
         if a.requires == "unseen":
             bits.append("коли не дивиться на тебе")
@@ -583,7 +592,10 @@ class UkrainianBattle(BattleText):
         if a.guard:
             bits.append("пів шкоди до свого ходу")
         if a.calm:
-            bits.append(f"дух -{a.calm} × його страх, лише коли дивиться на тебе")
+            bits.append(f"дух -{a.calm} × його страх, лише коли дивиться на тебе (ти перед ним)")
+        if a.hold:
+            bits.append(f"вороги в межах {a.hold}, що ще не чули, сідають слухати: пропускають хід, "
+                        "потім ходять останніми; удар піднімає")
         if a.stance == "defense":
             bits.append("оборонна стійка: щит тримає шкоду, доки не проб'ють; лагодить його удар зблизька")
         if a.stance == "attack":
@@ -615,6 +627,12 @@ class UkrainianBattle(BattleText):
             return f"{who(e[1])}: ривок"
         if k == "unmoved":
             return f"{who(e[1])} не ведеться на виклик"
+        if k == "held":
+            return f"{who(e[1])} сідає слухати: {who(e[2])}"
+        if k == "sat":
+            return f"{who(e[1])} сидить і слухає"
+        if k == "woke":
+            return f"{who(e[1])} схоплюється від удару"
         if k == "rallied":
             return f"{who(e[1])}: бойовий дух, +{e[3]} до ініціативи наступного раунду"
         if k == "shaken":

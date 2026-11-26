@@ -39,6 +39,10 @@ corner) and one action: an ability or a dash (the move again). Abilities are dat
   no more. An ability that `exposes` (Gart's sword) opens the one it strikes again;
 - rally N (morale; the challenge can carry it, off in the data for now): allies within
   `rally_range` of the user get +N Initiative for the next round's order;
+- hold R (Eli's sermon, RULES_HISTORY §17): every enemy within R that hasn't heard one yet
+  (`Unit.heard`) sits and listens: turned to the user, it sits out its next turn (no move, no
+  blow, no opportunity hits) and goes last in the round after (`dazed`). A blow that hurts it
+  gets it up. Once per enemy per battle;
 - tricks (Rhen; one button on the screen, `group`): a unit has one trick at hand (`Unit.trick`),
   spent by either, back after a melee blow (`mends`). wait: only before anything is done this
   turn, the user goes to the end of this round's queue (back in its place next round). slip: a
@@ -127,6 +131,7 @@ class Ability:
     wait: bool = False                   # trick: the user gives its place, to the end of this round
     slip: bool = False                   # trick: a dash with no opportunity hits after it
     group: str | None = None             # abilities that share one button on the screen ("trick")
+    hold: int = 0                        # sermon: enemies within this sit out their next turn
 
     @property
     def total(self):
@@ -185,6 +190,9 @@ class Unit:
     taunt_open: bool = True              # falls for a challenge; a challenge closes it, a blow
                                          # of an ability that `exposes` (the sword) opens it again
     rallied: int = 0                     # extra Initiative for the next round's order
+    heard: bool = False                  # has heard a sermon: it won't sit for another
+    held: bool = False                   # sits and listens: its next turn is skipped
+    dazed: bool = False                  # sat out a turn: last in the next round's order
 
 
 @dataclass(frozen=True)
@@ -273,14 +281,15 @@ def new_battle(placements, rules=Rules(), width=15, height=9, blocked=(), focus=
 
 
 def _order(units):
-    return tuple(u.id for u in sorted(units, key=lambda u: (-u.spec.initiative - u.rallied, u.side,
-                                                            u.id)))
+    return tuple(u.id for u in sorted(units, key=lambda u: (u.dazed, -u.spec.initiative - u.rallied,
+                                                            u.side, u.id)))
 
 
 def _new_round(b, first=False, events=None):
     b = replace(b, queue=_order(b.units), round=b.round if first else b.round + 1)
-    if any(u.rallied for u in b.units):              # a rally lasts one round's order
-        b = replace(b, units=tuple(replace(u, rallied=0) if u.rallied else u for u in b.units))
+    if any(u.rallied or u.dazed for u in b.units):   # a rally or a daze lasts one round's order
+        b = replace(b, units=tuple(replace(u, rallied=0, dazed=False) if u.rallied or u.dazed else u
+                                   for u in b.units))
     return _start_turn(b, events)
 
 
@@ -294,7 +303,21 @@ def _start_turn(b, events=None):
         b = _land(b, u, [] if events is None else events)
         if b.winner is None and b.unit(u.id) is None:
             return _next_turn(b, events)
+    if b.winner is None and b.unit(u.id) is not None and b.unit(u.id).held:   # sits and listens
+        b = _set(b, u.id, held=False, dazed=True)
+        if events is not None:
+            events.append(("sat", u.id))
+        return _next_turn(b, events)
     return b
+
+
+def sees(unit, cell):
+    """Whether cell is in front of the unit: the way it faces or either diagonal next to it (the
+    mirror of its back, `rear`)."""
+    if cell == unit.pos:
+        return False
+    i = RING.index(unit.facing)
+    return facing_to(unit.pos, cell) in (RING[i], RING[(i + 1) % 8], RING[(i - 1) % 8])
 
 
 def _land(b, u, events):
@@ -370,14 +393,18 @@ def can_use(b, user, ability, target):
         return b.rules.dash
     if ability.stance == "defense" and (user.stance == "defense" or not user.shield):
         return False                     # already raised, or nothing left to raise
+    if ability.hold:                     # a sermon needs someone to hear it
+        return target.id == user.id and any(e.side != user.side and not e.heard
+                                             and range_dist(b, e.pos, user.pos) <= ability.hold
+                                             for e in b.units)
     if ability.target == "self":
         return target.id == user.id
     if target.side == user.side or range_dist(b, user.pos, target.pos) > ability.range:
         return False
     if ability.requires == "behind":
         return damage_factor(b, user, ability, target) > 0
-    if ability.requires == "seen":
-        return target.focus == user.id
+    if ability.requires == "seen":       # the target looks at the user: the user is in front of it
+        return sees(target, user.pos)
     return not (ability.requires == "unseen" and b.rules.unseen == "attention"
                 and target.focus == user.id)
 
@@ -447,7 +474,7 @@ def step(b, action, check=True):
                 melee = [a for a in e.spec.abilities if a.plain_melee]
                 if e.spec.shield and e.stance != "attack":
                     melee = []
-                if (e.side != u.side and e.reaction and melee and b.unit(u.id)
+                if (e.side != u.side and e.reaction and melee and b.unit(u.id) and not e.held
                         and dist(e.pos, old) == 1 and dist(e.pos, new) > 1):
                     a = max(melee, key=lambda a: a.total)
                     b = _set(b, e.id, reaction=False)
@@ -491,6 +518,11 @@ def step(b, action, check=True):
                         continue
                     b = _set(b, e.id, focus=u.id, facing=facing_to(e.pos, u.pos), taunt_open=False)
                     events.append(("turned", e.id, u.id))
+        if a.hold:
+            for e in sorted(b.units, key=lambda e: e.id):
+                if e.side != u.side and range_dist(b, e.pos, u.pos) <= a.hold and not e.heard:
+                    b = _set(b, e.id, held=True, heard=True, focus=u.id, facing=facing_to(e.pos, u.pos))
+                    events.append(("held", e.id, u.id))
         if a.rally:
             for x in sorted(b.units, key=lambda x: x.id):
                 if x.side == u.side and x.id != u.id and dist(x.pos, u.pos) <= a.rally_range:
@@ -568,6 +600,9 @@ def _hit(b, attacker_id, target, ability, events, how, factor=1.0):
     events.append((how, attacker_id, ability.name, target.id, dmg))
     if hp > 0:
         b = _set(b, target.id, hp=hp)
+        if target.held and dmg > 0:                  # a blow gets a listener up
+            b = _set(b, target.id, held=False)
+            events.append(("woke", target.id))
         if target.casting and dmg > 0:
             b = _set(b, target.id, casting=None, cast_after=None, cast_ready=False)
             events.append(("interrupted", target.id))
