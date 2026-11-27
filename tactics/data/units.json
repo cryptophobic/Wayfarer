@@ -33,13 +33,13 @@
   },
   "wolf": {
     "name": {"uk": "Вовк", "en": "Wolf"},
-    "about": "A beast: runs when hurt (fear 2 breaks it at half health).",
+    "about": "The pack wolf every pair fights (RULES_HISTORY finding 29): walks up and bites rather than dashing (steady), keeps its spirit a while (fear 0.7), mourns a fallen packmate less than a man would (grief 1).",
     "hp": 6,
     "move": 4,
     "initiative": 14,
     "abilities": ["bite"],
-    "script": "nearest",
-    "fear": 2.0,
+    "script": "steady",
+    "fear": 0.7,
     "grief": 1
   },
   "brigand": {

@@ -1,3 +1,3 @@
-{"about": "Rhen lures the pack through the gate while Kael's wave waits on its way; the wolves don't see a cast coming. Wolves that never dash (steady) and keep their spirit longer (fear 0.7), the user's pick (findings 26, 28): they come a round later and stop short of Rhen, so the wave goes a round ahead.",
+{"about": "One of the six pairs against the same pack (finding 29): Rhen lures the pack, Kael's wave waits on its way, cast a round ahead (finding 28). The wolves are the ones in tactics/data/, nothing set here.",
  "arena": "wolf_gate",
- "set": {"wolf.fear": 0.7, "wolf.hp": 6, "wolf.script": "steady", "bite.damage": 1}}
+ "set": {}}
