@@ -857,6 +857,22 @@ def test_a_heavy_blow_only_right_after_a_block_at_full_strength_then_no_blows_fo
     assert ("use", "heavy", 1) in legal(b) and ("use", "sword", 1) in legal(b)   # the cycle again
 
 
+
+def test_a_heavy_blow_waits_behind_the_shield_however_long_and_after_it_breaks():
+    biter = UnitSpec("wolf", 20, 3, 1, (Ability("bite", 3),))
+    b = heavy_battle((biter, 1, (6, 5)))
+    b, _ = step(b, ("use", "block", 0))
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("end",))                                 # the wolf waits
+    b, _ = step(b, ("end",))                                 # Gart stands behind the shield a turn
+    b, ev = step(b, ("use", "bite", 0))                      # ... and now it is broken
+    assert ("broken", 0) in ev and b.unit(0).stance is None
+    b, _ = step(b, ("end",))
+    assert ("use", "heavy", 1) in legal(b)                   # the blow from behind it is still his
+    b, _ = step(b, ("end",))                                 # he lets it go: no stance as the turn ends
+    b, _ = step(b, ("end",))
+    assert ("use", "heavy", 1) not in legal(b)
+
 def test_the_light_way_out_of_a_block_still_lets_him_strike_on():
     dummy = UnitSpec("dummy", 20, 3, 1, (Ability("hit", 1),))
     b = heavy_battle((dummy, 1, (6, 5)))

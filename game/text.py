@@ -440,8 +440,8 @@ class BattleText:
         if a.target == "self" and not a.group and not a.hold:
             bits.append("on yourself")
         if a.requires == "braced":
-            bits.append("only right after a block, full from any stance" if a.any_stance
-                        else "only right after a block")
+            bits.append("only from behind the shield (your last turn ended in defense), full from any stance"
+                        if a.any_stance else "only from behind the shield (your last turn ended in defense)")
         if a.tires:
             bits.append("then a turn with no blows (block and challenge allowed)")
         if a.requires == "unseen":
@@ -594,8 +594,8 @@ class UkrainianBattle(BattleText):
         if a.requires == "unseen":
             bits.append("коли не дивиться на тебе")
         if a.requires == "braced":
-            bits.append("лише одразу після блоку, на повну з будь-якої стійки" if a.any_stance
-                        else "лише одразу після блоку")
+            bits.append("лише з-за щита (минулий хід закінчив в обороні), на повну з будь-якої стійки"
+                        if a.any_stance else "лише з-за щита (минулий хід закінчив в обороні)")
         if a.tires:
             bits.append("потім хід без ударів (блок і виклик можна)")
         if a.requires == "behind":

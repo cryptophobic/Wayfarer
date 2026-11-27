@@ -6,7 +6,7 @@
   },
   "heavy": {
     "name": {"uk": "важкий удар", "en": "heavy blow"},
-    "about": "The blow from behind the shield: only on the turn right after a block, full damage from any stance. After it Gart catches his breath for a turn: no blows (no opportunity hits either), but he may block or challenge.",
+    "about": "The blow from behind the shield: only if Gart ended his last turn in the defense stance (however long he stood there, broken since or not), full damage from any stance. After it Gart catches his breath for a turn: no blows (no opportunity hits either), but he may block or challenge.",
     "damage": 4,
     "requires": "braced",
     "any_stance": true,

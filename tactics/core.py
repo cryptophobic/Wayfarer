@@ -34,8 +34,9 @@ corner) and one action: an ability or a dash (the move again). Abilities are dat
   and switch stances to be as good as new. Attack: full blows and opportunity hits. A blow from
   any other stance is half as strong (rounded down) and puts the unit in attack; with no attack
   stance, no opportunity hits;
-- requires "braced", tires, any_stance (Gart's heavy blow, RULES_HISTORY §18): "braced" = only on
-  the turn right after the user took the defense stance (the blow from behind the shield);
+- requires "braced", tires, any_stance (Gart's heavy blow, RULES_HISTORY §18): "braced" = the user
+  ended its last turn in the defense stance (the blow from behind the shield: however long it
+  stood there, and whether or not the shield was broken since);
   any_stance: full damage whatever the stance; tires: on its next turn the user strikes no blow
   (nor any opportunity hit till then), though it may block or challenge;
 - taunt R and exposes: every creature starts open to a challenge (`Unit.taunt_open`). A taunt
@@ -206,8 +207,7 @@ class Unit:
     dazed: bool = False                  # sat out a turn: last in the next round's order
     grieved: bool = False                # has seen an ally fall nearby (for grief_once)
     calmed: int = 0                      # how many times it has been calmed (for fade)
-    braced: int = 0                      # > 0: took the defense stance on its last turn (counts
-                                         # down at the end of each of its turns)
+    braced: bool = False                 # ended its last turn in the defense stance
     winded: int = 0                      # > 0: no blows till the end of its next turn (tires)
 
 
@@ -529,8 +529,6 @@ def step(b, action, check=True):
         if stance and stance != u.stance:
             b = _set(b, u.id, stance=stance)
             events.append(("stance", u.id, stance))
-        if a.stance == "defense":                   # braced: through the end of its next turn
-            b = _set(b, u.id, braced=2)
         if a.tires:
             b = _set(b, u.id, winded=2)
             events.append(("winded", u.id))
@@ -576,8 +574,9 @@ def step(b, action, check=True):
         t = b.unit(u.focus) if u.focus is not None else None
         if t is not None:
             b = _set(b, u.id, facing=facing_to(u.pos, t.pos))
-        if u.braced or u.winded:
-            b = _set(b, u.id, braced=max(0, u.braced - 1), winded=max(0, u.winded - 1))
+        braced = u.stance == "defense"              # behind the shield as its turn ends
+        if u.braced != braced or u.winded:
+            b = _set(b, u.id, braced=braced, winded=max(0, u.winded - 1))
         events.append(("ended", u.id))
     if b.winner is None and (kind == "end" or b.unit(u.id) is None):
         b = _next_turn(b, events)
