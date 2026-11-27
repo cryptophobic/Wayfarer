@@ -53,9 +53,8 @@
 - `kael_rhen_steady_wolves_both_alive.json` — Каел і Рен проти вовків без ривку й зі страхом 0,7,
   обидва живі впритул (знахідка 28):
   `.venv/bin/python -m game.battle --replay tactics/demo/logs/kael_rhen_steady_wolves_both_alive.json`
-- `gart_rhen_wolves_rhen_falls.json` — Гарт і Рен проти спільної зграї, Рен падає наприкінці
-  (знахідка 30):
-  `.venv/bin/python -m game.battle --replay tactics/demo/logs/gart_rhen_wolves_rhen_falls.json`
+- `gart_rhen_wolves_both_alive.json` — Гарт і Рен проти спільної зграї, обоє живі (знахідка 32):
+  `.venv/bin/python -m game.battle --replay tactics/demo/logs/gart_rhen_wolves_both_alive.json`
 - `gart_eli_wolves_all_yield.json` — Гарт і Елі з важким ударом: усі троє вовків здались
   (знахідка 31):
   `.venv/bin/python -m game.battle --replay tactics/demo/logs/gart_eli_wolves_all_yield.json`
@@ -87,7 +86,7 @@
 | `troll_standard` | `troll_glade` | стандартний троль night3 (знахідка 15); зі стійками його не бере навіть сильний (знахідка 21) | слабкий програє; сильний — **нічия на 31-му раунді**, див. нижче |
 | `wolves_three` | `wolf_pack` | троє міцних вовків на сильному місці оточують лицаря до хвилі; знахідки 19–20 | обидва виграють: стіни на арені розбивають зграю |
 | **Шість пар проти однієї зграї** (рішення 29; вовки з `tactics/data/`) | | | |
-| `gart_rhen_wolves` | `wolf_gate_gart_rhen` | Гарт і Рен | користувач виграв у 6-му раунді, Рен упав останнім укусом (знахідка 30) |
+| `gart_rhen_wolves` | `wolf_gate_gart_rhen` | Гарт і Рен | з важким ударом: перемога в 7-му раунді, обоє живі, Рен на 1 HP (знахідка 32); без нього Рен падав (знахідка 30) |
 | `gart_eli_wolves` | `wolf_gate_gart_eli` | Гарт і Елі | без важкого удару два програші в 9-му раунді; з ним перемога у 8-му, всі вовки здались, Гарт на 1 HP (знахідка 31) |
 | `gart_kael_wolves` | `wolf_gate_gart_kael` | Гарт і Каел | ще не грали |
 | `rhen_eli_wolves` | `wolf_gate_rhen_eli` | Рен і Елі | ще не грали |
