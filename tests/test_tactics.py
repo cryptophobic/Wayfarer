@@ -334,6 +334,17 @@ def test_grief_sets_how_much_a_fallen_ally_shakes_and_two_is_the_default():
         assert b.unit(3).spirit == left
 
 
+
+def test_with_grief_once_only_the_first_fallen_ally_shakes():
+    for once, left in ((False, 9 - 2 - 2), (True, 9 - 2)):
+        mourner = replace(fearful("m", 9, 1.0), grief_once=once)
+        b = battle((KNIGHT, 0, (4, 4)), (KNIGHT, 0, (8, 8)), (fearful("a", 1, 1.0), 1, (5, 4)),
+                   (fearful("c", 1, 0.0), 1, (5, 5)), (mourner, 1, (6, 4)), (fearful("far", 9, 1.0), 1, (14, 0)))
+        b, _ = step(b, ("use", "sword", 2))                 # a falls next to the mourner
+        b = replace(b, queue=(0,) + b.queue[1:], acted=False)
+        b, _ = step(b, ("use", "sword", 3))                 # then c
+        assert b.unit(4).spirit == left
+
 def test_parse_params_reads_numbers_and_names():
     from tactics.config import parse_params
     assert parse_params("wolf.grief=1,wolf.script=steady,wolf.fear=0.5") == {

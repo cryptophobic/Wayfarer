@@ -157,6 +157,7 @@ class UnitSpec:
     shield: int = 0                      # > 0: the unit has stances; damage its block soaks up
     grief: float = 2.0                   # spirit (x fear) lost when an ally within 2 falls, and
                                          # again when that leaves it alone against two or more
+    grief_once: bool = False             # only the first ally to fall nearby shakes it
 
     def ability(self, name):
         return next(a for a in self.abilities if a.name == name)
@@ -195,6 +196,7 @@ class Unit:
     heard: bool = False                  # has heard a sermon: it won't sit for another
     held: bool = False                   # sits and listens: its next turn is skipped
     dazed: bool = False                  # sat out a turn: last in the next round's order
+    grieved: bool = False                # has seen an ally fall nearby (for grief_once)
 
 
 @dataclass(frozen=True)
@@ -639,6 +641,10 @@ def _remove(b, gone, why, events):
     foes = len(b.units) - len(allies)
     for x in allies:
         near, alone = dist(x.pos, gone.pos) <= 2, len(allies) == 1 and foes >= 2
+        if near and x.spec.grief_once and x.grieved:       # it has mourned one already
+            near = False
+        elif near:
+            b = _set(b, x.id, grieved=True)
         loss = x.spec.grief * (near + alone)
         if loss and x.spec.fear and b.winner is None:      # said aloud, so the log explains a rout
             events.append(("shaken", x.id, gone.id, loss * x.spec.fear, "alone" if alone and not near

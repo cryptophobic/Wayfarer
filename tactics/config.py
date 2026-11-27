@@ -27,7 +27,7 @@ from tactics.script import SCRIPTS
 DATA = Path(__file__).parent / "data"
 ABILITY_KEYS = {f.name for f in fields(Ability)} - {"name"} | {"name", "about"}
 UNIT_KEYS = {"name", "hp", "move", "initiative", "abilities", "script", "knows", "fear", "shield",
-             "grief", "about"}
+             "grief", "grief_once", "about"}
 ENTRY_KEYS = UNIT_KEYS - {"name", "about"} | {"unit", "at", "focus"}
 SCENARIO_KEYS = {"rules", "board", "power", "heroes", "enemies", "about"}
 BOARD_KEYS = {"width", "height", "rocks", "blocked"}
