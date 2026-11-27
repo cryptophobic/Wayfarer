@@ -385,6 +385,24 @@ def test_a_sermon_is_heard_once_and_a_blow_gets_a_listener_up():
     b, ev = step(b, ("use", "bow", 2))                       # the bowman's arrow gets it up
     assert ("woke", 2) in ev and not b.unit(2).held
 
+
+def test_calm_fades_on_the_same_target_but_never_below_one():
+    calm = Ability("calm", range=3, requires="seen", calm=3, fade=1)
+    monk = UnitSpec("monk", 5, 3, 11, (calm,))
+    wolf = fearful("wolf", 9, 1.0)
+    b = battle((monk, 0, (4, 4)), (wolf, 1, (5, 4)), (wolf, 1, (4, 5)))
+    b = replace(b, units=tuple(replace(u, facing=facing_to(u.pos, (4, 4))) if u.side else u
+                               for u in b.units))
+    left = []
+    for _ in range(4):
+        b = replace(b, queue=(0, 1, 2), acted=False)
+        b, _ = step(b, ("use", "calm", 1))
+        left.append(b.unit(1).spirit)
+    assert left == [6, 4, 3, 2]                              # 3, 2, 1, 1
+    b = replace(b, queue=(0, 1, 2), acted=False)
+    b, _ = step(b, ("use", "calm", 2))
+    assert b.unit(2).spirit == 6                             # the other wolf: a full 3
+
 def test_a_falling_ally_shakes_those_nearby_and_more_if_left_alone():
     b = battle((KNIGHT, 0, (4, 4)), (KNIGHT, 0, (4, 6)),
                (fearful("a", 1, 1.0), 1, (5, 4)), (fearful("b", 9, 1.0), 1, (6, 4)))

@@ -449,7 +449,8 @@ class BattleText:
         if a.guard:
             bits.append("half damage till your turn")
         if a.calm:
-            bits.append(f"spirit -{a.calm} x its fear, only if it looks at you (you are in front of it)")
+            bits.append(f"spirit -{a.calm} x its fear, only if it looks at you (you are in front of it)"
+                        + (f"; {a.fade} less each time on the same one" if a.fade else ""))
         if a.hold:
             bits.append(f"every enemy within {a.hold} who hasn't heard one sits out its next turn, "
                         "then goes last; a blow gets it up")
@@ -592,7 +593,8 @@ class UkrainianBattle(BattleText):
         if a.guard:
             bits.append("пів шкоди до свого ходу")
         if a.calm:
-            bits.append(f"дух -{a.calm} × його страх, лише коли дивиться на тебе (ти перед ним)")
+            bits.append(f"дух -{a.calm} × його страх, лише коли дивиться на тебе (ти перед ним)"
+                        + (f"; щоразу на того самого на {a.fade} менше" if a.fade else ""))
         if a.hold:
             bits.append(f"вороги в межах {a.hold}, що ще не чули, сідають слухати: пропускають хід, "
                         "потім ходять останніми; удар піднімає")

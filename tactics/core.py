@@ -120,6 +120,8 @@ class Ability:
     turns: bool = False
     guard: bool = False
     calm: int = 0                        # spirit taken from the target, x its fear
+    fade: int = 0                        # calm: this much less for every earlier calm on the target
+                                         # (never below 1)
     area: int = 0                        # strikes everyone within this of the target's cell
     delay: bool = False                  # cast now, lands at the start of the user's next turn
     surge: float = 0.0                   # extra damage per point of the battle's power
@@ -197,6 +199,7 @@ class Unit:
     held: bool = False                   # sits and listens: its next turn is skipped
     dazed: bool = False                  # sat out a turn: last in the next round's order
     grieved: bool = False                # has seen an ally fall nearby (for grief_once)
+    calmed: int = 0                      # how many times it has been calmed (for fade)
 
 
 @dataclass(frozen=True)
@@ -542,8 +545,11 @@ def step(b, action, check=True):
         elif a.damage:
             b = _strike(b, u.id, t.id, a, events, "hit", factor)
         if a.calm and b.unit(t.id) and b.winner is None:
+            n = b.unit(t.id).calmed
+            amount = max(1, a.calm - a.fade * n) if a.fade else a.calm
+            b = _set(b, t.id, calmed=n + 1)
             events.append(("calmed", u.id, t.id))
-            b = _shake(b, t.id, a.calm, events)
+            b = _shake(b, t.id, amount, events)
         if a.turns and b.unit(t.id) and b.winner is None:
             b = _set(b, t.id, focus=u.id, facing=facing_to(t.pos, u.pos))
             events.append(("turned", t.id, u.id))

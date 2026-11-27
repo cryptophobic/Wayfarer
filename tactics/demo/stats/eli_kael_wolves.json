@@ -1,3 +1,3 @@
-{"about": "To try (RULES_HISTORY §17): Eli calms a wolf that runs at him, preaches the pack down inside Kael's square, calms another; the wave tied to Eli lands right after. Same wolves as kael_rhen_wolves.",
+{"about": "Eli and Kael against a pack (RULES_HISTORY §17, finding 26): wolves that never dash (steady) and keep their spirit longer (fear 0.7), the user's pick after playing. Eli calms a wolf that walks at him, preaches the pack down inside Kael's square, calms another; the wave tied to Eli lands after.",
  "arena": "wolf_gate_eli",
- "set": {"wolf.fear": 1.0, "wolf.hp": 6, "wolf.script": "nearest", "bite.damage": 1}}
+ "set": {"wolf.fear": 0.7, "wolf.hp": 6, "wolf.script": "steady", "bite.damage": 1}}

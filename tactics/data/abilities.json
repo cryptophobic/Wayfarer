@@ -62,10 +62,11 @@
   },
   "calm": {
     "name": {"uk": "заспокоїти", "en": "calm"},
-    "about": "No damage: the target loses 3 x its fear of spirit. Only on someone looking at you (you are in front of it: straight ahead or a front diagonal).",
+    "about": "No damage: the target loses 3 x its fear of spirit, 1 less for every earlier calm on it (3, 2, 1, 1...). Only on someone looking at you (you are in front of it: straight ahead or a front diagonal).",
     "range": 3,
     "requires": "seen",
-    "calm": 3
+    "calm": 3,
+    "fade": 1
   },
   "sermon": {
     "name": {"uk": "проповідь", "en": "sermon"},
