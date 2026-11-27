@@ -39,7 +39,8 @@
     "initiative": 14,
     "abilities": ["bite"],
     "script": "nearest",
-    "fear": 2.0
+    "fear": 2.0,
+    "grief": 1
   },
   "brigand": {
     "name": {"uk": "Грабіжник", "en": "Brigand"},
