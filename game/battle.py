@@ -426,13 +426,6 @@ class BattleScreen:
                 _text(s, mid, text, (x, y - 34 - 30 * (self.clock - t0)), WARN, center=True)
         self.draw_panel(s, fonts)
         self.draw_log(s, small)
-        if b.winner is not None:
-            box = pygame.Rect(0, 0, 560, 130)
-            box.center = (BX + b.width * self.cell / 2, BY + b.height * self.cell / 2)
-            pygame.draw.rect(s, FRAME, box, border_radius=16)
-            pygame.draw.rect(s, TEAM[b.winner], box, 3, border_radius=16)
-            _text(s, big, self.t.won[b.winner], (box.centerx, box.y + 30), TEAM[b.winner], center=True)
-            _text(s, small, self.t.new_battle, (box.centerx, box.y + 84), GREY, center=True)
 
     def threats(self, cell):
         """Enemies (ready to react) whose reach this cell is in."""
@@ -706,7 +699,11 @@ class BattleScreen:
 
     def draw_log(self, s, small):
         x, y = BX, BY + self.b.height * self.cell + 18
-        if self.toast and self.clock - self.toast[1] < 3:
+        if self.b.winner is not None:                # the end of the battle, where the notes go
+            won = self.t.won[self.b.winner]
+            _text(s, small, won, (x, y), TEAM[self.b.winner])
+            _text(s, small, self.t.new_battle, (x + small.size(won)[0] + 24, y), GREY)
+        elif self.toast and self.clock - self.toast[1] < 3:
             _text(s, small, self.toast[0][:110], (x, y), WARN)
         y += 26
         lines = self.log[-5:]
