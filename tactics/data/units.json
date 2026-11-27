@@ -4,7 +4,7 @@
     "hp": 6,
     "move": 3,
     "initiative": 10,
-    "abilities": ["sword", "block", "challenge"],
+    "abilities": ["sword", "block", "challenge", "heavy"],
     "shield": 3
   },
   "rogue": {

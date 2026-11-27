@@ -56,6 +56,9 @@
 - `gart_rhen_wolves_rhen_falls.json` — Гарт і Рен проти спільної зграї, Рен падає наприкінці
   (знахідка 30):
   `.venv/bin/python -m game.battle --replay tactics/demo/logs/gart_rhen_wolves_rhen_falls.json`
+- `gart_eli_wolves_all_yield.json` — Гарт і Елі з важким ударом: усі троє вовків здались
+  (знахідка 31):
+  `.venv/bin/python -m game.battle --replay tactics/demo/logs/gart_eli_wolves_all_yield.json`
 - `eli_kael_wolves_mage_alive.json` — Елі й Каел, гра користувача: перемога у 8-му раунді, живий
   лише Каел (знахідка 27):
   `.venv/bin/python -m game.battle --replay tactics/demo/logs/eli_kael_wolves_mage_alive.json`
@@ -85,7 +88,7 @@
 | `wolves_three` | `wolf_pack` | троє міцних вовків на сильному місці оточують лицаря до хвилі; знахідки 19–20 | обидва виграють: стіни на арені розбивають зграю |
 | **Шість пар проти однієї зграї** (рішення 29; вовки з `tactics/data/`) | | | |
 | `gart_rhen_wolves` | `wolf_gate_gart_rhen` | Гарт і Рен | користувач виграв у 6-му раунді, Рен упав останнім укусом (знахідка 30) |
-| `gart_eli_wolves` | `wolf_gate_gart_eli` | Гарт і Елі | ще не грали |
+| `gart_eli_wolves` | `wolf_gate_gart_eli` | Гарт і Елі | без важкого удару два програші в 9-му раунді; з ним перемога у 8-му, всі вовки здались, Гарт на 1 HP (знахідка 31) |
 | `gart_kael_wolves` | `wolf_gate_gart_kael` | Гарт і Каел | ще не грали |
 | `rhen_eli_wolves` | `wolf_gate_rhen_eli` | Рен і Елі | ще не грали |
 | `kael_rhen_wolves` | `wolf_gate` | поле 18×13 з діагоналями, стіна з проходом на 3 клітинки; вовки `steady` (без ривку) і страх 0,7 (вибір користувача, знахідки 26, 28); Рен веде зграю, хвиля Каела чекає на її шляху, кинута за раунд наперед; вовки кастів не бачать | користувач виграв впритул, обидва живі (знахідка 28); на старих вовках `nearest` — знахідка 25 |

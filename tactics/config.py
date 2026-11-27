@@ -62,8 +62,8 @@ def load(folder=DATA):
         kw = {k: v for k, v in a.items() if k not in ("name", "about")}
         if kw.get("target", "enemy") not in ("enemy", "self", "cell"):
             raise ValueError(f"abilities.json {key}: target must be 'enemy', 'self' or 'cell'")
-        if kw.get("requires") not in (None, "unseen", "behind", "seen"):
-            raise ValueError(f"abilities.json {key}: requires must be 'unseen', 'behind' or 'seen'")
+        if kw.get("requires") not in (None, "unseen", "behind", "seen", "braced"):
+            raise ValueError(f"abilities.json {key}: requires must be 'unseen', 'behind', 'seen' or 'braced'")
         if kw.get("stance") not in (None, "defense", "attack"):
             raise ValueError(f"abilities.json {key}: stance must be 'defense' or 'attack'")
         abilities[key] = Ability(key, **kw)

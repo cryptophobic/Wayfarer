@@ -34,6 +34,10 @@ corner) and one action: an ability or a dash (the move again). Abilities are dat
   and switch stances to be as good as new. Attack: full blows and opportunity hits. A blow from
   any other stance is half as strong (rounded down) and puts the unit in attack; with no attack
   stance, no opportunity hits;
+- requires "braced", tires, any_stance (Gart's heavy blow, RULES_HISTORY §18): "braced" = only on
+  the turn right after the user took the defense stance (the blow from behind the shield);
+  any_stance: full damage whatever the stance; tires: on its next turn the user strikes no blow
+  (nor any opportunity hit till then), though it may block or challenge;
 - taunt R and exposes: every creature starts open to a challenge (`Unit.taunt_open`). A taunt
   turns the attention (and face) of every open enemy within R to the user, and that enemy is open
   no more. An ability that `exposes` (Gart's sword) opens the one it strikes again;
@@ -115,7 +119,7 @@ class Ability:
     hits: int = 1                        # blows per use, each `damage`
     range: int = 1                       # Chebyshev distance; 1 = melee, 8 directions
     target: str = "enemy"                # "enemy" | "self" | "cell" (any cell in range: an area)
-    requires: str | None = None          # "unseen" | "behind"
+    requires: str | None = None          # "unseen" | "behind" | "seen" | "braced"
     weak_spot: float = 0.0               # "behind": damage factor from the rear diagonals if known
     turns: bool = False
     guard: bool = False
@@ -134,6 +138,8 @@ class Ability:
     slip: bool = False                   # trick: a dash with no opportunity hits after it
     group: str | None = None             # abilities that share one button on the screen ("trick")
     hold: int = 0                        # sermon: enemies within this sit out their next turn
+    tires: bool = False                  # the user strikes no blow on its next turn
+    any_stance: bool = False             # full damage from any stance
 
     @property
     def total(self):
@@ -200,6 +206,9 @@ class Unit:
     dazed: bool = False                  # sat out a turn: last in the next round's order
     grieved: bool = False                # has seen an ally fall nearby (for grief_once)
     calmed: int = 0                      # how many times it has been calmed (for fade)
+    braced: int = 0                      # > 0: took the defense stance on its last turn (counts
+                                         # down at the end of each of its turns)
+    winded: int = 0                      # > 0: no blows till the end of its next turn (tires)
 
 
 @dataclass(frozen=True)
@@ -257,7 +266,7 @@ def heeds(enemy):
 
 def stance_factor(user, ability):
     """A unit with stances strikes at full strength only from the attack stance."""
-    if user.spec.shield and ability.damage and user.stance != "attack":
+    if user.spec.shield and ability.damage and user.stance != "attack" and not ability.any_stance:
         return OFF_STANCE
     return 1.0
 
@@ -389,6 +398,10 @@ def can_use(b, user, ability, target):
     """target: a unit, or for a cell ability a cell (or a unit, meaning the cell it stands on)."""
     if user.casting:                     # holding a spell tied to an ally
         return False
+    if user.winded and ability.damage:   # catching its breath after a heavy blow
+        return False
+    if ability.requires == "braced" and not user.braced:
+        return False
     if ability.target == "cell":
         x, y = target if isinstance(target, tuple) else target.pos
         return 0 <= x < b.width and 0 <= y < b.height and range_dist(b, user.pos, (x, y)) <= ability.range
@@ -482,6 +495,7 @@ def step(b, action, check=True):
                 if e.spec.shield and e.stance != "attack":
                     melee = []
                 if (e.side != u.side and e.reaction and melee and b.unit(u.id) and not e.held
+                        and not e.winded
                         and dist(e.pos, old) == 1 and dist(e.pos, new) > 1):
                     a = max(melee, key=lambda a: a.total)
                     b = _set(b, e.id, reaction=False)
@@ -515,6 +529,11 @@ def step(b, action, check=True):
         if stance and stance != u.stance:
             b = _set(b, u.id, stance=stance)
             events.append(("stance", u.id, stance))
+        if a.stance == "defense":                   # braced: through the end of its next turn
+            b = _set(b, u.id, braced=2)
+        if a.tires:
+            b = _set(b, u.id, winded=2)
+            events.append(("winded", u.id))
         if t.side != u.side:
             b = _mend(b, u.id, a)
         if a.taunt:
@@ -557,6 +576,8 @@ def step(b, action, check=True):
         t = b.unit(u.focus) if u.focus is not None else None
         if t is not None:
             b = _set(b, u.id, facing=facing_to(u.pos, t.pos))
+        if u.braced or u.winded:
+            b = _set(b, u.id, braced=max(0, u.braced - 1), winded=max(0, u.winded - 1))
         events.append(("ended", u.id))
     if b.winner is None and (kind == "end" or b.unit(u.id) is None):
         b = _next_turn(b, events)

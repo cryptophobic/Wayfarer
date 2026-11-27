@@ -650,6 +650,10 @@ class BattleScreen:
             status += ", " + t.stances[u.stance]
         if any(a.group == "trick" for a in u.spec.abilities):
             status += ", " + (t.trick_ready if u.trick else t.trick_spent)
+        if u.winded:
+            status += ", " + t.winded
+        elif u.braced and any(a.requires == "braced" for a in u.spec.abilities):
+            status += ", " + t.braced
         _text(s, small, status, (x, y), GUARD_C if u.guarded else GREY)
         y += 22
         if u.spec.knows:

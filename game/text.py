@@ -392,6 +392,7 @@ class BattleText:
     groups = {"trick": "trick"}
     group_notes = {"trick": "one at hand; a melee blow gives it back"}
     trick_ready, trick_spent = "a trick at hand", "no trick"
+    winded, braced = "catching his breath: no blows", "behind the shield: a heavy blow is ready"
     replay_help = "Log: Cross step · Circle pause · Up/Down speed · R1 to round's end · L1 take over"
     replay_speed = "Speed: {:.0f} actions a second"
     took_over = "You play from here"
@@ -438,6 +439,11 @@ class BattleText:
             bits.append(f"range {a.range}")
         if a.target == "self" and not a.group and not a.hold:
             bits.append("on yourself")
+        if a.requires == "braced":
+            bits.append("only right after a block, full from any stance" if a.any_stance
+                        else "only right after a block")
+        if a.tires:
+            bits.append("then a turn with no blows (block and challenge allowed)")
         if a.requires == "unseen":
             bits.append("only if it looks away")
         if a.requires == "behind":
@@ -484,6 +490,8 @@ class BattleText:
             return f"{who(e[1])}: dash"
         if k == "unmoved":
             return f"{who(e[1])} doesn't fall for the challenge"
+        if k == "winded":
+            return f"{who(e[1])} catches his breath: no blows next turn"
         if k == "held":
             return f"{who(e[1])} sits down to listen to {who(e[2])}"
         if k == "sat":
@@ -536,6 +544,7 @@ class UkrainianBattle(BattleText):
     groups = {"trick": "хитрість"}
     group_notes = {"trick": "одна; повертає удар зблизька"}
     trick_ready, trick_spent = "хитрість є", "хитрості нема"
+    winded, braced = "переводить дух: без ударів", "з-за щита: важкий удар готовий"
     replay_help = "Лог: Хрестик — крок · Коло — пауза · вгору/вниз — швидкість · R1 — до кінця раунду · L1 — перехопити"
     replay_speed = "Швидкість: {:.0f} дій за секунду"
     took_over = "Далі граєш ти"
@@ -584,6 +593,11 @@ class UkrainianBattle(BattleText):
             bits.append("на себе")
         if a.requires == "unseen":
             bits.append("коли не дивиться на тебе")
+        if a.requires == "braced":
+            bits.append("лише одразу після блоку, на повну з будь-якої стійки" if a.any_stance
+                        else "лише одразу після блоку")
+        if a.tires:
+            bits.append("потім хід без ударів (блок і виклик можна)")
         if a.requires == "behind":
             bits.append("лише прямо зі спини")
             if a.weak_spot:
@@ -629,6 +643,8 @@ class UkrainianBattle(BattleText):
             return f"{who(e[1])}: ривок"
         if k == "unmoved":
             return f"{who(e[1])} не ведеться на виклик"
+        if k == "winded":
+            return f"{who(e[1])} переводить дух: наступний хід без ударів"
         if k == "held":
             return f"{who(e[1])} сідає слухати: {who(e[2])}"
         if k == "sat":

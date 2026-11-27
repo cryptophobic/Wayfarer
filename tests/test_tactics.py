@@ -819,3 +819,54 @@ def test_a_shock_to_spirit_from_a_fallen_ally_is_said_aloud():
     b = replace(b, queue=(0, 1, 2), mp=2 * GART.move)                 # the knight first, for the test
     b, ev = step(b, ("use", "sword", 1))
     assert ("died", 1) in ev and ("shaken", 2, 1, 2.0, "near") in ev
+
+
+# --- Gart's heavy blow: from behind the shield, then a turn to catch his breath -----------------------
+HEAVY = Ability("heavy", 4, requires="braced", any_stance=True, tires=True)
+HEAVY_GART = UnitSpec("knight", 8, 3, 10, (SWORD, BLOCK, TAUNT, HEAVY), shield=3)
+
+
+def heavy_battle(*wolves):
+    b = battle((HEAVY_GART, 0, (5, 5)), *wolves)
+    return replace(b, queue=(0,) + tuple(u.id for u in b.units if u.id), mp=6)
+
+
+def test_a_heavy_blow_only_right_after_a_block_at_full_strength_then_no_blows_for_a_turn():
+    dummy = UnitSpec("dummy", 20, 3, 1, (Ability("hit", 1),))
+    b = heavy_battle((dummy, 1, (6, 5)))
+    assert ("use", "heavy", 1) not in legal(b)               # not braced yet
+    b, _ = step(b, ("use", "block", 0))
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("use", "hit", 0))                        # into the shield
+    b, _ = step(b, ("end",))
+    assert b.active.id == 0 and b.unit(0).stance == "defense"
+    b, ev = step(b, ("use", "heavy", 1))
+    assert b.unit(1).hp == 20 - 4 and ("winded", 0) in ev    # full, not half, from the defense
+    assert b.unit(0).shield == 3 and b.unit(0).stance == "attack"   # a melee blow mends the shield
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("move", "right"))                        # the dummy walks off: no blow as it goes
+    b, ev = step(b, ("move", "right"))
+    assert not any(e[0] == "opportunity" for e in ev)
+    b, _ = step(b, ("end",))
+    uses = {a[1] for a in legal(b) if a[0] == "use"}
+    assert uses == {"block", "challenge"}                    # catching his breath: no blows
+    b, _ = step(b, ("use", "block", 0))
+    b, _ = step(b, ("end",))
+    b = replace(b, units=tuple(replace(u, pos=(6, 5)) if u.id == 1 else u for u in b.units))
+    b, _ = step(b, ("end",))
+    assert ("use", "heavy", 1) in legal(b) and ("use", "sword", 1) in legal(b)   # the cycle again
+
+
+def test_the_light_way_out_of_a_block_still_lets_him_strike_on():
+    dummy = UnitSpec("dummy", 20, 3, 1, (Ability("hit", 1),))
+    b = heavy_battle((dummy, 1, (6, 5)))
+    b, _ = step(b, ("use", "block", 0))
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("use", "sword", 1))                      # light: half, into the attack stance
+    assert b.unit(1).hp == 20 - 1
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("end",))
+    assert ("use", "sword", 1) in legal(b) and ("use", "heavy", 1) not in legal(b)
+    b, _ = step(b, ("use", "sword", 1))
+    assert b.unit(1).hp == 20 - 1 - 2
