@@ -50,6 +50,9 @@
 **Вдалі бої в репозиторії** (`tactics/demo/logs/`, `runs/` у git не йде):
 - `kael_rhen_wolves_all_alive.json` — пастка Каела й Рена, обидва живі (знахідка 25):
   `.venv/bin/python -m game.battle --replay tactics/demo/logs/kael_rhen_wolves_all_alive.json`
+- `eli_kael_wolves_mage_alive.json` — Елі й Каел, гра користувача: перемога у 8-му раунді, живий
+  лише Каел (знахідка 27):
+  `.venv/bin/python -m game.battle --replay tactics/demo/logs/eli_kael_wolves_mage_alive.json`
 - `eli_kael_wolves_second_wave.json` — Елі й Каел, друга хвиля на відходняку, обидва живі
   (знахідка 27; до 4-го раунду — гра користувача):
   `.venv/bin/python -m game.battle --replay tactics/demo/logs/eli_kael_wolves_second_wave.json`
