@@ -15,8 +15,11 @@
 Можна задати за видом юніта (`troll=human`) або цілим боком (`heroes=agent`, `enemies=human`). В
 арені те саме задає поле `control` у записі юніта.
 
+Поверх пресета можна змінити будь-яке число (`--set`, ті самі ключі, що в пресеті).
+
 ```bash
 .venv/bin/python -m game.battle --stats wolves_goal                       # арену бере з пресета
+.venv/bin/python -m game.battle --stats eli_kael_wolves --set wolf.grief=1,wolf.script=steady
 .venv/bin/python -m game.battle --arena troll_glade --stats novice_trap
 .venv/bin/python -m game.battle --stats troll_sacrifice --control troll=human,heroes=agent --depth 2
 ```
@@ -71,6 +74,7 @@
 | **Каел і Рен, Елі й Каел (спробувати)** | | | |
 | `kael_rhen_wolves` | `wolf_gate` | поле 18×13 з діагоналями (з 2026-11-25), стіна з проходом на 3 клітинки; Рен веде зграю через прохід, хвиля чекає там; вовки кастів не бачать | на старій арені 15×9: слабкий програє за 3 раунди, сильний виграє за 3 ціною Рена; на новій ще не перевірено |
 | `eli_kael_wolves` | `wolf_gate_eli` | та сама зграя й поле; Елі спереду: втихомирює вовка, що біжить на нього, проповіддю садить зграю в квадрат Каела, втихомирює другого, хвиля «після Елі» (RULES_HISTORY §17) | ще не перевірено |
+| `eli_kael_wolves_steady`, `kael_rhen_wolves_steady` | `wolf_gate_eli`, `wolf_gate` | ті самі бої з вовками, що не роблять ривок (`steady`): підходять кроком і кусають; знахідка 26 | ще не перевірено |
 | `kael_rhen_brigands` | `brigand_ambush` | двоє грабіжників серед каміння, по одному на кожного героя | обидва агенти виграють за 3–4 раунди, хвилю не кидали: заслабко для пари |
 | **Для гри в пат** | | | |
 | `stall_challenge` | `troll_duel` | раунд 10 бою `troll_standard`: розбійник упав, лицар на останньому HP, троль на 5; лицар ходить першим | планувальник тримає пат 30 раундів |

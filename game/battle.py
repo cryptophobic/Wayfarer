@@ -42,7 +42,8 @@ from game.icons import SIZE as ICON_SIZE, icon
 from tactics import replay
 from tactics.agents import ALL_GUESSES, Planner, endure, scripted_action
 from tactics.mcts import MCTS
-from tactics.config import apply_control, apply_params, build, load, load_arena, load_stats, parse_control
+from tactics.config import (apply_control, apply_params, build, load, load_arena, load_stats, parse_control,
+                            parse_params)
 from tactics.core import (DIRS, STEPS, damage_factor, dist, free, legal, rear, stance_factor, step, strength,
                           ways)
 
@@ -104,12 +105,13 @@ REPLAY_SPEED = 3                                   # the default: 0.15 s
 
 class BattleScreen:
     def __init__(self, scenario, seed=0, watch=False, ai=(), depth=1, lang=DEFAULT, mcts=0,
-                 arena=None, stats=None, control="", endure=False, replay_from=None, log_dir=None):
+                 arena=None, stats=None, control="", endure=False, replay_from=None, log_dir=None,
+                 sets=""):
         self.t = BATTLE_LANGUAGES[lang]()
         self.scenario, self.watch, self.ai = scenario, watch, set(ai)
         self.arena, self.stats, self.control = arena, stats, control
         self.depth, self.mcts, self.endure = depth, mcts, endure
-        self.replay_from, self.log_dir = replay_from, log_dir
+        self.replay_from, self.log_dir, self.sets = replay_from, log_dir, sets
         self.cfg = self.configure()
         self.new(self.reel_seed if replay_from else seed)
 
@@ -127,6 +129,7 @@ class BattleScreen:
             cfg, self.scenario, control = load_arena(cfg, self.arena, self.stats)
         elif self.stats:
             cfg = apply_params(cfg, load_stats(self.stats)["set"])
+        cfg = apply_params(cfg, parse_params(self.sets))  # --set on top of the preset
         kinds = ",".join(f"{k}=agent" for k in sorted(self.ai))
         control = parse_control(",".join(filter(None, (kinds, self.control))), cfg, self.scenario,
                                 control)
@@ -783,6 +786,7 @@ def main():
     ap.add_argument("--arena", help="a demo arena from tactics/demo/arenas/ instead of --scenario")
     ap.add_argument("--stats", help="a stat preset from tactics/demo/stats/ (an arena's own by default)")
     ap.add_argument("--control", default="", help="who plays whom: troll=human,rogue=agent,heroes=agent")
+    ap.add_argument("--set", default="", help="overrides on top of the preset: wolf.grief=1,wolf.script=steady")
     ap.add_argument("--endure", action="store_true",
                     help="agents play like the stall finder: staying alive is all that counts")
     ap.add_argument("--replay", help="play back a battle log (runs/battles/, runs/stalls/)")
@@ -799,7 +803,7 @@ def main():
     fonts = (pygame.font.Font(None, 40), pygame.font.Font(None, 30), pygame.font.Font(None, 24))
     game = BattleScreen(args.scenario, args.seed, args.watch, filter(None, args.ai.split(",")),
                         args.depth, args.lang, args.mcts, args.arena, args.stats, args.control,
-                        args.endure, args.replay, None if args.shot else replay.RUNS / "battles")
+                        args.endure, args.replay, None if args.shot else replay.RUNS / "battles", args.set)
 
     if args.shot:
         game.update(0, instant=True)

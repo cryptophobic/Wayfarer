@@ -155,6 +155,8 @@ class UnitSpec:
     knows: tuple = ()                    # unit kinds whose weak spots it knows
     fear: float = 0.0                    # how fast its spirit falls; 0 = never breaks
     shield: int = 0                      # > 0: the unit has stances; damage its block soaks up
+    grief: float = 2.0                   # spirit (x fear) lost when an ally within 2 falls, and
+                                         # again when that leaves it alone against two or more
 
     def ability(self, name):
         return next(a for a in self.abilities if a.name == name)
@@ -637,7 +639,7 @@ def _remove(b, gone, why, events):
     foes = len(b.units) - len(allies)
     for x in allies:
         near, alone = dist(x.pos, gone.pos) <= 2, len(allies) == 1 and foes >= 2
-        loss = 2 * near + 2 * alone
+        loss = x.spec.grief * (near + alone)
         if loss and x.spec.fear and b.winner is None:      # said aloud, so the log explains a rout
             events.append(("shaken", x.id, gone.id, loss * x.spec.fear, "alone" if alone and not near
                            else "near" if not alone else "both"))

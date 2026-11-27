@@ -1,0 +1,3 @@
+{"about": "eli_kael_wolves with wolves that never dash (steady): they walk up and bite next round, so 'they ran up but couldn't bite' and the predictable square are gone; the sermon has to hold them under the wave.",
+ "arena": "wolf_gate_eli",
+ "set": {"wolf.fear": 1.0, "wolf.hp": 6, "wolf.script": "steady", "bite.damage": 1}}

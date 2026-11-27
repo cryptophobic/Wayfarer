@@ -27,7 +27,7 @@ from tactics.script import SCRIPTS
 DATA = Path(__file__).parent / "data"
 ABILITY_KEYS = {f.name for f in fields(Ability)} - {"name"} | {"name", "about"}
 UNIT_KEYS = {"name", "hp", "move", "initiative", "abilities", "script", "knows", "fear", "shield",
-             "about"}
+             "grief", "about"}
 ENTRY_KEYS = UNIT_KEYS - {"name", "about"} | {"unit", "at", "focus"}
 SCENARIO_KEYS = {"rules", "board", "power", "heroes", "enemies", "about"}
 BOARD_KEYS = {"width", "height", "rocks", "blocked"}
@@ -135,6 +135,22 @@ def build(cfg, name, seed=0, rules=None, sets=()):
         if item.startswith("place.power="):
             power = int(item.split("=")[1])
     return new_battle(placements, Rules(**r), w, h, blocked, focus, power)
+
+
+def parse_params(text):
+    """'wolf.grief=1,wolf.script=steady' -> {'wolf.grief': 1, 'wolf.script': 'steady'} for
+    apply_params (numbers become int or float, anything else stays a string)."""
+    out = {}
+    for item in filter(None, text.split(",")):
+        k, v = item.split("=")
+        for kind in (int, float):
+            try:
+                v = kind(v)
+                break
+            except ValueError:
+                pass
+        out[k.strip()] = v
+    return out
 
 
 def parse_rules(text):

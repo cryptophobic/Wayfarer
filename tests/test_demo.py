@@ -81,3 +81,9 @@ def test_the_screen_lets_a_human_play_the_troll_and_the_planner_the_heroes():
     g.update(0, instant=True)                       # the heroes play until the troll's turn
     assert g.b.active.spec.kind == "troll" and g.human_turn()
     assert g.b.units[2].spec.hp == 23
+
+
+def test_the_screen_takes_overrides_on_top_of_a_preset():
+    g = BattleScreen("duel_close", lang="uk", stats="eli_kael_wolves", sets="wolf.grief=1,wolf.script=steady")
+    wolves = [u for u in g.b.units if u.spec.kind == "wolf"]
+    assert wolves and all(w.spec.grief == 1 and w.spec.script == "steady" for w in wolves)

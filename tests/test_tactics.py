@@ -325,6 +325,21 @@ def test_calm_needs_the_monk_in_front_of_the_target_and_takes_calm_times_fear():
 
 
 
+
+def test_grief_sets_how_much_a_fallen_ally_shakes_and_two_is_the_default():
+    for grief, left in ((2.0, 9 - 2 - 2), (1.0, 9 - 1 - 1)):
+        b_spec = replace(fearful("b", 9, 1.0), grief=grief)
+        b = battle((KNIGHT, 0, (4, 4)), (KNIGHT, 0, (4, 6)),
+                   (fearful("a", 1, 1.0), 1, (5, 4)), (b_spec, 1, (6, 4)))
+        b, _ = step(b, ("use", "sword", 2))                 # a falls next to b, b is left alone
+        assert b.unit(3).spirit == left
+
+
+def test_parse_params_reads_numbers_and_names():
+    from tactics.config import parse_params
+    assert parse_params("wolf.grief=1,wolf.script=steady,wolf.fear=0.5") == {
+        "wolf.grief": 1, "wolf.script": "steady", "wolf.fear": 0.5}
+
 SERMON = Ability("sermon", target="self", hold=2)
 PREACHER = UnitSpec("monk", 5, 3, 11, (SERMON, Ability("calm", range=3, requires="seen", calm=3)))
 
