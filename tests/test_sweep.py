@@ -40,7 +40,7 @@ def test_play_summarises_battles():
 def test_spirit_scenarios_count_wins_without_a_kill():
     r = play(({"calm.calm": 3}, "weak", 2, "monk_knight_vs_brigands"))
     assert r["scenario"] == "monk_knight_vs_brigands" and 0 <= r["spared"] <= 1
-    used = {k: 1.0 for k in ("monk.calm", "monk.beckon", "knight.sword", "knight.challenge")}
+    used = {k: 1.0 for k in ("monk.calm", "monk.sermon", "knight.sword", "knight.challenge")}
     good = {"win": 0.9, "rounds": 8.0, "costly": 0.3, "spared": 0.5, "used": used,
             "scenario": "monk_knight_vs_brigands"}
     assert distance(good) == 0 and distance({**good, "spared": 1.0}) > 0

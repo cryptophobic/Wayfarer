@@ -73,12 +73,6 @@
     "target": "self",
     "hold": 2
   },
-  "beckon": {
-    "name": {"uk": "покликати", "en": "beckon"},
-    "about": "The target turns to the monk.",
-    "range": 3,
-    "turns": true
-  },
   "bite": {
     "name": {"uk": "укус", "en": "bite"},
     "damage": 1

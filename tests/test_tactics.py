@@ -317,9 +317,8 @@ def test_calm_needs_the_monk_in_front_of_the_target_and_takes_calm_times_fear():
     brigand = fearful("brigand", 8, 1.5)
     b = battle((monk, 0, (4, 4)), (KNIGHT, 0, (10, 0)), (brigand, 1, (6, 4)), focus={2: 1})
     assert ("use", "calm", 2) not in legal(b)               # it looks at the knight, away from him
-    b, _ = step(b, ("use", "beckon", 2))
-    assert b.unit(2).focus == 0
-    b = replace(b, queue=(0,), acted=False)
+    b = replace(b, units=tuple(replace(u, facing=(-1, 0)) if u.id == 2 else u for u in b.units))
+    assert ("use", "calm", 2) in legal(b)                   # turned to face him: he is in front
     b, ev = step(b, ("use", "calm", 2))
     assert ("calmed", 0, 2) in ev and b.unit(2).hp == 8 and b.unit(2).spirit == 8 - 3 * 1.5
 

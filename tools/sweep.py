@@ -51,7 +51,7 @@ SCENARIOS = {    # what the goals check per scenario: hero abilities, how B grou
                    ("rogue", "backstab"), ("rogue", "dagger"), ("rogue", "bow")),
         group=("troll.script", "troll.initiative"), spared=None),
     "monk_knight_vs_brigands": dict(
-        abilities=(("monk", "calm"), ("monk", "beckon"), ("knight", "sword"), ("knight", "challenge")),
+        abilities=(("monk", "calm"), ("monk", "sermon"), ("knight", "sword"), ("knight", "challenge")),
         group=("brigand.script", "brigand.fear"), spared=(0.30, 0.70)),
     # a random encounter (design_notes.md §15): easier and shorter than a key fight; no challenge
     # in the goals, wolves don't care whom they look at (finding 19)
