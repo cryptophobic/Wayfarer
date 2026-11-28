@@ -96,3 +96,30 @@ def test_a_cell_spell_is_aimed_with_the_d_pad_and_tied_with_l1_r1():
     assert len(a) == 4 and g.b.unit(a[3]).spec.kind == "rogue"
     g.press("cross")
     assert any(u.casting and u.cast_after == a[3] for u in g.b.units)
+
+
+def test_a_folder_of_logs_is_browsed_with_the_pad(tmp_path):
+    for seed in (0, 1):                                      # two battles, two logs
+        g = BattleScreen("duel_close", seed, lang="uk", watch=True, log_dir=tmp_path)
+        while g.b.winner is None and g.b.round < 30:
+            g.update(0, instant=True)
+    logs = sorted(tmp_path.glob("*.json"))
+    assert len(logs) == 2
+    r = BattleScreen("duel_close", lang="uk", playlist=logs)
+    assert r.at == 0 and r.tape is not None
+    r.press("r2")                                            # the next log, any time
+    assert r.at == 1 and r.cursor == 0
+    r.press("l2")
+    assert r.at == 0
+    r.update(0, instant=True)                                # played to its end
+    assert r.b.winner is not None
+    r.press("r1")                                            # at the end: R1 the next one
+    assert r.at == 1 and r.b.winner is None
+    r.press("triangle")                                      # the list
+    assert r.picking == 1
+    r.press("up")
+    r.press("cross")
+    assert r.at == 0 and r.picking is None and r.cursor == 0
+    r.update(0, instant=True)
+    r.press("cross")                                         # at the end: Cross plays it again
+    assert r.at == 0 and r.cursor == 0 and r.b.winner is None

@@ -30,6 +30,7 @@ Every action but a plain step asks for confirmation. The rules live in tactics/;
 draws and reads buttons; words come from game/text.py (BattleText) and the JSON names.
 """
 import argparse
+import json
 import math
 import os
 import sys
@@ -101,13 +102,17 @@ TRIGGERS = {pygame.CONTROLLER_AXIS_TRIGGERLEFT: "l2", pygame.CONTROLLER_AXIS_TRI
 AGENT_STEP = 0.25                                  # seconds between a planner's or script's actions
 REPLAY_SPEEDS = (1.0, 0.5, 0.25, 0.15, 0.07, 0.03)  # seconds between the actions of a log played back
 REPLAY_SPEED = 3                                   # the default: 0.15 s
+PICK_ROWS = 16                                     # logs shown at once in the list of a folder
 
 
 class BattleScreen:
     def __init__(self, scenario, seed=0, watch=False, ai=(), depth=1, lang=DEFAULT, mcts=0,
                  arena=None, stats=None, control="", endure=False, replay_from=None, log_dir=None,
-                 sets=""):
+                 sets="", playlist=()):
         self.t = BATTLE_LANGUAGES[lang]()
+        self.playlist, self.at, self.picking = list(playlist), 0, None   # logs to browse (--replay DIR)
+        if self.playlist:
+            replay_from = self.playlist[0]
         self.scenario, self.watch, self.ai = scenario, watch, set(ai)
         self.arena, self.stats, self.control = arena, stats, control
         self.depth, self.mcts, self.endure = depth, mcts, endure
@@ -167,7 +172,7 @@ class BattleScreen:
         self.cursor, self.paused = 0, False
         self.speed = getattr(self, "speed", REPLAY_SPEED)   # kept when the log restarts
         if self.tape is not None:
-            self.say(self.t.replay_help)
+            self.say(self.t.replay_help + (self.t.playlist_help if self.playlist else ""))
 
     def reload(self):
         try:
@@ -238,6 +243,63 @@ class BattleScreen:
             if not until_round_ends or self.b.round != r:
                 return
 
+    # --- a folder of logs: the next one, the one before, a list to pick from --------------------------
+    def open_log(self, i):
+        """Play the i-th log of the folder from its start; a log that can't be read stays closed."""
+        i %= len(self.playlist)
+        before = self.replay_from
+        self.replay_from = self.playlist[i]
+        try:
+            self.cfg = self.configure()
+        except (ValueError, KeyError, OSError) as e:
+            self.replay_from = before
+            self.cfg = self.configure()
+            return self.say(self.t.log_unreadable.format(Path(self.playlist[i]).name, e))
+        self.at, self.picking = i, None
+        self.new(self.reel_seed)
+
+    def log_title(self, i):
+        """A line for the list: the file's name and how its battle ended."""
+        if not hasattr(self, "titles"):
+            self.titles = {}
+        if i not in self.titles:
+            try:
+                r = json.loads(Path(self.playlist[i]).read_text(encoding="utf-8")).get("result") or {}
+                end = self.t.log_result.format(self.t.won[r["winner"]], r["round"]) if r.get("winner") is not None \
+                    else self.t.log_open
+            except (ValueError, KeyError, OSError, IndexError, TypeError):
+                end = "?"
+            self.titles[i] = f"{Path(self.playlist[i]).stem}  ·  {end}"
+        return self.titles[i]
+
+    def press_playlist(self, button):
+        """Buttons that browse the folder; True if the press was one of them."""
+        n = len(self.playlist)
+        if self.picking is not None:                 # the list is open
+            if button in ("up", "down"):
+                self.picking = (self.picking + (1 if button == "down" else -1)) % n
+            elif button in ("left", "right"):        # a page at a time
+                self.picking = max(0, min(n - 1, self.picking + (PICK_ROWS if button == "right" else -PICK_ROWS)))
+            elif button == "cross":
+                self.open_log(self.picking)
+            elif button in ("circle", "triangle"):
+                self.picking = None
+            return True
+        over = self.b.winner is not None
+        if self.tape is None and not over:           # taken over: the buttons are the abilities again
+            return False
+        if button == "triangle":
+            self.picking = self.at
+        elif button == "r2" or over and button == "r1":
+            self.open_log(self.at + 1)
+        elif button == "l2" or over and button == "l1":
+            self.open_log(self.at - 1)
+        elif over and button == "cross":
+            self.open_log(self.at)
+        else:
+            return False
+        return True
+
     def take_over(self, text):
         """Stop playing the log: from here on the battle is played as usual."""
         self.tape, self.planners = None, {}
@@ -279,6 +341,8 @@ class BattleScreen:
     def press(self, button):
         if button == "start":
             return self.reload()
+        if self.playlist and self.press_playlist(button):
+            return
         if self.tape is not None:
             return self.press_tape(button)
         if self.b.winner is not None or self.b.active is None:
@@ -426,6 +490,8 @@ class BattleScreen:
                 _text(s, mid, text, (x, y - 34 - 30 * (self.clock - t0)), WARN, center=True)
         self.draw_panel(s, fonts)
         self.draw_log(s, small)
+        if self.picking is not None:
+            draw_picker(s, small, self)
 
     def threats(self, cell):
         """Enemies (ready to react) whose reach this cell is in."""
@@ -603,7 +669,10 @@ class BattleScreen:
                 note = t.replay_note.format(self.cursor, len(self.tape)) + (t.paused if self.paused else "")
             _text(s, small, note, (x + 190, y + 10), GREY)
         y += 40
-        _text(s, small, " · ".join(filter(None, (self.scenario, self.stats))), (x, y), DIM)
+        head = " · ".join(filter(None, (self.scenario, self.stats)))
+        if self.playlist:                            # which log of the folder this is
+            head = f"{self.at + 1}/{len(self.playlist)}  {Path(self.playlist[self.at]).stem}"
+        _text(s, small, head[:60], (x, y), DIM)
         y += 20
         r = b.rules
         rules = t.rules_line.format(o=t.yes if r.opportunity else t.no,
@@ -706,7 +775,8 @@ class BattleScreen:
         if self.b.winner is not None:                # the end of the battle, where the notes go
             won = self.t.won[self.b.winner]
             _text(s, small, won, (x, y), TEAM[self.b.winner])
-            _text(s, small, self.t.new_battle, (x + small.size(won)[0] + 24, y), GREY)
+            _text(s, small, self.t.playlist_end if self.playlist else self.t.new_battle,
+                  (x + small.size(won)[0] + 24, y), GREY)
         elif self.toast and self.clock - self.toast[1] < 3:
             _text(s, small, self.toast[0][:110], (x, y), WARN)
         y += 26
@@ -722,6 +792,21 @@ class BattleScreen:
 
 
 # --- small drawing helpers ----------------------------------------------------------------------
+def draw_picker(s, small, screen):
+    """The list of the folder's logs, over the board: the chosen one in white."""
+    n, at = len(screen.playlist), screen.picking
+    first = max(0, min(n - PICK_ROWS, at - PICK_ROWS // 2))
+    box = pygame.Rect(BX + 20, BY + 20, BOARD_W - 140, 60 + PICK_ROWS * 24)
+    pygame.draw.rect(s, FRAME, box, border_radius=12)
+    pygame.draw.rect(s, WHITE, box, 2, border_radius=12)
+    _text(s, small, screen.t.pick_title.format(at + 1, n), (box.x + 16, box.y + 12), GREY)
+    for k in range(first, min(n, first + PICK_ROWS)):
+        mark = "> " if k == at else "   "
+        color = WHITE if k == at else (GUARD_C if k == screen.at else GREY)
+        _text(s, small, (mark + screen.log_title(k))[:84], (box.x + 16, box.y + 44 + (k - first) * 24), color)
+
+
+
 def _text(s, font, text, pos, color=WHITE, center=False, middle=False):
     img = font.render(text, True, color)
     x, y = pos
@@ -790,7 +875,8 @@ def main():
     ap.add_argument("--set", default="", help="overrides on top of the preset: wolf.grief=1,wolf.script=steady")
     ap.add_argument("--endure", action="store_true",
                     help="agents play like the stall finder: staying alive is all that counts")
-    ap.add_argument("--replay", help="play back a battle log (runs/battles/, runs/stalls/)")
+    ap.add_argument("--replay", help="play back a battle log, or browse a folder of them (runs/battles/, "
+                                     "tactics/demo/logs/): L2 / R2 the one before / the next, Triangle a list")
     ap.add_argument("--lang", default=DEFAULT)
     ap.add_argument("--shot", help="save a screenshot after --keys and exit (headless)")
     ap.add_argument("--keys", default="", help="buttons to press first, e.g. right,square,cross")
@@ -802,9 +888,15 @@ def main():
     screen = pygame.display.set_mode((W, H))
     pygame.display.set_caption("Wayfarer: battle")
     fonts = (pygame.font.Font(None, 40), pygame.font.Font(None, 30), pygame.font.Font(None, 24))
+    playlist = ()
+    if args.replay and Path(args.replay).is_dir():     # a folder of logs to browse
+        playlist = sorted(Path(args.replay).glob("*.json"))
+        if not playlist:
+            sys.exit(f"{args.replay}: no logs (*.json) there")
     game = BattleScreen(args.scenario, args.seed, args.watch, filter(None, args.ai.split(",")),
                         args.depth, args.lang, args.mcts, args.arena, args.stats, args.control,
-                        args.endure, args.replay, None if args.shot else replay.RUNS / "battles", args.set)
+                        args.endure, args.replay, None if args.shot else replay.RUNS / "battles", args.set,
+                        playlist)
 
     if args.shot:
         game.update(0, instant=True)
