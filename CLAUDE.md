@@ -32,6 +32,7 @@ Ideas come from two earlier projects by the user (reference only, don't import f
 caffeinate -i .venv/bin/python tools/sweep.py --preset night2 --out runs/night2   # overnight sweep (resumable); --preset smoke for a 1-minute check
 caffeinate -ims .venv/bin/python tools/sweep.py --preset spirit --out runs/spirit  # the monk scenario; goals add 30-70% of wins without a kill
 caffeinate -ims .venv/bin/python tools/sweep.py --preset troll2 --out runs/troll2  # the troll after Rhen's trick and the new challenge, 23-32 HP
+caffeinate -ims .venv/bin/python tools/pairs.py --out runs/pairs_night   # a night with the six hero pairs (decision 29): greedy / exploit / pacifist / endure planners and MCTS at 300-10000 iterations on every pair preset; every battle logged to <out>/logs/, report.md lists stalls, wins with no harm, unused abilities (resumable; --smoke for a minute's check)
 .venv/bin/python tools/stalls.py [--only troll_sacrifice] [--side heroes|enemies]  # stall finder: a planner that only wants to survive (agents.endure) plays either side; battles past 40 rounds are stalls (~5 min); every battle logged to runs/stalls/
 .venv/bin/python -m game.battle --replay runs/stalls/troll_sacrifice_s0_heroes.json   # play a battle log back: Cross step, Circle pause, R1 to the round's end, L1 take over
 .venv/bin/python -m pytest -q tests            # 300 seeds, ~75 s (includes a bot playing every world)
