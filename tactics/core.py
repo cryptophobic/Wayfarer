@@ -178,6 +178,13 @@ class UnitSpec:
     grief: float = 2.0                   # spirit (x fear) lost when an ally within 2 falls, and
                                          # again when that leaves it alone against two or more
     grief_once: bool = False             # only the first ally to fall nearby shakes it
+    spirit: float = 0.0                  # the spirit it starts with; 0 = as much as its HP (a big
+                                         # beast has less spirit than body, so words can reach it)
+
+    @property
+    def nerve(self):
+        """The spirit it starts a battle with."""
+        return float(self.spirit or self.hp)
 
     def ability(self, name):
         return next(a for a in self.abilities if a.name == name)
@@ -203,7 +210,7 @@ class Unit:
     facing: tuple = (0, 1)               # one of RING
     guarded: bool = False                # half damage until its next turn
     reaction: bool = True                # opportunity attack still available this round
-    spirit: float = 0.0                  # breaks (yields) at 0; starts at its HP
+    spirit: float = 0.0                  # breaks (yields) at 0; starts at its HP (or `spec.spirit`)
     casting: tuple | None = None         # (ability name, cell): lands at its next turn
     cast_after: int | None = None        # ... or at the end of this ally's turn, once ready
     cast_ready: bool = False             # the caster's next turn has begun: a tied spell is ready
@@ -294,7 +301,7 @@ def strength(b, ability):
 def new_battle(placements, rules=Rules(), width=15, height=9, blocked=(), focus=None, power=0):
     """placements: [(spec, side, (x, y))]. focus: {unit index: target index} to start with.
     power: the strength of the place (abilities with `surge` grow with it)."""
-    units = tuple(Unit(i, side, spec, tuple(pos), spec.hp, spirit=float(spec.hp), shield=spec.shield)
+    units = tuple(Unit(i, side, spec, tuple(pos), spec.hp, spirit=spec.nerve, shield=spec.shield)
                   for i, (spec, side, pos) in enumerate(placements))
     if focus:
         units = tuple(replace(u, focus=focus.get(u.id)) for u in units)

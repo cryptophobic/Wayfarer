@@ -19,10 +19,10 @@ from .text import BATTLE_LANGUAGES, DEFAULT
 PAIRS = (("gart_rhen", ("knight", "rogue")), ("gart_eli", ("knight", "monk")),
          ("gart_kael", ("knight", "mage")), ("rhen_eli", ("rogue", "monk")),
          ("kael_rhen", ("mage", "rogue")), ("eli_kael", ("monk", "mage")))
-FOES = ("wolves", "wolves_open", "wolves_five", "guards", "robbers", "brigands")   # the order offered
-UNIT_FIELDS = ("hp", "move", "initiative", "shield", "fear", "grief", "script")
+FOES = ("wolves", "wolves_open", "wolves_five", "wolves_bear", "guards", "robbers", "brigands")   # the order offered
+UNIT_FIELDS = ("hp", "spirit", "move", "initiative", "shield", "fear", "grief", "script")
 ABILITY_FIELDS = ("damage", "hits", "range", "area", "calm", "fade", "hold", "renew", "taunt", "cooldown")
-FLOATS = {"fear", "grief", "surge"}
+FLOATS = {"fear", "surge"}
 SCRIPT_CHOICE = tuple(k for k in SCRIPTS if k != "tactician")
 ROWS = 17                                          # rows of the list on the screen at once
 

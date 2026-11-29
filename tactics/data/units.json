@@ -52,6 +52,18 @@
     "script": "finisher",
     "fear": 1.5
   },
+  "bear": {
+    "name": {"uk": "Ведмідь", "en": "Bear"},
+    "about": "A big beast: twice a wolf's body and blow, but less spirit than body (spirit 8), so it can be talked or frightened off before it is killed; it doesn't mourn the wolves (grief 0). Walks up like the pack (steady).",
+    "hp": 12,
+    "move": 4,
+    "initiative": 12,
+    "abilities": ["paw"],
+    "script": "steady",
+    "fear": 0.7,
+    "grief": 0,
+    "spirit": 8
+  },
   "watchman": {
     "name": {"uk": "Вартовий", "en": "Watchman"},
     "about": "A man-at-arms with a sword: goes for whoever he is looking at (a challenge turns him), gives up like a man (fear 1.0).",

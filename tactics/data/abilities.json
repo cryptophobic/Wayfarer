@@ -83,6 +83,10 @@
     "target": "self",
     "hold": 2
   },
+  "paw": {
+    "name": {"uk": "лапа", "en": "paw"},
+    "damage": 2
+  },
   "bite": {
     "name": {"uk": "укус", "en": "bite"},
     "damage": 1

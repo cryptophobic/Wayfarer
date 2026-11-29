@@ -1,0 +1,17 @@
+{
+  "about": "Gart and Kael against the pack and a bear: the wolf_gate field, the three wolves where they always are and a bear behind the middle one.",
+  "rules": {"diagonal": true},
+  "power": 1,
+  "board": {"width": 18, "height": 13,
+            "blocked": [[8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 8], [8, 9], [8, 10], [8, 11], [8, 12]]},
+  "heroes": [
+    {"unit": "mage", "at": [1, 6]},
+    {"unit": "knight", "at": [5, 6]}
+  ],
+  "enemies": [
+    {"unit": "wolf", "at": [14, 3]},
+    {"unit": "wolf", "at": [16, 6]},
+    {"unit": "wolf", "at": [14, 9]},
+    {"unit": "bear", "at": [17, 6]}
+  ]
+}

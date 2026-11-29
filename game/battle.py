@@ -654,7 +654,7 @@ class BattleScreen:
             _bar(s, (x - r, y - r - 8, 2 * r, 4), u.shield / u.spec.shield,
                  SHIELD_C if u.stance == "defense" else DIM)
         if u.spec.fear:                              # spirit under health, for those who can break
-            _bar(s, (x - r, y + r + 8, 2 * r, 4), u.spirit / u.spec.hp, SPIRIT_C)
+            _bar(s, (x - r, y + r + 8, 2 * r, 4), u.spirit / u.spec.nerve, SPIRIT_C)
 
     def draw_panel(self, s, fonts):
         big, mid, small = fonts
@@ -700,7 +700,7 @@ class BattleScreen:
         y += 32
         gauges = [(t.hp, u.hp, u.spec.hp, HP_C)]
         if u.spec.fear:
-            gauges.append((t.spirit, round(u.spirit, 1), u.spec.hp, SPIRIT_C))
+            gauges.append((t.spirit, round(u.spirit, 1), round(u.spec.nerve, 1), SPIRIT_C))
         if u.spec.shield:
             gauges.append((t.shield, u.shield, u.spec.shield, SHIELD_C))
         for label, value, top, color in gauges + [(t.moves, b.mp / 2, u.spec.move, MOVE_C)]:

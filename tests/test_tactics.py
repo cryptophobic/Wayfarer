@@ -430,6 +430,18 @@ def test_a_weapons_blow_after_the_repentance_opens_to_a_sermon_again_a_spell_doe
     assert b.round == 7 and b.unit(2).repents == 0
 
 
+def test_a_big_beast_may_have_less_spirit_than_body_and_yields_before_it_dies():
+    bear = UnitSpec("bear", 12, 4, 12, (Ability("paw", 2),), fear=1.0, spirit=4)
+    man = UnitSpec("man", 9, 3, 20, (Ability("hit", 2),))
+    b = new_battle([(man, 0, (4, 4)), (bear, 1, (5, 4))])
+    assert b.unit(1).spirit == 4 and bear.nerve == 4 and man.nerve == 9
+    b, ev = step(b, ("use", "hit", 1))
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("end",))
+    b, ev = step(b, ("use", "hit", 1))
+    assert ("yielded", 1) in ev                              # 12 HP, but its spirit is gone
+
+
 def test_calm_fades_on_the_same_target_but_never_below_one():
     calm = Ability("calm", range=3, requires="seen", calm=3, fade=1)
     monk = UnitSpec("monk", 5, 3, 11, (calm,))

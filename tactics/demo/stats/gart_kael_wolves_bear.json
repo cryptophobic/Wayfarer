@@ -1,0 +1,3 @@
+{"about": "Gart and Kael against the pack and a bear (three wolves are too few for this pair): the wolves dash here (nearest), so the pack arrives two rounds before the bear, which walks; the user won it in round 6 with Gart on 1 HP. Everything else is as in tactics/data/.",
+ "arena": "wolf_gate_gart_kael_bear",
+ "set": {"wolf.script": "nearest"}}
