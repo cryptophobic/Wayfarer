@@ -386,6 +386,50 @@ def test_a_sermon_is_heard_once_and_a_blow_gets_a_listener_up():
     assert ("woke", 2) in ev and not b.unit(2).held
 
 
+def test_a_weapons_blow_after_the_repentance_opens_to_a_sermon_again_a_spell_does_not():
+    sermon = Ability("sermon", target="self", hold=2, renew=1)
+    preacher = UnitSpec("monk", 5, 3, 11, (sermon,))
+    archer = UnitSpec("rogue", 3, 5, 15, (BOW, Ability("spark", 1, range=5, magic=True)))
+    wolf = UnitSpec("wolf", 20, 3, 14, (Ability("bite", 1),), fear=1.0)
+    b = new_battle([(preacher, 0, (4, 4)), (archer, 0, (0, 4)), (wolf, 1, (5, 4))], rules=Rules(opportunity=False))
+
+    def round_of(b, shot=None):                              # the archer, the wolf, the preacher
+        out = []
+        for action in ((("use", shot, 2),) if shot else ()) + (("end",),):
+            b, ev = step(b, action)
+            out += ev
+        while b.active.id != 0:
+            b, ev = step(b, ("end",))
+            out += ev
+        return b, out
+
+    b, _ = round_of(b)
+    b, _ = step(b, ("use", "sermon", 0))
+    assert b.unit(2).held and b.unit(2).heard == 2 and b.unit(2).repents == 2
+    b, _ = step(b, ("end",))                                 # round 2: an arrow gets it up; it
+    b, ev = round_of(b, "bow")                               # repents till the round is over
+    assert ("woke", 2) in ev and ("stirred", 2) not in ev and b.unit(2).repents == 1
+    assert ("use", "sermon", 0) not in legal(b)
+    b, _ = step(b, ("end",))
+    b, ev = round_of(b, "spark")                             # round 3: a spell doesn't open it
+    assert b.unit(2).repents == 0 and ("stirred", 2) not in ev and b.unit(2).heard == 2
+    b, _ = step(b, ("end",))
+    b, ev = round_of(b, "bow")                               # round 4: an arrow does
+    assert ("stirred", 2) in ev and b.unit(2).heard == 0
+    b, ev = step(b, ("use", "sermon", 0))
+    assert ("held", 2, 0) in ev
+    b, _ = step(b, ("end",))                                 # round 5: it sits its turn out
+    b, ev = round_of(b)
+    assert ("sat", 2) in ev and b.unit(2).repents == 2
+    b, _ = step(b, ("end",))                                 # round 6: last in the order, repenting:
+    assert b.queue[-1] == 2 and b.unit(2).repents == 1       # an arrow now opens nothing
+    b, ev = round_of(b, "bow")
+    assert ("stirred", 2) not in ev and b.unit(2).heard == 2
+    b, _ = step(b, ("end",))                                 # the preacher, then the wolf, last
+    b, _ = step(b, ("end",))                                 # round 7: over
+    assert b.round == 7 and b.unit(2).repents == 0
+
+
 def test_calm_fades_on_the_same_target_but_never_below_one():
     calm = Ability("calm", range=3, requires="seen", calm=3, fade=1)
     monk = UnitSpec("monk", 5, 3, 11, (calm,))

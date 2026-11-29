@@ -640,7 +640,7 @@ class BattleScreen:
             pygame.draw.circle(s, GUARD_C, (x + r - 2, y - r + 2), 7)
         if u.casting:
             pygame.draw.circle(s, CAST_C, (x - r + 2, y - r + 2), 7)
-        if u.held or u.dazed:                        # sits and listens (filled), or just got up
+        if u.held or u.dazed or u.repents:           # sits and listens (filled), or still repents
             pygame.draw.circle(s, SPIRIT_C, (x + r - 2, y + r - 2), 6, 0 if u.held else 2)
         if not u.taunt_open:                         # fell for a challenge: not again till the sword
             pygame.draw.circle(s, DIM, (x - r + 2, y + r - 2), 6, 2)

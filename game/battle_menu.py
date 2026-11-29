@@ -21,7 +21,7 @@ PAIRS = (("gart_rhen", ("knight", "rogue")), ("gart_eli", ("knight", "monk")),
          ("kael_rhen", ("mage", "rogue")), ("eli_kael", ("monk", "mage")))
 FOES = ("wolves", "wolves_open", "wolves_five", "guards", "robbers", "brigands")   # the order offered
 UNIT_FIELDS = ("hp", "move", "initiative", "shield", "fear", "grief", "script")
-ABILITY_FIELDS = ("damage", "hits", "range", "area", "calm", "fade", "hold", "taunt", "cooldown")
+ABILITY_FIELDS = ("damage", "hits", "range", "area", "calm", "fade", "hold", "renew", "taunt", "cooldown")
 FLOATS = {"fear", "grief", "surge"}
 SCRIPT_CHOICE = tuple(k for k in SCRIPTS if k != "tactician")
 ROWS = 17                                          # rows of the list on the screen at once
@@ -70,9 +70,9 @@ class BattleMenu:
                         v = getattr(a, f)
                         if f == "hits" and v == 1 or f == "range" and a.target == "self":
                             continue                       # nothing to tune there
-                        if v or f == "cooldown" and a.delay:
+                        if v or f == "cooldown" and a.delay or f == "renew" and a.hold:
                             numbers.append((f"{a.name}.{f}", v, cfg.word(a.name, self.t.lang)))
-            numbers.sort(key=lambda n: not n[0].endswith(".cooldown"))   # the newest knob on top
+            numbers.sort(key=lambda n: not n[0].endswith((".cooldown", ".renew")))   # the rules being tried on top
             self._numbers[name] = (cfg, b, numbers)
         return self._numbers[name]
 

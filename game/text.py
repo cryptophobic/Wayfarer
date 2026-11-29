@@ -480,6 +480,8 @@ class BattleText:
         if a.hold:
             bits.append(f"every enemy within {a.hold} who hasn't heard one sits out its next turn, "
                         "then goes last; a blow gets it up")
+            if a.renew:
+                bits.append("after the repentance a weapon's blow (not a spell) opens it to a sermon again")
         if a.stance == "defense":
             bits.append("defense stance: the shield soaks up damage till it breaks; a melee blow mends it")
         if a.stance == "attack":
@@ -520,6 +522,8 @@ class BattleText:
             return f"{who(e[1])} sits and listens"
         if k == "woke":
             return f"{who(e[1])} jumps up at the blow"
+        if k == "stirred":
+            return f"{who(e[1])} is angry again: a sermon will work once more"
         if k == "rallied":
             return f"{who(e[1])} takes heart: +{e[3]} Initiative next round"
         if k == "shaken":
@@ -654,6 +658,8 @@ class UkrainianBattle(BattleText):
         if a.hold:
             bits.append(f"вороги в межах {a.hold}, що ще не чули, сідають слухати: пропускають хід, "
                         "потім ходять останніми; удар піднімає")
+            if a.renew:
+                bits.append("після покаяння удар зброєю (не закляття) знову відкриває для проповіді")
         if a.stance == "defense":
             bits.append("оборонна стійка: щит тримає шкоду, доки не проб'ють; лагодить його удар зблизька")
         if a.stance == "attack":
@@ -695,6 +701,8 @@ class UkrainianBattle(BattleText):
             return f"{who(e[1])} сидить і слухає"
         if k == "woke":
             return f"{who(e[1])} схоплюється від удару"
+        if k == "stirred":
+            return f"{who(e[1])} знову лютий: проповідь подіє ще раз"
         if k == "rallied":
             return f"{who(e[1])}: бойовий дух, +{e[3]} до ініціативи наступного раунду"
         if k == "shaken":

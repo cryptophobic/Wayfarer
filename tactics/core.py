@@ -52,7 +52,10 @@ corner) and one action: an ability or a dash (the move again). Abilities are dat
 - hold R (Eli's sermon, RULES_HISTORY §17): every enemy within R that hasn't heard one yet
   (`Unit.heard`) sits and listens: turned to the user, it sits out its next turn (no move, no
   blow, no opportunity hits) and goes last in the round after (`dazed`). A blow that hurts it
-  gets it up. Once per enemy per battle;
+  gets it up. Once per enemy per battle; with `renew` (off in the data, being tried) a blow of a
+  weapon opens it to a sermon again (`Ability.magic` marks spells, which don't; event `stirred`),
+  but only a blow after its repentance: from the sermon to the end of the round it goes last in
+  (or of the round a blow got it up) nothing does (`Unit.repents`);
 - tricks (Rhen; one button on the screen, `group`): a unit has one trick at hand (`Unit.trick`),
   spent by either, back after a melee blow (`mends`). wait: only before anything is done this
   turn, the user goes to the end of this round's queue (back in its place next round). slip: a
@@ -147,6 +150,8 @@ class Ability:
     tires: bool = False                  # the user strikes no blow on its next turn
     any_stance: bool = False             # full damage from any stance
     cooldown: int = 0                    # the user's turns without it after it lands (or is used)
+    magic: bool = False                  # a spell, not a weapon: it doesn't open anyone to a sermon
+    renew: int = 0                       # hold: a weapon's blow after the repentance opens to it again
 
     @property
     def total(self):
@@ -208,7 +213,10 @@ class Unit:
     taunt_open: bool = True              # falls for a challenge; a challenge closes it, a blow
                                          # of an ability that `exposes` (the sword) opens it again
     rallied: int = 0                     # extra Initiative for the next round's order
-    heard: bool = False                  # has heard a sermon: it won't sit for another
+    heard: int = 0                       # has heard a sermon and won't sit for another (2: until a
+                                         # weapon's blow after its repentance, `renew`)
+    repents: int = 0                     # 2 from the sermon, 1 in the round it goes last (or was
+                                         # got up in), 0 once that round is over
     held: bool = False                   # sits and listens: its next turn is skipped
     dazed: bool = False                  # sat out a turn: last in the next round's order
     grieved: bool = False                # has seen an ally fall nearby (for grief_once)
@@ -310,9 +318,11 @@ def _order(units):
 
 def _new_round(b, first=False, events=None):
     b = replace(b, queue=_order(b.units), round=b.round if first else b.round + 1)
-    if any(u.rallied or u.dazed for u in b.units):   # a rally or a daze lasts one round's order
-        b = replace(b, units=tuple(replace(u, rallied=0, dazed=False) if u.rallied or u.dazed else u
-                                   for u in b.units))
+    if any(u.rallied or u.dazed or u.repents == 1 for u in b.units):
+        # a rally or a daze lasts one round's order; the repentance ends with the round it went last in
+        b = replace(b, units=tuple(
+            replace(u, rallied=0, dazed=False, repents=1 if u.dazed else 0 if u.repents == 1 else u.repents)
+            if u.rallied or u.dazed or u.repents == 1 else u for u in b.units))
     return _start_turn(b, events)
 
 
@@ -559,7 +569,8 @@ def step(b, action, check=True):
         if a.hold:
             for e in sorted(b.units, key=lambda e: e.id):
                 if e.side != u.side and range_dist(b, e.pos, u.pos) <= a.hold and not e.heard:
-                    b = _set(b, e.id, held=True, heard=True, focus=u.id, facing=facing_to(e.pos, u.pos))
+                    b = _set(b, e.id, held=True, heard=2 if a.renew else 1, repents=2, focus=u.id,
+                             facing=facing_to(e.pos, u.pos))
                     events.append(("held", e.id, u.id))
         if a.rally:
             for x in sorted(b.units, key=lambda x: x.id):
@@ -645,8 +656,11 @@ def _hit(b, attacker_id, target, ability, events, how, factor=1.0):
     if hp > 0:
         b = _set(b, target.id, hp=hp)
         if target.held and dmg > 0:                  # a blow gets a listener up
-            b = _set(b, target.id, held=False)
+            b = _set(b, target.id, held=False, repents=1)
             events.append(("woke", target.id))
+        elif target.heard == 2 and not target.repents and dmg > 0 and not ability.magic:
+            b = _set(b, target.id, heard=0)          # a weapon's blow after the repentance
+            events.append(("stirred", target.id))
         if target.casting and dmg > 0:
             b = _set(b, target.id, casting=None, cast_after=None, cast_ready=False)
             events.append(("interrupted", target.id))
