@@ -39,7 +39,7 @@ corner) and one action: an ability or a dash (the move again). Abilities are dat
   stood there, and whether or not the shield was broken since);
   any_stance: full damage whatever the stance; tires: on its next turn the user strikes no blow
   (nor any opportunity hit till then), though it may block or challenge;
-- cooldown N (the mage's fire wave; off in the data until tried): for the user's N turns after the
+- cooldown N (the mage's fire wave, 1; RULES_HISTORY §19): for the user's N turns after the
   ability lands it can't be used again, though anything else can. Counted from the landing, not
   the cast, so a spell tied to an ally costs its hold and the rest both; a spell that is broken
   never landed and costs no rest. (`Unit.cooling`, event `cooling`; an ability with no delay
