@@ -52,6 +52,36 @@
     "script": "finisher",
     "fear": 1.5
   },
+  "watchman": {
+    "name": {"uk": "Вартовий", "en": "Watchman"},
+    "about": "A man-at-arms with a sword: goes for whoever he is looking at (a challenge turns him), gives up like a man (fear 1.0).",
+    "hp": 8,
+    "move": 3,
+    "initiative": 9,
+    "abilities": ["sword"],
+    "script": "brute",
+    "fear": 1.0
+  },
+  "cutthroat": {
+    "name": {"uk": "Головоріз", "en": "Cutthroat"},
+    "about": "A robber with a knife: quick, finishes the weakest in reach, gives up like a man (fear 1.0).",
+    "hp": 6,
+    "move": 4,
+    "initiative": 13,
+    "abilities": ["dagger"],
+    "script": "finisher",
+    "fear": 1.0
+  },
+  "bowman": {
+    "name": {"uk": "Лучник", "en": "Bowman"},
+    "about": "A robber with a bow: shoots whoever he is looking at (a challenge draws his arrows), else the nearest; gives up like a man (fear 1.0).",
+    "hp": 5,
+    "move": 3,
+    "initiative": 12,
+    "abilities": ["bow"],
+    "script": "brute",
+    "fear": 1.0
+  },
   "mage": {
     "name": {"uk": "Каел", "en": "Kael"},
     "about": "Fragile and slow; draws on the strength of the place. The fire wave takes a turn to land and needs someone to keep the enemies off.",

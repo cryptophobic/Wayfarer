@@ -1,0 +1,15 @@
+{
+  "about": "Gart and Rhen against two robbers, a cutthroat with a knife and a bowman behind him: the wolf_gate field (18x13, diagonals, a wall with a three-cell gap), the same enemies in the same places for every pair.",
+  "rules": {"diagonal": true},
+  "power": 1,
+  "board": {"width": 18, "height": 13,
+            "blocked": [[8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 8], [8, 9], [8, 10], [8, 11], [8, 12]]},
+  "heroes": [
+    {"unit": "knight", "at": [5, 6]},
+    {"unit": "rogue", "at": [3, 4]}
+  ],
+  "enemies": [
+    {"unit": "cutthroat", "at": [13, 6]},
+    {"unit": "bowman", "at": [16, 5]}
+  ]
+}

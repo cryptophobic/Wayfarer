@@ -41,6 +41,9 @@ PAIRS = ("gart_rhen_wolves", "gart_eli_wolves", "gart_kael_wolves", "rhen_eli_wo
 NIGHT = (("greedy", 1), ("exploit", 1), ("pacifist", 1), ("endure", 1),     # ~30 CPU-hours in all:
          ("mcts300", 30), ("mcts1000", 20), ("mcts3000", 12), ("mcts10000", 3))   # a night on 8 workers
 SMOKE = (("greedy", 1), ("mcts30", 1))
+QUICK = (("greedy", 1), ("pacifist", 1), ("mcts300", 4))
+MEDIUM = (("greedy", 1), ("exploit", 1), ("pacifist", 1), ("endure", 1),   # a short night for new presets
+          ("mcts300", 10), ("mcts1000", 8), ("mcts3000", 4))
 
 
 def agent(name, seed):
@@ -133,7 +136,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", required=True)
     ap.add_argument("--smoke", action="store_true", help="two cheap agents, to check the tool")
-    ap.add_argument("--only", default="", help="pair presets, comma-separated (all by default)")
+    ap.add_argument("--only", default="", help="presets, comma-separated (the wolf pairs by default)")
+    ap.add_argument("--medium", action="store_true", help="the four planners and MCTS 300 x 10, 1000 x 8, 3000 x 4")
+    ap.add_argument("--quick", action="store_true", help="greedy, pacifist and MCTS 300 x 4: minutes")
     ap.add_argument("--rounds", type=int, default=30)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--report", action="store_true", help="only write the report from what is done")
@@ -144,9 +149,9 @@ def main():
     rows = [json.loads(line) for line in done_path.read_text().splitlines()] if done_path.exists() else []
     if not args.report:
         done = {(r["preset"], r["agent"], r["seed"]) for r in rows}
-        presets = [p for p in PAIRS if not args.only or p in args.only.split(",")]
+        presets = args.only.split(",") if args.only else list(PAIRS)     # any preset by name
         tasks = [(p, name, seed, args.rounds, str(out))            # cheap agents first
-                 for name, n in (SMOKE if args.smoke else NIGHT) for seed in range(n) for p in presets
+                 for name, n in (SMOKE if args.smoke else QUICK if args.quick else MEDIUM if args.medium else NIGHT) for seed in range(n) for p in presets
                  if (p, name, seed) not in done]
         print(f"{len(tasks)} battles to play, {len(done)} done", flush=True)
         with Pool(args.workers) as pool, done_path.open("a") as f:
