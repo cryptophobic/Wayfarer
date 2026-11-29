@@ -393,6 +393,18 @@ class BattleText:
     group_notes = {"trick": "one at hand; a melee blow gives it back"}
     trick_ready, trick_spent = "a trick at hand", "no trick"
     winded, braced = "catching his breath: no blows", "behind the shield: a heavy blow is ready"
+    cooling = "{} rests"
+    menu_title = "Battle: what to play"
+    menu_help = "Up/Down a row · Left/Right change · L1/R1 a page · Triangle the numbers back · Cross start"
+    menu_keys = "Keyboard: arrows, Q / E a page, S the numbers back, Enter start, Esc quit. In a battle Esc (Share) comes back here."
+    menu_pair, menu_foe, menu_other, menu_plays = "Pair", "Against", "Or another preset", "The heroes are played by"
+    menu_and, menu_none, menu_you, menu_agent = " and ", "-", "you", "the agent"
+    menu_foes = {"wolves": "three wolves", "wolves_open": "four wolves, open field", "wolves_five": "five wolves",
+                 "guards": "two watchmen", "robbers": "two robbers (knife and bow)", "brigands": "two brigands"}
+    menu_was, menu_place = "(was {})", "the place"
+    menu_more = "rows {}-{} of {}"
+    menu_unit = "HP {} · move {} · initiative {}"
+    menu_command = "The same battle without the menu:"
     replay_help = "Log: Cross step · Circle pause · Up/Down speed · R1 to round's end · L1 take over"
     replay_speed = "Speed: {:.0f} actions a second"
     playlist_help = " · L2/R2 log before/next · Triangle list"
@@ -449,6 +461,9 @@ class BattleText:
                         if a.any_stance else "only from behind the shield (your last turn ended in defense)")
         if a.tires:
             bits.append("then a turn with no blows (block and challenge allowed)")
+        if a.cooldown:
+            bits.append("after it lands, a turn without it" if a.cooldown == 1
+                        else f"after it lands, {a.cooldown} turns without it")
         if a.requires == "unseen":
             bits.append("only if it looks away")
         if a.requires == "behind":
@@ -497,6 +512,8 @@ class BattleText:
             return f"{who(e[1])} doesn't fall for the challenge"
         if k == "winded":
             return f"{who(e[1])} catches his breath: no blows next turn"
+        if k == "cooling":
+            return f"{who(e[1])}: {word(e[2])} rests a turn"
         if k == "held":
             return f"{who(e[1])} sits down to listen to {who(e[2])}"
         if k == "sat":
@@ -550,6 +567,18 @@ class UkrainianBattle(BattleText):
     group_notes = {"trick": "одна; повертає удар зблизька"}
     trick_ready, trick_spent = "хитрість є", "хитрості нема"
     winded, braced = "переводить дух: без ударів", "з-за щита: важкий удар готовий"
+    cooling = "{} відновлюється"
+    menu_title = "Бій: що граємо"
+    menu_help = "вгору/вниз — рядок · вліво/вправо — змінити · L1/R1 — сторінка · Трикутник — числа як були · Хрестик — почати"
+    menu_keys = "Клавіатура: стрілки, Q / E — сторінка, S — числа як були, Enter — почати, Esc — вийти. У бою Esc (Share) повертає сюди."
+    menu_pair, menu_foe, menu_other, menu_plays = "Пара", "Проти кого", "Або інший пресет", "За героїв грає"
+    menu_and, menu_none, menu_you, menu_agent = " і ", "—", "ти", "агент"
+    menu_foes = {"wolves": "троє вовків", "wolves_open": "четверо вовків у полі", "wolves_five": "п'ятеро вовків",
+                 "guards": "двоє вартових", "robbers": "двоє розбійників (ніж і лук)", "brigands": "двоє грабіжників"}
+    menu_was, menu_place = "(було {})", "місце"
+    menu_more = "рядки {}–{} із {}"
+    menu_unit = "HP {} · рух {} · ініціатива {}"
+    menu_command = "Той самий бій без меню:"
     replay_help = "Лог: Хрестик — крок · Коло — пауза · вгору/вниз — швидкість · R1 — до кінця раунду · L1 — перехопити"
     replay_speed = "Швидкість: {:.0f} дій за секунду"
     playlist_help = " · L2/R2 — попередній/наступний лог · Трикутник — список"
@@ -608,6 +637,9 @@ class UkrainianBattle(BattleText):
                         if a.any_stance else "лише з-за щита (минулий хід закінчив в обороні)")
         if a.tires:
             bits.append("потім хід без ударів (блок і виклик можна)")
+        if a.cooldown:
+            bits.append("після падіння хід без нього" if a.cooldown == 1
+                        else f"після падіння ходів без нього: {a.cooldown}")
         if a.requires == "behind":
             bits.append("лише прямо зі спини")
             if a.weak_spot:
@@ -655,6 +687,8 @@ class UkrainianBattle(BattleText):
             return f"{who(e[1])} не ведеться на виклик"
         if k == "winded":
             return f"{who(e[1])} переводить дух: наступний хід без ударів"
+        if k == "cooling":
+            return f"{who(e[1])}: {word(e[2])} відновлюється хід"
         if k == "held":
             return f"{who(e[1])} сідає слухати: {who(e[2])}"
         if k == "sat":

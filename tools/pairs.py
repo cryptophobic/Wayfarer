@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from tactics import replay  # noqa: E402
 from tactics.agents import Planner, endure, play_battle  # noqa: E402
-from tactics.config import build, load, load_arena, load_stats  # noqa: E402
+from tactics.config import apply_params, build, load, load_arena, load_stats, parse_params  # noqa: E402
 from tactics.mcts import MCTS  # noqa: E402
 
 PAIRS = ("gart_rhen_wolves", "gart_eli_wolves", "gart_kael_wolves", "rhen_eli_wolves",
@@ -60,8 +60,9 @@ def agent(name, seed):
 
 def battle(task):
     """One battle: (preset, agent name, seed, rounds, out) -> a summary dict."""
-    preset, name, seed, rounds, out = task
+    preset, name, seed, rounds, out, sets = task
     cfg, key, _ = load_arena(load(), load_stats(preset)["arena"], preset)
+    cfg = apply_params(cfg, parse_params(sets))             # --set on top of the preset
     b = build(cfg, key, seed)
     start = {u.id: u for u in b.units}
     actions, t0 = [], time.time()
@@ -137,6 +138,8 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--smoke", action="store_true", help="two cheap agents, to check the tool")
     ap.add_argument("--only", default="", help="presets, comma-separated (the wolf pairs by default)")
+    ap.add_argument("--set", default="", help="overrides on top of every preset: fire_wave.cooldown=1 (one\n"
+                    "set per --out: a resumed run doesn't know what the done battles were played with)")
     ap.add_argument("--medium", action="store_true", help="the four planners and MCTS 300 x 10, 1000 x 8, 3000 x 4")
     ap.add_argument("--quick", action="store_true", help="greedy, pacifist and MCTS 300 x 4: minutes")
     ap.add_argument("--rounds", type=int, default=30)
@@ -150,7 +153,7 @@ def main():
     if not args.report:
         done = {(r["preset"], r["agent"], r["seed"]) for r in rows}
         presets = args.only.split(",") if args.only else list(PAIRS)     # any preset by name
-        tasks = [(p, name, seed, args.rounds, str(out))            # cheap agents first
+        tasks = [(p, name, seed, args.rounds, str(out), args.set)  # cheap agents first
                  for name, n in (SMOKE if args.smoke else QUICK if args.quick else MEDIUM if args.medium else NIGHT) for seed in range(n) for p in presets
                  if (p, name, seed) not in done]
         print(f"{len(tasks)} battles to play, {len(done)} done", flush=True)

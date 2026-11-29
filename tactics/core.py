@@ -39,6 +39,11 @@ corner) and one action: an ability or a dash (the move again). Abilities are dat
   stood there, and whether or not the shield was broken since);
   any_stance: full damage whatever the stance; tires: on its next turn the user strikes no blow
   (nor any opportunity hit till then), though it may block or challenge;
+- cooldown N (the mage's fire wave; off in the data until tried): for the user's N turns after the
+  ability lands it can't be used again, though anything else can. Counted from the landing, not
+  the cast, so a spell tied to an ally costs its hold and the rest both; a spell that is broken
+  never landed and costs no rest. (`Unit.cooling`, event `cooling`; an ability with no delay
+  rests from its use);
 - taunt R and exposes: every creature starts open to a challenge (`Unit.taunt_open`). A taunt
   turns the attention (and face) of every open enemy within R to the user, and that enemy is open
   no more. An ability that `exposes` (Gart's sword) opens the one it strikes again;
@@ -141,6 +146,7 @@ class Ability:
     hold: int = 0                        # sermon: enemies within this sit out their next turn
     tires: bool = False                  # the user strikes no blow on its next turn
     any_stance: bool = False             # full damage from any stance
+    cooldown: int = 0                    # the user's turns without it after it lands (or is used)
 
     @property
     def total(self):
@@ -209,6 +215,7 @@ class Unit:
     calmed: int = 0                      # how many times it has been calmed (for fade)
     braced: bool = False                 # ended its last turn in the defense stance
     winded: int = 0                      # > 0: no blows till the end of its next turn (tires)
+    cooling: int = 0                     # > 0: its abilities with a cooldown rest (till its turn ends)
 
 
 @dataclass(frozen=True)
@@ -340,8 +347,10 @@ def _land(b, u, events):
     """A delayed area ability lands at the start of its caster's turn, on the cell it was cast on."""
     name, cell = u.casting
     a = u.spec.ability(name)
-    b = _set(b, u.id, casting=None, cast_after=None, cast_ready=False)
+    b = _set(b, u.id, casting=None, cast_after=None, cast_ready=False, cooling=a.cooldown)
     events.append(("landed", u.id, name, cell))
+    if a.cooldown:
+        events.append(("cooling", u.id, name))
     for t in sorted((x for x in b.units if dist(x.pos, cell) <= a.area), key=lambda x: x.id):
         b = _strike(b, u.id, t.id, a, events, "hit")
     return b
@@ -397,6 +406,8 @@ def aim(ability, unit):
 def can_use(b, user, ability, target):
     """target: a unit, or for a cell ability a cell (or a unit, meaning the cell it stands on)."""
     if user.casting:                     # holding a spell tied to an ally
+        return False
+    if user.cooling and ability.cooldown:    # resting after it landed
         return False
     if user.winded and ability.damage:   # catching its breath after a heavy blow
         return False
@@ -532,6 +543,9 @@ def step(b, action, check=True):
         if a.tires:
             b = _set(b, u.id, winded=2)
             events.append(("winded", u.id))
+        if a.cooldown and not a.delay:           # this turn's end takes one off
+            b = _set(b, u.id, cooling=a.cooldown + 1)
+            events.append(("cooling", u.id, a.name))
         if t.side != u.side:
             b = _mend(b, u.id, a)
         if a.taunt:
@@ -575,8 +589,8 @@ def step(b, action, check=True):
         if t is not None:
             b = _set(b, u.id, facing=facing_to(u.pos, t.pos))
         braced = u.stance == "defense"              # behind the shield as its turn ends
-        if u.braced != braced or u.winded:
-            b = _set(b, u.id, braced=braced, winded=max(0, u.winded - 1))
+        if u.braced != braced or u.winded or u.cooling:
+            b = _set(b, u.id, braced=braced, winded=max(0, u.winded - 1), cooling=max(0, u.cooling - 1))
         events.append(("ended", u.id))
     if b.winner is None and (kind == "end" or b.unit(u.id) is None):
         b = _next_turn(b, events)

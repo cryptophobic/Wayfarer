@@ -99,11 +99,12 @@ def test_a_cell_spell_is_aimed_with_the_d_pad_and_tied_with_l1_r1():
 
 
 def test_a_folder_of_logs_is_browsed_with_the_pad(tmp_path):
-    for seed in (0, 1):                                      # two battles, two logs
-        g = BattleScreen("duel_close", seed, lang="uk", watch=True, log_dir=tmp_path)
+    for seed in (0, 1):                                      # two battles, two logs (a folder each:
+        g = BattleScreen("duel_close", seed, lang="uk", watch=True,   # names are stamped to the second)
+                         log_dir=tmp_path / str(seed))
         while g.b.winner is None and g.b.round < 30:
             g.update(0, instant=True)
-    logs = sorted(tmp_path.glob("*.json"))
+    logs = sorted(tmp_path.rglob("*.json"))
     assert len(logs) == 2
     r = BattleScreen("duel_close", lang="uk", playlist=logs)
     assert r.at == 0 and r.tape is not None

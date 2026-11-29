@@ -721,6 +721,9 @@ class BattleScreen:
             status += ", " + (t.trick_ready if u.trick else t.trick_spent)
         if u.winded:
             status += ", " + t.winded
+        if u.cooling:
+            status += ", " + t.cooling.format(
+                ", ".join(self.word(a.name) for a in u.spec.abilities if a.cooldown))
         elif u.braced and any(a.requires == "braced" for a in u.spec.abilities):
             status += ", " + t.braced
         _text(s, small, status, (x, y), GUARD_C if u.guarded else GREY)
@@ -863,7 +866,8 @@ def _glyph(s, font, kind, center, r=8):
 # --- main -----------------------------------------------------------------------------------------
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--scenario", default="knight_rogue_vs_troll")
+    ap.add_argument("--scenario", help="a scenario from tactics/data/; with no scenario, arena, preset or log "
+                                       "named, a menu offers the pairs, their enemies and the numbers")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--watch", action="store_true", help="the planner plays every unscripted unit")
     ap.add_argument("--ai", default="", help="unit kinds the planner plays, e.g. rogue")
@@ -893,15 +897,31 @@ def main():
         playlist = sorted(Path(args.replay).glob("*.json"))
         if not playlist:
             sys.exit(f"{args.replay}: no logs (*.json) there")
-    game = BattleScreen(args.scenario, args.seed, args.watch, filter(None, args.ai.split(",")),
-                        args.depth, args.lang, args.mcts, args.arena, args.stats, args.control,
-                        args.endure, args.replay, None if args.shot else replay.RUNS / "battles", args.set,
-                        playlist)
+    log_dir = None if args.shot else replay.RUNS / "battles"
+    menu = None
+    if not (args.scenario or args.arena or args.stats or args.replay):   # nothing named: ask
+        from game.battle_menu import BattleMenu
+        game = menu = BattleMenu(args.lang)
+        menu.watch = args.watch
+    else:
+        game = BattleScreen(args.scenario or "knight_rogue_vs_troll", args.seed, args.watch,
+                            filter(None, args.ai.split(",")), args.depth, args.lang, args.mcts, args.arena,
+                            args.stats, args.control, args.endure, args.replay, log_dir, args.set, playlist)
+
+    def chosen():
+        """The battle picked in the menu, once Cross is pressed there (else whatever is on)."""
+        if game is not menu or not menu.done:
+            return game
+        pick, menu.done = menu.done, None
+        print(menu.command(), flush=True)
+        return BattleScreen("knight_rogue_vs_troll", args.seed, pick["watch"], (), args.depth, args.lang,
+                            args.mcts, None, pick["stats"], "", args.endure, None, log_dir, pick["sets"])
 
     if args.shot:
         game.update(0, instant=True)
         for key in filter(None, args.keys.split(",")):
             game.press(key)
+            game = chosen()
             game.update(0, instant=True)
         game.clock = 0.0
         game.draw(screen, fonts)
@@ -937,7 +957,15 @@ def main():
     while True:
         dt = clock.tick(60) / 1000
         for e in pygame.event.get():
-            if e.type == pygame.QUIT or e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE:
+            leave = (e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE
+                     or e.type == pygame.CONTROLLERBUTTONDOWN and e.button == pygame.CONTROLLER_BUTTON_BACK)
+            if leave and menu and game is not menu:         # from a battle back to the menu
+                game.save_log()
+                game = menu
+                pressed.clear()
+                chorded.clear()
+                continue
+            if e.type == pygame.QUIT or leave and e.type == pygame.KEYDOWN:
                 game.save_log()
                 pygame.quit()
                 return
@@ -962,6 +990,7 @@ def main():
                     game.press(name)
                 elif e.value < 8000:
                     held.discard(name)
+        game = chosen()
         game.update(dt)
         game.draw(screen, fonts)
         pygame.display.flip()

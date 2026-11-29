@@ -485,6 +485,42 @@ MAGE = UnitSpec("mage", 3, 3, 20, (WAVE, BOLT))
 DUMMY = UnitSpec("dummy", 9, 3, 1, (Ability("hit", 1),))
 
 
+def test_a_wave_with_a_cooldown_rests_a_turn_after_it_lands_not_after_the_cast():
+    wave = Ability("wave", damage=2, range=4, area=1, delay=True, cooldown=1)
+    mage = UnitSpec("mage", 3, 3, 20, (wave, BOLT))
+    b = new_battle([(mage, 0, (0, 0)), (DUMMY, 1, (4, 0)), (KNIGHT, 0, (0, 5))], rules=Rules(opportunity=False))
+    b, _ = step(b, ("use", "wave", 1))
+    for _ in range(3):                                       # the mage, the knight, the dummy
+        b, ev = step(b, ("end",))
+    assert ("landed", 0, "wave", (4, 0)) in ev and ("cooling", 0, "wave") in ev
+    assert b.unit(0).cooling == 1 and b.unit(1).hp == 7
+    assert ("use", "wave", 1) not in legal(b) and ("use", "bolt", 1) in legal(b)   # the rest: a bolt
+    for _ in range(3):
+        b, _ = step(b, ("end",))
+    assert b.unit(0).cooling == 0 and ("use", "wave", 1) in legal(b)
+    b, _ = step(b, ("use", "wave", 1, 2))                    # tied to the knight: held a turn, then
+    for _ in range(3):                                       # the rest after it lands
+        b, _ = step(b, ("end",))
+    assert b.unit(0).casting and not any(a[0] == "use" for a in legal(b))
+    b, _ = step(b, ("end",))
+    b, ev = step(b, ("end",))                                # the knight's turn ends: it lands
+    assert ("landed", 0, "wave", (4, 0)) in ev and b.unit(0).cooling == 1
+    b, _ = step(b, ("end",))
+    assert ("use", "wave", 1) not in legal(b) and ("use", "bolt", 1) in legal(b)
+
+
+def test_a_broken_spell_never_landed_and_costs_no_rest():
+    wave = Ability("wave", damage=2, range=4, area=1, delay=True, cooldown=1)
+    mage = UnitSpec("mage", 3, 3, 20, (wave, BOLT))
+    b = new_battle([(mage, 0, (0, 0)), (DUMMY, 1, (1, 0))], rules=Rules(opportunity=False))
+    b, _ = step(b, ("use", "wave", 1))
+    b, _ = step(b, ("end",))
+    b, ev = step(b, ("use", "hit", 0))
+    assert ("interrupted", 0) in ev
+    b, _ = step(b, ("end",))
+    assert b.unit(0).cooling == 0 and ("use", "wave", 1) in legal(b)
+
+
 def test_the_place_feeds_spells_with_surge():
     for power, bolt in ((0, 1), (1, 1), (2, 2), (3, 2)):
         b = new_battle([(MAGE, 0, (0, 0)), (DUMMY, 1, (3, 0))], power=power)
