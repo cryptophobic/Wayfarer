@@ -146,9 +146,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("seed", type=int, nargs="?", default=42)
     ap.add_argument("--out", help="folder to write into (default exports/world_<seed>)")
+    ap.add_argument("--size", default="90x66", help="the coarse grid, WIDTHxHEIGHT cells (a cell is 2x2 "
+                    "tiles); 180x132 is four times the usual world: as many more regions, not bigger ones")
     args = ap.parse_args()
-    out = Path(args.out or f"exports/world_{args.seed}")
-    docs = export(generate(args.seed))
+    width, height = map(int, args.size.split("x"))
+    big = "" if args.size == "90x66" else f"_{args.size}"
+    out = Path(args.out or f"exports/world_{args.seed}{big}")
+    docs = export(generate(args.seed, width, height))
     write(docs, out)
     g, e = docs["geometry"], docs["entities"]
     print(f"{out}/: {g['tileWidth']}x{g['tileHeight']} tiles, {len(g['regions'])} regions, "

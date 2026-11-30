@@ -25,6 +25,9 @@ def print_hints(world):
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     seed = int(args[0]) if args and args[0].isdigit() else random.randrange(10**6)
+    size = (90, 66)                                # --size 180x132: four times the usual world
+    if "--size" in sys.argv:
+        size = tuple(map(int, sys.argv[sys.argv.index("--size") + 1].split("x")))
     pygame.init()
     font = pygame.font.Font(None, 22)
     small = pygame.font.Font(None, 17)
@@ -32,12 +35,12 @@ def main():
     if "--png" in sys.argv:
         out = sys.argv[sys.argv.index("--png") + 1]
         pygame.display.set_mode((1, 1))
-        world = generate(seed)
+        world = generate(seed, *size)
         pygame.image.save(render(world, font, small), out)
         print_hints(world)
         return
 
-    world = generate(seed)
+    world = generate(seed, *size)
     image = render(world, font, small)
     screen = pygame.display.set_mode(image.get_size())
     while True:
@@ -64,7 +67,7 @@ def main():
             print_hints(world)
         if new is not None:
             seed = new
-            world = generate(seed)
+            world = generate(seed, *size)
             image = render(world, font, small)
     pygame.quit()
 

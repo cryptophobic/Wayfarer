@@ -64,6 +64,8 @@ The pipeline is in `worldgen/__init__.py:generate(seed)`. It is deterministic: e
 
 `rules.py` is the single rulebook. Items **emit** messages (`torch` → FIRE, LIGHT); obstacles are built from **Behaviour** classes that **handle** messages (`bramble thicket` = Burnable + Cuttable). Recipes have ingredients and an optional station (`water` = lake/swamp biomes, `oven` = village). The generator, the checker and (later) the game must all read this same table.
 
+`catalog.py`: the stock for more varied puzzles, **not wired into the generator yet**: 131 items (`kind`, `emits`, the spots they lie in, recipes, Ukrainian forms in the row), 62 spots with their biomes ("boat": lake, swamp; "shed": village) and 50 messages (10 have obstacles in `rules.py`, the rest name an obstacle idea). `places(item, biome)`, `found_in(biome)`, `providers(message)`; `python -m worldgen.catalog [--lang en] [--messages]` prints it; `tests/test_catalog.py` keeps it in step with `rules.ITEMS` and `UK_ITEMS`.
+
 `world.py`: dataclasses (`World`, `Edge`, `Npc`, `Fact`) and graph helpers (`adjacency`, `tree_path`, `hops_from`, `interior_cells`).
 
 ## Tactical combat: `tactics/` (step 7, in progress)
