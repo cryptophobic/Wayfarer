@@ -214,6 +214,10 @@ def fact_text(world, fact):
         return (f"A {e.obstacle.name} blocks the way from {names[d['near']]} to {names[d['far']]}. "
                 f"It could be {' or '.join(ways)}.")
     if fact.kind == "item":
+        spot = world.spot_of(d["item"])
+        if spot is not None:
+            from .catalog import SPOTS
+            return f"There is {_a(d['item'])} {SPOTS[spot.name].where} in {names[d['region']]}."
         return f"There is {_a(d['item'])} somewhere in {names[d['region']]}."
     r = world.crafted[d["item"]]
     parts = " and ".join(_a(i) for i in r.ingredients)

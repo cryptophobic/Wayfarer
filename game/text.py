@@ -8,6 +8,7 @@ loc (у кому? у чому?), plus gender for agreement ('m', 'f', 'n', 'pl')
 Add a language: subclass Text and fill in the same methods.
 """
 from worldgen.biomes import NAME_PARTS
+from worldgen.catalog import SPOTS
 from worldgen.puzzle import STATION_TEXT, VERBS, _a
 from worldgen.rules import Unlockable
 
@@ -64,6 +65,18 @@ class Text:
 
     def found(self, item):
         return f"You found {_a(item)}!"
+
+    def found_in(self, spot, item):
+        return f"{SPOTS[spot.name].where.capitalize()} you find {_a(item)}!"
+
+    def nothing_in(self, spot):
+        return f"Nothing {SPOTS[spot.name].where}."
+
+    def searched_already(self, spot):
+        return "You've searched here already."
+
+    def spot(self, spot):
+        return SPOTS[spot.name].where.split(" ", 1)[1].removeprefix("a ").removeprefix("an ").removeprefix("the ")
 
     def made(self, item, ingredients):
         return f"You make {_a(item)} from {' and '.join(_a(i) for i in ingredients)}."
@@ -284,6 +297,18 @@ class Ukrainian(Text):
     def found(self, item):
         return f"Ви знайшли {self.item(item, 1)}!"
 
+    def found_in(self, spot, item):
+        return f"{cap(SPOTS[spot.name].uk_where)} ви знаходите {self.item(item, 1)}!"
+
+    def nothing_in(self, spot):
+        return f"{cap(SPOTS[spot.name].uk_where)} нічого немає."
+
+    def searched_already(self, spot):
+        return "Тут ви вже шукали."
+
+    def spot(self, spot):
+        return SPOTS[spot.name].uk
+
     def made(self, item, ingredients):
         parts = and_([self.item(i, 2) for i in ingredients])
         return f"Ви зробили {self.item(item, 1)} {z(parts)}."
@@ -330,6 +355,9 @@ class Ukrainian(Text):
             return (f"{cap(self.obstacle(o))} перегороджує шлях {z(self.region(d['near'], 'gen'))} "
                     f"до {self.region(d['far'], 'gen')}. {it} можна {' або '.join(ways)}.")
         if fact.kind == "item":
+            spot = self.w.spot_of(d["item"])
+            if spot is not None:
+                return f"У {self.region(d['region'], 'loc')} {self.item(d['item'])} лежить {SPOTS[spot.name].uk_where}."
             return f"Десь у {self.region(d['region'], 'loc')} є {self.item(d['item'])}."
         r = self.w.crafted[d["item"]]
         parts = and_([self.item(i, 2) for i in r.ingredients])

@@ -32,6 +32,8 @@ class GameState:
         self.opened = set()                    # edge ids: cleared obstacles, unbarred shortcuts
         self.items_left = {self.cell_tile(c): name for name, (_, c) in world.items.items()}
         self.npc_at = {self.cell_tile(n.cell): n for n in world.npcs}
+        self.spot_at = {self.cell_tile(s.cell): s for s in world.spots}   # find-spots, by their tile
+        self.searched = set()                  # tiles of the spots you've searched
         self.door_at = {t: world.edges[eid] for eid, ts in world.door_tiles.items() for t in ts}
         self.won = False
         self.asked = set()                     # (npc index, topic key) already asked
@@ -60,11 +62,29 @@ class GameState:
 
     # --- verbs ------------------------------------------------------------------
     def pick_up(self, t):
+        """An item lying in the open on tile t. One hidden in a spot is found by searching it."""
+        if t in self.spot_at:
+            return None
         name = self.items_left.pop(t, None)
         if name is None:
             return None
         self.inventory.append(name)
         return self.text.found(name)
+
+    def search(self, t):
+        """Search the find-spot on tile t: take what is hidden there. Returns the text, or None
+        if there is no spot."""
+        spot = self.spot_at.get(t)
+        if spot is None:
+            return None
+        if t in self.searched:
+            return self.text.searched_already(spot)
+        self.searched.add(t)
+        name = self.items_left.pop(t, None)
+        if name is None:
+            return self.text.nothing_in(spot)
+        self.inventory.append(name)
+        return self.text.found_in(spot, name)
 
     def use(self, item, e):
         """Use an inventory item on the obstacle in door e. Returns (cleared, text)."""

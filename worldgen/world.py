@@ -29,6 +29,16 @@ class Fact:
 
 
 @dataclass
+class PlacedSpot:
+    """A find-spot in a region (a key of catalog.SPOTS: "boat", "shed"...) on a cell, and the
+    item hidden in it ("" = nothing: a spot worth searching only to find it empty)."""
+    name: str
+    region: int
+    cell: int
+    item: str = ""
+
+
+@dataclass
 class Npc:
     region: int
     cell: int
@@ -63,6 +73,11 @@ class World:
     door_tiles: dict = field(default_factory=dict)  # edge id -> its 4 tiles
     goal: int = 0                                   # tower entrance tile
     spawn: int = 0                                  # where the player starts (village hub)
+    spots: list = field(default_factory=list)       # PlacedSpot: where items hide (spots.py)
+
+    def spot_of(self, item):
+        """The spot an item is hidden in, or None."""
+        return next((s for s in self.spots if s.item == item), None)
 
     # --- graph helpers --------------------------------------------------------
     def adjacency(self, kinds=("tree",)):

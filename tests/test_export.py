@@ -31,6 +31,14 @@ def test_export_round_trips_and_places_everything_on_the_map():
         for item in e["items"]:
             assert g["tiles"][item["y"] * tw + item["x"]] in walk
             assert item["region"] in regions
+        spots = {(s["x"], s["y"]): s for s in e["spots"]}
+        assert len(spots) == len(e["spots"])                      # one spot per cell
+        for s in e["spots"]:
+            assert g["tiles"][s["y"] * tw + s["x"]] in walk and s["region"] in regions
+            assert s["nameUk"] and s["whereUk"] and s["whereEn"]
+        for item in e["items"]:   # an item hides in a spot on its own cell, and that spot names it
+            assert spots[(item["x"], item["y"])]["item"] == item["name"] == spots[(item["x"], item["y"])]["item"]
+            assert spots[(item["x"], item["y"])]["name"] == item["spot"]
         assert g["regions"][e["startRegion"]]["biome"] == "village"
         assert all(r["nameUk"] and r["nameEn"] for r in g["regions"])
 

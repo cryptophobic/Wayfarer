@@ -102,6 +102,22 @@ def item_icon(name):
     return s
 
 
+def spot_icon(searched=False):
+    """A find-spot (a boat, a shed, a hollow tree...): one sign for all of them, a little
+    chest with a question mark; opened and empty once searched."""
+    s = _surf()
+    s.fill(WOOD_D, (2, 6, 12, 9))
+    s.fill(WOOD, (3, 7, 10, 7))
+    if searched:
+        s.fill(K, (4, 7, 8, 3))                           # the open lid shows it empty
+        s.fill(WOOD_D, (2, 2, 12, 3))
+    else:
+        s.fill(WOOD_D, (2, 4, 12, 3))
+        s.fill((248, 216, 0), (7, 8, 2, 2))               # a clasp
+        pygame.draw.line(s, (248, 248, 248), (12, 0), (14, 2), 1)   # a glint: worth a look
+    return s
+
+
 # --- obstacles (32x32: they fill a 2x2 door) ---------------------------------------
 def obstacle_sprite(name):
     S = 2 * TILE

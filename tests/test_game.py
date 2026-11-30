@@ -4,7 +4,7 @@ from game.state import GameState
 
 def play(w, g=None):
     """A bot that walks everywhere it can (tile flood fill using the game's collision),
-    picks everything up, crafts in every region it reached, and tries every item on
+    searches every find-spot and picks everything up, crafts in every region it reached, and tries every item on
     every obstacle and every shortcut it stands next to. Returns True if it reaches the goal."""
     g = g or GameState(w)
     tw = w.tw
@@ -26,7 +26,10 @@ def play(w, g=None):
             return True
         progress = False
         for t in seen & set(g.items_left):
-            g.pick_up(t)
+            if t in g.spot_at:
+                g.search(t)
+            else:
+                g.pick_up(t)
             progress = True
         regions = {g.region_at(t) for t in seen}
         made = True

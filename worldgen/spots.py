@@ -1,0 +1,98 @@
+"""Step 7: find-spots. Every placed item lies hidden in a spot of its region (a boat on a lake,
+a shed in the village, an old chest in the ruins: catalog.SPOTS), and a few empty spots are
+scattered too, so searching is a choice. The player searches a spot to find what is in it.
+
+Runs last, on its own random stream, so every world keeps the map, the puzzles and the
+people it had before spots existed; only the spots are new. A spot sits on its cell (the
+item's cell for a hiding place), on walkable tiles the player can reach inside the region.
+"""
+import random
+from collections import deque
+
+from .catalog import ITEMS as CATALOG, SPOTS, places, spots_of
+from .terrain import WALKABLE
+from .world import PlacedSpot
+
+DECOYS = (0, 1, 1, 2)   # empty spots per region, one of these at random
+
+
+def place_spots(w):
+    rng = random.Random(f"spots {w.seed}")   # its own stream: the rest of the world stays as it was
+    w.spots = []
+    used = {cell for _, cell in w.items.values()} | {n.cell for n in w.npcs}
+    used |= {_cell_of(w, w.spawn), _cell_of(w, w.goal)}
+    names = {}   # region -> spot names already there (no two boats in one region)
+
+    for item in sorted(w.items):   # sorted: the same order every run
+        region, cell = w.items[item]
+        biome = w.biomes[region]
+        options = (places(item, biome) if item in CATALOG else []) or spots_of(biome) or list(SPOTS.values())
+        here = names.setdefault(region, set())
+        fresh = [s for s in options if s.name not in here] or options
+        spot = rng.choice(sorted(fresh, key=lambda s: s.name))
+        here.add(spot.name)
+        w.spots.append(PlacedSpot(spot.name, region, cell, item))
+
+    for region in range(len(w.regions)):
+        if region == w.finish:
+            continue
+        options = sorted((s for s in spots_of(w.biomes[region]) if s.name not in names.get(region, set())),
+                         key=lambda s: s.name)
+        count = rng.choice(DECOYS)
+        if not options or not count:
+            continue
+        free = _free_cells(w, region, used)
+        for _ in range(count):
+            if not free or not options:
+                break
+            cell = rng.choice(free)
+            spot = options.pop(rng.randrange(len(options)))
+            used.add(cell)
+            free = [c for c in free if _apart(w, c, cell)]
+            w.spots.append(PlacedSpot(spot.name, region, cell, ""))
+
+
+def _cell_of(w, tile):
+    return (tile // w.tw // 2) * w.width + (tile % w.tw) // 2
+
+
+def _tiles_of(w, cell):
+    t = (cell // w.width * 2) * w.tw + cell % w.width * 2
+    return (t, t + 1, t + w.tw, t + w.tw + 1)
+
+
+def _apart(w, a, b, d=3):
+    return abs(a % w.width - b % w.width) >= d or abs(a // w.width - b // w.width) >= d
+
+
+def _free_cells(w, region, used):
+    """Interior cells of the region whose four tiles are walkable and reachable from the region's
+    doors, items and people without leaving the region, away from anything already placed."""
+    reach = _reachable_tiles(w, region)
+    return [c for c in w.interior_cells(region)
+            if all(_apart(w, c, u) for u in used)
+            and all(WALKABLE[w.tiles[t]] and t in reach for t in _tiles_of(w, c))]
+
+
+def _reachable_tiles(w, region):
+    def mine(t):
+        return w.owner[_cell_of(w, t)] == region and WALKABLE[w.tiles[t]]
+
+    starts = [_tiles_of(w, c)[0] for _, (r, c) in w.items.items() if r == region]
+    starts += [_tiles_of(w, n.cell)[0] for n in w.npcs if n.region == region]
+    for e in w.edges:   # just inside every door of the region
+        if region in (e.a, e.b) and e.id in w.door_tiles:
+            for t in w.door_tiles[e.id]:
+                starts += [n for n in (t - 1, t + 1, t - w.tw, t + w.tw) if 0 <= n < len(w.tiles) and mine(n)]
+    if region == w.start:
+        starts.append(w.spawn)
+    seen = {t for t in starts if mine(t)}
+    q = deque(seen)
+    while q:
+        t = q.popleft()
+        x = t % w.tw
+        for n in ((t - 1) if x > 0 else -1, (t + 1) if x < w.tw - 1 else -1, t - w.tw, t + w.tw):
+            if 0 <= n < len(w.tiles) and n not in seen and mine(n):
+                seen.add(n)
+                q.append(n)
+    return seen

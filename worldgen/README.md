@@ -43,6 +43,7 @@ when you mean it; say so in the commit, because exported worlds on the Unity sid
 | 4 | `puzzle.py` | obstacles on edges, `items`, `crafted`, `npcs` with facts, `lock_order` |
 | 5 | `verify.py` | nothing: proves the world can be finished (`solve`) |
 | 6 | `terrain.py` | `tw`, `th`, `tiles`, `door_tiles`, `spawn`, `goal` |
+| 7 | `spots.py` | `spots`: every item hides in a find-spot of its biome (`catalog.SPOTS`), plus 0-2 empty spots per region; **its own random stream**, so it moves nothing else |
 
 It retries up to 20 layouts per seed. `world.py` has the dataclasses and graph helpers;
 `rules.py` is the rulebook (items emit messages, obstacles handle them, recipes, stations);
@@ -63,7 +64,8 @@ is the specification, keep it true. In short:
 
 - `manifest.json`: which documents make up the world.
 - `geometry.json`: tiles, materials (`walkable`), `cellRegion`, regions with biome and names.
-- `entities.json`: spawn, goal, doors (with obstacle and `opensFrom`), items, NPCs.
+- `entities.json`: spawn, goal, doors (with obstacle and `opensFrom`), items (with their `spot`),
+  NPCs, find-spots (`spots`, with the item hidden there or `""`).
 
 Rules of the format, so Unity's `JsonUtility` can read it:
 
@@ -92,7 +94,6 @@ If the Unity side needs any of these, they are already on `World`:
 | the order puzzles open in | `world.lock_order` (reverse it), or `solve(world).events` |
 | the four tiles of a door | `world.door_tiles[edge.id]` |
 | which regions are next to which | `world.adjacency(("tree", "shortcut"))` |
-| find-spots ("in a boat") | `catalog.py`, not used by placement yet |
 
 Names for the player come from `game/text.py` (`Text` = English, `Ukrainian`); the export
 asks it for `nameUk`, `obstacleUk`. A new item, obstacle, biome word or NPC kind needs its

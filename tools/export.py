@@ -40,8 +40,13 @@ entities.json
    "spawn": {"x": .., "y": ..}, "goal": {"x": .., "y": ..},   # player start, tower entrance
    "doors": [{"id", "a", "b", "kind": "tree" | "shortcut", "x", "y",   # top-left tile of the 2x2 door
               "obstacle": "" | name, "obstacleUk", "opensFrom": -1 | region}],
-   "items": [{"name", "nameUk", "region", "x", "y"}],      # where it lies at the start (2x2 cell)
-   "npcs": [{"name", "nameUk", "kind", "region", "x", "y"}]}
+   "items": [{"name", "nameUk", "region", "x", "y",       # where it lies at the start (2x2 cell)
+              "spot": "" | name}],                          # the find-spot it hides in (optional field)
+   "npcs": [{"name", "nameUk", "kind", "region", "x", "y"}],
+   "spots": [{"name", "nameUk", "whereEn", "whereUk", "region", "x", "y",   # find-spots (catalog.SPOTS):
+              "item": "" | name}]}                          # a boat, a shed... searched to find what is in
+                                                            # it; "" = empty. Optional: older exports lack it.
+                                                            # An item with a spot lies on the spot's cell.
 
 Every world is solvable by construction (worldgen/verify.py); the export changes nothing in it.
 """
@@ -55,6 +60,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from game.text import LANGUAGES  # noqa: E402
 from worldgen import generate  # noqa: E402
 from worldgen.regions import WALL  # noqa: E402
+from worldgen.catalog import SPOTS  # noqa: E402
 from worldgen.terrain import MATERIALS  # noqa: E402
 
 CELL = 2
@@ -106,10 +112,14 @@ def export(w):
         "startRegion": w.start, "finishRegion": w.finish,
         "spawn": tile_xy(w.spawn), "goal": tile_xy(w.goal),
         "doors": doors,
-        "items": [{"name": name, "nameUk": uk.item(name), "region": r, **cell_xy(c)}
+        "items": [{"name": name, "nameUk": uk.item(name), "region": r, **cell_xy(c),
+                   "spot": (w.spot_of(name).name if w.spot_of(name) else "")}
                   for name, (r, c) in sorted(w.items.items())],
         "npcs": [{"name": n.name, "nameUk": uk.npc(n), "kind": n.kind, "region": n.region, **cell_xy(n.cell)}
                  for n in w.npcs],
+        "spots": [{"name": s.name, "nameUk": SPOTS[s.name].uk, "whereEn": SPOTS[s.name].where,
+                   "whereUk": SPOTS[s.name].uk_where, "region": s.region, **cell_xy(s.cell), "item": s.item}
+                  for s in w.spots],
     }
 
     manifest = {

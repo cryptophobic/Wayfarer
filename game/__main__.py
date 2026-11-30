@@ -24,7 +24,7 @@ import pygame  # noqa: E402
 from worldgen import generate, solve  # noqa: E402
 from worldgen.regions import WALL  # noqa: E402
 
-from .sprites import item_icon, npc_sprite, obstacle_sprite, player_frames  # noqa: E402
+from .sprites import item_icon, npc_sprite, obstacle_sprite, player_frames, spot_icon  # noqa: E402
 from .state import GameState  # noqa: E402
 from .text import DEFAULT  # noqa: E402
 from .tileart import TILE, make_tiles, render_map  # noqa: E402
@@ -69,6 +69,7 @@ class Game:
         self.journal_before_talk = 0
         self.frames = player_frames()
         self.icons = {name: item_icon(name) for name in w.item_types}
+        self.spot_icons = (spot_icon(False), spot_icon(True))
         self.obstacles = {}
         self.npc_sprites = {id(n): npc_sprite(n) for n in w.npcs}
         self.reveal(w.start)
@@ -185,6 +186,14 @@ class Game:
             self.talking, self.menu = st.npc_at[t], 0
             self.journal_before_talk = len(st.journal)
             return
+        here = self.tile_at(cx, cy)
+        for spot_tile in (t, here):   # the spot you face, or the one you stand on
+            text = st.search(spot_tile)
+            if text is not None:
+                if st.inventory and spot_tile not in st.items_left:
+                    self.selected = len(st.inventory) - 1
+                self.say(text)
+                return
         e = st.door_at.get(t)
         if e is None or not st.barred(e):
             return
@@ -335,8 +344,11 @@ class Game:
                 x, y = self.door_px(e)
                 view.blit(self.obstacles[name], (x - cam.x, y - cam.y))
         for t, name in st.items_left.items():
-            if t in self.seen:
+            if t in self.seen and t not in st.spot_at:
                 view.blit(self.icons[name], at(t))
+        for t in st.spot_at:
+            if t in self.seen:
+                view.blit(self.spot_icons[t in st.searched], at(t))
         for t, npc in st.npc_at.items():
             if t in self.seen:
                 view.blit(self.npc_sprites[id(npc)], at(t))

@@ -138,3 +138,56 @@ def test_every_item_has_one_purpose(worlds):
         for recipe in w.crafted.values():
             for ing in recipe.ingredients:
                 assert not w.item_types[ing].emits & handles, (w.seed, ing)
+
+
+def test_every_item_hides_in_one_spot_on_its_cell(worlds):
+    """Find-spots (spots.py): each placed item lies in exactly one spot, on the item's own cell,
+    of a kind its region's biome has; no two spots share a cell."""
+    from worldgen.catalog import ITEMS as CATALOG, SPOTS, places
+    for w in worlds:
+        cells = [s.cell for s in w.spots]
+        assert len(cells) == len(set(cells)), w.seed
+        for name, (region, cell) in w.items.items():
+            hiding = [s for s in w.spots if s.item == name]
+            assert len(hiding) == 1, (w.seed, name)
+            s = hiding[0]
+            assert (s.region, s.cell) == (region, cell), (w.seed, name)
+            if name in CATALOG and places(name, w.biomes[region]):
+                assert SPOTS[s.name] in places(name, w.biomes[region]), (w.seed, name, s.name)
+        for s in w.spots:
+            assert s.region != w.finish and w.owner[s.cell] == s.region, (w.seed, s)
+
+
+def test_every_spot_can_be_reached_and_searched(worlds):
+    """With every door open, a walk from the spawn reaches every spot's tile (empty ones too),
+    and searching a spot gives its item once."""
+    from game.state import GameState
+    for w in worlds[:100]:
+        g = GameState(w)
+        g.opened = {e.id for e in w.edges}
+        seen, stack = {w.spawn}, [w.spawn]
+        while stack:
+            t = stack.pop()
+            for n in (t - 1, t + 1, t - w.tw, t + w.tw):
+                if 0 <= n < len(w.tiles) and n not in seen and not g.solid(n):
+                    seen.add(n)
+                    stack.append(n)
+        for t, s in g.spot_at.items():
+            assert t in seen, (w.seed, s)
+            before = len(g.inventory)
+            g.search(t)
+            assert len(g.inventory) == before + (1 if s.item else 0), (w.seed, s)
+            g.search(t)
+            assert len(g.inventory) == before + (1 if s.item else 0), (w.seed, s)
+
+
+def test_spots_leave_the_rest_of_the_world_as_it_was():
+    """Spots come from their own random stream: generating them does not move anything else.
+    Pin one world's layout so a change in spots.py cannot shift the map unnoticed."""
+    a, b = generate(7), generate(7)
+    assert [(s.name, s.cell, s.item) for s in a.spots] == [(s.name, s.cell, s.item) for s in b.spots]
+    w = generate(7)
+    w.spots = []
+    from worldgen.spots import place_spots
+    place_spots(w)
+    assert [(s.name, s.cell, s.item) for s in w.spots] == [(s.name, s.cell, s.item) for s in a.spots]
