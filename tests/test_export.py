@@ -87,3 +87,23 @@ def test_manifest_lists_every_document_it_writes(tmp_path):
     assert kinds == set(docs) - {"manifest"}
     for f in manifest["files"]:
         assert json.loads((tmp_path / f["path"]).read_text())["format"] == f"wayfarer-{f['kind']}"
+
+
+def test_items_say_what_they_can_do():
+    """Every item in rules.json has a way for each of its messages, in both languages."""
+    for seed in range(20):
+        r = export(generate(seed))["rules"]
+        for it in r["items"]:
+            assert len(it["usesUk"]) == len(it["emits"]) == len(it["usesEn"]), (seed, it["name"])
+            assert all(u and u.upper() != u for u in it["usesUk"] + it["usesEn"]), (seed, it)
+
+
+def test_party_export_has_every_hero_and_plain_texts():
+    from tools.export_party import PARTY, export as party
+    doc = party()
+    assert [h["kind"] for h in doc["heroes"]] == [k for k, _ in PARTY]
+    for h in doc["heroes"]:
+        assert h["nameUk"] and h["roleUk"] and h["hp"] > 0 and h["abilities"]
+        for a in h["abilities"]:
+            assert a["nameUk"] and a["whatUk"], (h["kind"], a["key"])
+            assert "`" not in a["whatUk"] + a["whenUk"] and "**" not in a["whatUk"], (h["kind"], a["key"])

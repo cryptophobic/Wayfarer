@@ -51,7 +51,8 @@ entities.json
 rules.json          what the game's rules are in this world, so another engine can play it without
                     worldgen/rules.py; every sentence a verb says comes ready-made in both languages
   {"format": "wayfarer-rules", "version": 1, "seed": 42,
-   "items": [{"name", "nameEn", "nameUk", "emits": [message], "foundEn", "foundUk"}],   # every item in this world
+   "items": [{"name", "nameEn", "nameUk", "emits": [message], "foundEn", "foundUk",   # every item in this world
+              "usesEn": [way], "usesUk": [way]}],   # what it can do: "burn", "спалити" (one per emit)
    "locks": [{"door", "obstacle", "handles": [message],             # a door's obstacle and what clears it
               "reactions": [{"messages": [message], "en", "uk"}],   # said when an item with one of these clears it
               "blocksEn", "blocksUk", "blocksEmptyEn", "blocksEmptyUk"}],   # bumping into it (with / without items)
@@ -94,11 +95,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from game.text import LANGUAGES  # noqa: E402
 from worldgen import generate, solve  # noqa: E402
 from worldgen.rules import STATIONS, send  # noqa: E402
+from game.text import UK_WAYS  # noqa: E402
 from worldgen.regions import WALL  # noqa: E402
 from worldgen.catalog import SPOTS  # noqa: E402
 from worldgen.terrain import MATERIALS  # noqa: E402
 
 CELL = 2
+
+# what an item's message lets you do, for a menu (Ukrainian: game.text.UK_WAYS, plus the weapon's blow)
+EN_WAYS = {"FIRE": "burn", "CUT": "cut through", "CHOP": "chop", "LIGHT": "light the way",
+           "WATER": "put out a fire", "FOOD": "feed", "DIG": "dig", "CLIMB": "climb",
+           "MUSIC": "lull to sleep", "GOLD": "bribe", "HIT": "hit"}
+UK_MORE = {"HIT": "вдарити"}
 VERSIONS = {"manifest": 1, "geometry": 1, "entities": 1, "rules": 1, "dialogue": 1}
 
 
@@ -173,8 +181,12 @@ def rules(w, en, uk):
     names = set(w.items) | set(w.crafted)
     for r in w.crafted.values():
         names |= set(r.ingredients)
+    def uses(n, table, unlock):   # a key's per-world UNLOCK_n opens a gate
+        return [unlock if m.startswith("UNLOCK") else table.get(m, m.lower()) for m in sorted(w.item_types[n].emits)]
     items = [{"name": n, "nameEn": en.item(n), "nameUk": uk.item(n), "emits": sorted(w.item_types[n].emits),
-              "foundEn": en.found(n), "foundUk": uk.found(n)} for n in sorted(names)]
+              "foundEn": en.found(n), "foundUk": uk.found(n),
+              "usesEn": uses(n, EN_WAYS, "unlock a gate"), "usesUk": uses(n, {**UK_WAYS, **UK_MORE}, "відімкнути браму")}
+             for n in sorted(names)]
     locks, no_effect = [], []
     for e in w.edges:
         if e.kind not in ("tree", "shortcut") or e.obstacle is None:
