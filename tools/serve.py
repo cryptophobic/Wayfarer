@@ -1,0 +1,149 @@
+"""The battle as a service for other engines (Unity), while they are being built: the rules stay
+here, in tactics/, and the engine only asks. One JSON object per line on stdin, one answer per
+line on stdout (logs go to stderr), so the engine starts this as a child process, no ports.
+
+    .venv/bin/python tools/serve.py
+
+Requests carry an `id` the answer repeats; an answer is {"id", "ok": true, ...} or
+{"id", "ok": false, "error"}. The documents are those of tools/export_battle.py (its STATE,
+EVENT, action and step), so the engine plays a live battle with the code that plays a recorded one.
+
+    {"cmd": "hello"}                       -> {"format": "wayfarer-serve", "version"}
+    {"cmd": "start", "scenario", "seed"}   -> {"battle": the export document with the steps
+                                               played so far (the enemies' turns before a hero's),
+                                               "legal": [action], "result"}
+    {"cmd": "act", "action": action}       -> {"steps": [step], "legal", "result"}: the hero's
+                                               action, then the enemies' turns up to the next hero's
+    {"cmd": "auto"}                        -> the same, the active hero's whole turn chosen by the
+                                               planner (game/battle.py's AI)
+    {"cmd": "save", "path"}                -> {"path"}: the battle so far as a log (tactics/replay.py),
+                                               to play back with python -m game.battle --replay
+
+`result` is {"winner": -1 | side, "round"}; `legal` is empty once the battle is over. Heroes are
+the units without a script (they wait for the engine); scripted units play themselves.
+"""
+import json
+import sys
+import traceback
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from tactics import replay  # noqa: E402
+from tactics.agents import Planner, ours, scripted_action  # noqa: E402
+from tactics.config import build, load  # noqa: E402
+from tactics.core import legal  # noqa: E402
+from tools.export_battle import action, header, record_step  # noqa: E402
+
+FORMAT, VERSION = "wayfarer-serve", 1
+
+
+def parse_action(d):
+    """An action document (export_battle.action) back into the core's tuple."""
+    kind = d["kind"]
+    if kind == "move":
+        return ("move", d["dir"])
+    if kind == "use":
+        target = (d["x"], d["y"]) if d.get("x", -1) >= 0 else d["target"]
+        return ("use", d["ability"], target) + ((d["ally"],) if d.get("ally", -1) >= 0 else ())
+    return (kind,)
+
+
+class Session:
+    """One battle: the core's state, its log, and the planner the heroes' "auto" asks."""
+
+    def __init__(self, scenario, seed=0):
+        self.cfg = load()
+        self.key, self.seed = scenario, seed
+        self.b = build(self.cfg, scenario, seed)
+        self.ids = [u.id for u in self.b.units]
+        self.actions = []
+        self.planner = Planner(1, side=0)
+
+    def play(self, a):
+        self.actions.append(a)
+        self.b, st = record_step(self.b, a, self.ids)
+        return st
+
+    def enemies(self):
+        """The scripted units' actions until a hero is to move or the battle is over."""
+        steps = []
+        while self.b.winner is None and self.b.active is not None and not ours(self.b.active):
+            a = scripted_action(self.b)
+            self.planner.observe(self.b, a)
+            steps.append(self.play(a))
+        return steps
+
+    def answer(self, steps):
+        over = self.b.winner is not None or self.b.active is None
+        return {"steps": steps, "legal": [] if over else [action(a) for a in legal(self.b)], "result": self.result()}
+
+    def result(self):
+        return {"winner": -1 if self.b.winner is None else self.b.winner, "round": self.b.round}
+
+
+def handle(session, req):
+    cmd = req.get("cmd")
+    if cmd == "hello":
+        return session, {"format": FORMAT, "version": VERSION}
+    if cmd == "start":
+        s = Session(req["scenario"], req.get("seed", 0))
+        doc = header(s.cfg, s.key, s.seed, s.b, "live")
+        out = s.answer(s.enemies())
+        doc["steps"] = out.pop("steps")
+        doc["result"] = out["result"]
+        return s, {"battle": doc, **out}
+    if session is None:
+        raise ValueError("no battle: send start first")
+    if cmd == "act":
+        a = parse_action(req["action"])
+        if a not in legal(session.b):
+            raise ValueError(f"illegal action {a}")
+        steps = [session.play(a)]
+        return session, session.answer(steps + session.enemies())
+    if cmd == "auto":
+        steps = []
+        if session.b.winner is None and session.b.active is not None:
+            for a in session.planner.choose(session.b):
+                steps.append(session.play(a))
+        return session, session.answer(steps + session.enemies())
+    if cmd == "save":
+        head = replay.record(session.cfg, session.key, session.seed, source="serve")
+        return session, {"path": str(replay.save(req["path"], head, session.actions, session.b))}
+    raise ValueError(f"unknown cmd {cmd!r}")
+
+
+def serve(lines, write):
+    session = None
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+        rid = None
+        try:
+            req = json.loads(line)
+            rid = req.get("id")
+            session, out = handle(session, req)
+            out = {"id": rid, "ok": True, **out}
+        except Exception as e:  # noqa: BLE001 - every failure goes back to the engine, the server lives on
+            traceback.print_exc(file=sys.stderr)
+            out = {"id": rid, "ok": False, "error": f"{type(e).__name__}: {e}"}
+        write(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
+
+
+def main():
+    stdin = open(sys.stdin.fileno(), encoding="utf-8", closefd=False)
+    stdout = open(sys.stdout.fileno(), "w", encoding="utf-8", closefd=False)
+    sys.stdout = sys.stderr   # a stray print must not break the protocol
+
+    def write(s):
+        stdout.write(s + "\n")
+        stdout.flush()
+
+    print(f"[serve] {FORMAT} {VERSION} ready", file=sys.stderr, flush=True)
+    serve(stdin, write)
+
+
+if __name__ == "__main__":
+    main()

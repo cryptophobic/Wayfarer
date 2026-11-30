@@ -23,6 +23,7 @@ Ideas come from two earlier projects by the user (reference only, don't import f
 .venv/bin/python tools/explore.py 42 --png x.png  # full tile map, 2880x2112
 .venv/bin/python tools/export.py 42 [--out DIR]     # world for Unity: DIR/{manifest,geometry,entities,rules,dialogue}.json (format in the tool's docstring; exports/ is git-ignored)
 .venv/bin/python tools/export_party.py [--out DIR]   # the party for Unity's menu: DIR/party.json (heroes' numbers from tactics/data, Ukrainian texts from game_system/tactics/heroes/*.md)
+.venv/bin/python tools/serve.py                     # the battle as a service for Unity while it is built: JSON lines on stdin/stdout (protocol in its docstring); Unity starts it itself
 .venv/bin/python tools/voice.py 42 --models gemma3:12b <other>   # NPC lines in character by a local LLM (Ollama), checked for lost / invented / moved names -> runs/voice/world_42_uk.md
 .venv/bin/python -m game [seed] [--lang en]    # play (Ukrainian by default): arrows/WASD walk, Space talk/use/open, Q/E item, C craft, M map
 .venv/bin/python -m game 42 --shot x.png [--at-lock | --at-npc] [--keys space,down,space]  # headless screenshot; warp to the first puzzle or its hint NPC, then press keys

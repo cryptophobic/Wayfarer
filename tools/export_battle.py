@@ -127,14 +127,13 @@ def action(a):
     return d
 
 
-def export(path):
-    cfg, key, seed, actions, raw = replay.load(path)
-    b = build(cfg, key, seed)
+def header(cfg, key, seed, b, source=""):
+    """The document up to its steps: the board, the units, their abilities, the start."""
     ids = [u.id for u in b.units]
     uk, en = _labels(b.units, cfg, "uk"), _labels(b.units, cfg, "en")
     used = sorted({a.name for u in b.units for a in u.spec.abilities})
-    doc = {
-        "format": "wayfarer-battle", "version": VERSION, "source": Path(path).name,
+    return {
+        "format": "wayfarer-battle", "version": VERSION, "source": source,
         "scenario": key, "seed": seed, "about": cfg.scenarios[key].get("about", ""),
         "board": {"width": b.width, "height": b.height, "power": b.power,
                   "blocked": [{"x": x, "y": y} for x, y in sorted(b.blocked)]},
@@ -147,11 +146,23 @@ def export(path):
         "start": state(b, ids),
         "steps": [],
     }
+
+
+def record_step(b, a, ids):
+    """Play one action: (the battle after it, its step for the document)."""
+    actor = b.active.id
+    b, events = step(b, a)
+    return b, {"action": action(a), "actor": actor, "events": [event(e) for e in events], "state": state(b, ids)}
+
+
+def export(path):
+    cfg, key, seed, actions, raw = replay.load(path)
+    b = build(cfg, key, seed)
+    ids = [u.id for u in b.units]
+    doc = header(cfg, key, seed, b, Path(path).name)
     for a in actions:
-        actor = b.active.id
-        b, events = step(b, a)
-        doc["steps"].append({"action": action(a), "actor": actor,
-                             "events": [event(e) for e in events], "state": state(b, ids)})
+        b, st = record_step(b, a, ids)
+        doc["steps"].append(st)
     doc["result"] = {"winner": -1 if b.winner is None else b.winner, "round": b.round}
     logged = raw.get("result")
     if logged and logged.get("winner") is not None and logged["winner"] != b.winner:
