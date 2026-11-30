@@ -14,12 +14,16 @@ EVENT, action and step), so the engine plays a live battle with the code that pl
                                                "legal": [action], "result"}
     {"cmd": "act", "action": action}       -> {"steps": [step], "legal", "result"}: the hero's
                                                action, then the enemies' turns up to the next hero's
+    {"cmd": "path", "dirs": [dir]}         -> the same, a walk of several moves (from "reach")
     {"cmd": "auto"}                        -> the same, the active hero's whole turn chosen by the
                                                planner (game/battle.py's AI)
     {"cmd": "save", "path"}                -> {"path"}: the battle so far as a log (tactics/replay.py),
                                                to play back with python -m game.battle --replay
 
-`result` is {"winner": -1 | side, "round"}; `legal` is empty once the battle is over. Heroes are
+`result` is {"winner": -1 | side, "round"}; `legal` is empty once the battle is over. Every answer
+with `legal` also has `reach`: the cells the active unit can walk to this turn, [{"x", "y", "path":
+[dir], "risky"}] (risky: the way there draws an opportunity blow; a safe way is preferred, then the
+one that leaves the most movement), so an engine marks them without knowing the rules. Heroes are
 the units without a script (they wait for the engine); scripted units play themselves.
 """
 import json
@@ -33,7 +37,9 @@ sys.path.insert(0, str(ROOT))
 from tactics import replay  # noqa: E402
 from tactics.agents import Planner, ours, scripted_action  # noqa: E402
 from tactics.config import build, load  # noqa: E402
-from tactics.core import legal  # noqa: E402
+import heapq  # noqa: E402
+
+from tactics.core import legal, step  # noqa: E402
 from tools.export_battle import action, header, record_step  # noqa: E402
 
 FORMAT, VERSION = "wayfarer-serve", 1
@@ -77,10 +83,42 @@ class Session:
 
     def answer(self, steps):
         over = self.b.winner is not None or self.b.active is None
-        return {"steps": steps, "legal": [] if over else [action(a) for a in legal(self.b)], "result": self.result()}
+        return {"steps": steps, "legal": [] if over else [action(a) for a in legal(self.b)],
+                "reach": [] if over else reach(self.b), "result": self.result()}
 
     def result(self):
         return {"winner": -1 if self.b.winner is None else self.b.winner, "round": self.b.round}
+
+
+def reach(b):
+    """Where the active unit can walk this turn, by the core's own moves: per cell the best way
+    (no opportunity blow if it can be helped, then the most movement left)."""
+    uid = b.active.id
+    start = b.active.pos
+    best = {start: None}
+    heap = [(False, -b.mp, 0, b, ())]
+    n_pushed = 0
+    out = []
+    while heap:
+        risky, _, _, s, path = heapq.heappop(heap)
+        pos = s.unit(uid).pos
+        if pos != start:
+            if pos in best:
+                continue
+            best[pos] = path
+            out.append({"x": pos[0], "y": pos[1], "path": [a[1] for a in path], "risky": risky})
+        for a in legal(s):
+            if a[0] != "move":
+                continue
+            n, events = step(s, a, check=False)
+            if n.winner is not None or n.active is None or n.active.id != uid:
+                continue                                # a blow that ends the walk: not a place to go
+            if n.unit(uid).pos in best:
+                continue
+            hit = risky or any(e[0] == "opportunity" for e in events)
+            n_pushed += 1
+            heapq.heappush(heap, (hit, -n.mp, n_pushed, n, path + (a,)))
+    return out
 
 
 def handle(session, req):
@@ -101,6 +139,14 @@ def handle(session, req):
         if a not in legal(session.b):
             raise ValueError(f"illegal action {a}")
         steps = [session.play(a)]
+        return session, session.answer(steps + session.enemies())
+    if cmd == "path":
+        uid, steps = session.b.active.id, []
+        for d in req["dirs"]:
+            a = ("move", d)
+            if session.b.active is None or session.b.active.id != uid or a not in legal(session.b):
+                break                                   # the walk was cut short (a blow, or no way on)
+            steps.append(session.play(a))
         return session, session.answer(steps + session.enemies())
     if cmd == "auto":
         steps = []

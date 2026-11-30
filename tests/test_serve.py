@@ -63,3 +63,16 @@ def test_the_process_answers_a_line_per_request():
     lines = p.stdout.strip().splitlines()
     assert len(lines) == 2
     assert json.loads(lines[0])["id"] == 7 and json.loads(lines[1])["ok"]
+
+
+def test_reach_lists_the_cells_a_walk_gets_to():
+    from tools.serve import handle
+    session, start = handle(None, {"cmd": "start", "scenario": "knight_rogue_vs_troll", "seed": 2})
+    reach = start["reach"]
+    assert reach, "a hero at the start can walk somewhere"
+    hero = session.b.active.id
+    far = max(reach, key=lambda r: len(r["path"]))
+    session, out = handle(session, {"cmd": "path", "dirs": far["path"]})
+    if session.b.active is not None and session.b.active.id == hero:   # still its turn: it stands there
+        assert session.b.unit(hero).pos == (far["x"], far["y"])
+    assert all(s["action"]["kind"] == "move" for s in out["steps"][:len(far["path"])])
