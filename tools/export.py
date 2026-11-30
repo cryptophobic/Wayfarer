@@ -48,6 +48,40 @@ entities.json
                                                             # it; "" = empty. Optional: older exports lack it.
                                                             # An item with a spot lies on the spot's cell.
 
+rules.json          what the game's rules are in this world, so another engine can play it without
+                    worldgen/rules.py; every sentence a verb says comes ready-made in both languages
+  {"format": "wayfarer-rules", "version": 1, "seed": 42,
+   "items": [{"name", "nameEn", "nameUk", "emits": [message], "foundEn", "foundUk"}],   # every item in this world
+   "locks": [{"door", "obstacle", "handles": [message],             # a door's obstacle and what clears it
+              "reactions": [{"messages": [message], "en", "uk"}],   # said when an item with one of these clears it
+              "blocksEn", "blocksUk", "blocksEmptyEn", "blocksEmptyUk"}],   # bumping into it (with / without items)
+   "noEffect": [{"item", "door", "en", "uk"}],                      # every item that does nothing to a lock
+   "recipes": [{"item", "ingredients": [name], "station": "" | name, "stationBiomes": [biome],
+                "madeEn", "madeUk", "needStationEn", "needStationUk"}],
+   "walkthrough": [{"round", "kind": "get" | "craft" | "open", "item", "region", "door", "items": [name]}]}
+                    # the checker's playthrough (verify.solve): get item in region, craft item,
+                    # open door with items; -1 / "" where a field does not apply
+
+  The rules, as GameState plays them: an item is used on a lock; the first reaction whose messages meet
+  the item's emits clears it (else noEffect). Crafting takes the ingredients (used up) and needs, if
+  any, to stand in a region of a stationBiome. A shortcut (doors.kind) opens only from doors.opensFrom.
+  Tools are never used up. Items hidden in a spot are found by searching it (dialogue.spots).
+
+dialogue.json       what people and the game say, ready-made in both languages
+  {"format": "wayfarer-dialogue", "version": 1, "seed": 42,
+   "lines": [{"key", "en", "uk"}],          # intro, won, searchedAlready, nothingToUseOn, gateThisSide,
+                                            # gateOtherSide, gateOpened, nothingToCraft, topicWho, topicWay, topicBye
+   "npcs": [{"npc", "nameEn", "nameUk", "greetingEn", "greetingUk", "whoEn", "whoUk",   # npc: index into entities.npcs
+             "wayEn", "wayUk", "wayNext": -1 | region,      # "where should I go?" and the region it names
+             "facts": [{"kind": "obstacle" | "item" | "recipe", "item": "" | name, "region": -1 | r,
+                        "door": -1 | id, "near": -1 | r, "far": -1 | r,
+                        "topicEn", "topicUk", "textEn", "textUk"}]}],
+   "spots": [{"spot", "foundEn", "foundUk", "emptyEn", "emptyUk"}]}   # spot: index into entities.spots
+
+  Talking, as GameState does it: topics are who, way, every obstacle fact, and the item and recipe
+  facts once one of that NPC's obstacle facts has been asked; then bye. Asking a fact writes it in the
+  journal; asking the way and the facts names regions (wayNext and the finish, near/far/region).
+
 Every world is solvable by construction (worldgen/verify.py); the export changes nothing in it.
 """
 import argparse
@@ -58,13 +92,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from game.text import LANGUAGES  # noqa: E402
-from worldgen import generate  # noqa: E402
+from worldgen import generate, solve  # noqa: E402
+from worldgen.rules import STATIONS, send  # noqa: E402
 from worldgen.regions import WALL  # noqa: E402
 from worldgen.catalog import SPOTS  # noqa: E402
 from worldgen.terrain import MATERIALS  # noqa: E402
 
 CELL = 2
-VERSIONS = {"manifest": 1, "geometry": 1, "entities": 1}
+VERSIONS = {"manifest": 1, "geometry": 1, "entities": 1, "rules": 1, "dialogue": 1}
 
 
 def header(kind, seed):
@@ -125,9 +160,88 @@ def export(w):
     manifest = {
         **header("manifest", w.seed),
         "files": [{"kind": "geometry", "path": "geometry.json"},
-                  {"kind": "entities", "path": "entities.json"}],
+                  {"kind": "entities", "path": "entities.json"},
+                  {"kind": "rules", "path": "rules.json"},
+                  {"kind": "dialogue", "path": "dialogue.json"}],
     }
-    return {"manifest": manifest, "geometry": geometry, "entities": entities}
+    return {"manifest": manifest, "geometry": geometry, "entities": entities,
+            "rules": rules(w, en, uk), "dialogue": dialogue(w, en, uk)}
+
+
+def rules(w, en, uk):
+    """rules.json: the rules of this world with every sentence they say, both languages."""
+    names = set(w.items) | set(w.crafted)
+    for r in w.crafted.values():
+        names |= set(r.ingredients)
+    items = [{"name": n, "nameEn": en.item(n), "nameUk": uk.item(n), "emits": sorted(w.item_types[n].emits),
+              "foundEn": en.found(n), "foundUk": uk.found(n)} for n in sorted(names)]
+    locks, no_effect = [], []
+    for e in w.edges:
+        if e.kind not in ("tree", "shortcut") or e.obstacle is None:
+            continue
+        o = e.obstacle
+        reactions = []
+        for b in list(o.type.behaviours) + ([None] if o.extra_handles else []):
+            msgs = sorted(b.handles if b is not None else o.extra_handles)
+            handler = send(o, frozenset(msgs))
+            reactions.append({"messages": msgs, "en": en.reaction(handler, o), "uk": uk.reaction(handler, o)})
+        locks.append({"door": e.id, "obstacle": o.name, "handles": sorted(o.handles), "reactions": reactions,
+                      "blocksEn": en.blocks(o), "blocksUk": uk.blocks(o),
+                      "blocksEmptyEn": en.blocks(o, have_items=False), "blocksEmptyUk": uk.blocks(o, have_items=False)})
+        for n in sorted(names):
+            if not w.item_types[n].emits & o.handles:
+                no_effect.append({"item": n, "door": e.id, "en": en.no_effect(n, o), "uk": uk.no_effect(n, o)})
+    recipes = [{"item": n, "ingredients": list(r.ingredients), "station": r.station or "",
+                "stationBiomes": sorted(STATIONS[r.station]) if r.station else [],
+                "madeEn": en.made(n, r.ingredients), "madeUk": uk.made(n, r.ingredients),
+                "needStationEn": en.need_station(n, r.station) if r.station else "",
+                "needStationUk": uk.need_station(n, r.station) if r.station else ""}
+               for n, r in sorted(w.crafted.items())]
+    walkthrough = []
+    for ev in solve(w).events:
+        rnd, kind = ev[0], ev[1]
+        step = {"round": rnd, "kind": kind, "item": "", "region": -1, "door": -1, "items": []}
+        if kind == "get":
+            step.update(item=ev[2], region=ev[3])
+        elif kind == "craft":
+            step.update(item=ev[2], items=list(ev[3].ingredients))
+        else:
+            step.update(door=ev[2], items=list(ev[3]))
+        walkthrough.append(step)
+    return {**header("rules", w.seed), "items": items, "locks": locks, "noEffect": no_effect,
+            "recipes": recipes, "walkthrough": walkthrough}
+
+
+def dialogue(w, en, uk):
+    """dialogue.json: what the people and the game say, both languages."""
+    from game.state import GameState
+    lines = [{"key": k, "en": f(en), "uk": f(uk)} for k, f in (
+        ("intro", lambda t: t.intro()), ("won", lambda t: t.won()),
+        ("searchedAlready", lambda t: t.searched_already(None)), ("nothingToUseOn", lambda t: t.nothing_to_use_on()),
+        ("gateThisSide", lambda t: t.gate_this_side()), ("gateOtherSide", lambda t: t.gate_other_side()),
+        ("gateOpened", lambda t: t.gate_opened()), ("nothingToCraft", lambda t: t.nothing_to_craft()),
+        ("topicWho", lambda t: t.topic_who()), ("topicWay", lambda t: t.topic_way()),
+        ("topicBye", lambda t: t.topic_bye()))]
+    state = GameState(w)
+    npcs = []
+    for i, n in enumerate(w.npcs):
+        compass, hops, nxt = state.way(n.region)
+        facts = []
+        for f in n.facts:
+            d = f.data
+            facts.append({"kind": f.kind, "item": d.get("item", ""), "region": d.get("region", -1),
+                          "door": d.get("edge", -1), "near": d.get("near", -1), "far": d.get("far", -1),
+                          "topicEn": en.topic_fact(f), "topicUk": uk.topic_fact(f),
+                          "textEn": en.fact(f), "textUk": uk.fact(f)})
+        npcs.append({"npc": i, "nameEn": en.npc(n), "nameUk": uk.npc(n),
+                     "greetingEn": en.greeting(n), "greetingUk": uk.greeting(n),
+                     "whoEn": en.who(n), "whoUk": uk.who(n),
+                     "wayEn": en.way(n, compass, hops, nxt), "wayUk": uk.way(n, compass, hops, nxt),
+                     "wayNext": -1 if nxt is None else nxt, "facts": facts})
+    spots = [{"spot": i,
+              "foundEn": en.found_in(s, s.item) if s.item else "", "foundUk": uk.found_in(s, s.item) if s.item else "",
+              "emptyEn": en.nothing_in(s), "emptyUk": uk.nothing_in(s)} for i, s in enumerate(w.spots)]
+    return {**header("dialogue", w.seed), "lines": lines, "npcs": npcs, "spots": spots}
 
 
 def dumps(data):

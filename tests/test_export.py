@@ -43,6 +43,42 @@ def test_export_round_trips_and_places_everything_on_the_map():
         assert all(r["nameUk"] and r["nameEn"] for r in g["regions"])
 
 
+def test_rules_and_dialogue_are_enough_to_play(worlds):
+    """rules.json alone replays the checker's walkthrough (what another engine will do), and every
+    line the game says is there in both languages."""
+    for w in worlds[:60]:
+        docs = export(w)
+        r, d, e = docs["rules"], docs["dialogue"], docs["entities"]
+        emits = {i["name"]: set(i["emits"]) for i in r["items"]}
+        locks = {lk["door"]: lk for lk in r["locks"]}
+        recipes = {rc["item"]: rc for rc in r["recipes"]}
+        have = set()
+        for step in r["walkthrough"]:
+            if step["kind"] == "get":
+                have.add(step["item"])
+            elif step["kind"] == "craft":
+                assert set(recipes[step["item"]]["ingredients"]) <= have, w.seed
+                have.add(step["item"])
+            else:
+                lock = locks[step["door"]]
+                using = [i for i in step["items"] if i in have]
+                assert using, w.seed
+                hits = [x for x in lock["reactions"] if set(x["messages"]) & emits[using[0]]]
+                assert hits and hits[0]["en"] and hits[0]["uk"], (w.seed, lock["obstacle"])
+        for door in locks:   # every item either clears a lock or has its "does nothing" line
+            for item in emits:
+                works = any(set(x["messages"]) & emits[item] for x in locks[door]["reactions"])
+                said = any(n["item"] == item and n["door"] == door for n in r["noEffect"])
+                assert works != said, (w.seed, item, door)
+        assert all(line["en"] and line["uk"] for line in d["lines"])
+        assert len(d["npcs"]) == len(e["npcs"]) and len(d["spots"]) == len(e["spots"])
+        for npc in d["npcs"]:
+            assert npc["whoUk"] and npc["wayUk"] and npc["greetingUk"]
+            assert all(f["textUk"] and f["textEn"] and f["topicUk"] for f in npc["facts"])
+        for s, line in zip(e["spots"], d["spots"]):
+            assert line["emptyUk"] and (bool(line["foundUk"]) == bool(s["item"]))
+
+
 def test_manifest_lists_every_document_it_writes(tmp_path):
     docs = export(generate(42))
     write(docs, tmp_path)

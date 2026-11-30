@@ -66,6 +66,12 @@ is the specification, keep it true. In short:
 - `geometry.json`: tiles, materials (`walkable`), `cellRegion`, regions with biome and names.
 - `entities.json`: spawn, goal, doors (with obstacle and `opensFrom`), items (with their `spot`),
   NPCs, find-spots (`spots`, with the item hidden there or `""`).
+- `rules.json`: what each item emits, what clears each lock (with the reaction lines), "does
+  nothing" lines, recipes with stations, and the checker's walkthrough: enough for another engine
+  to play the world by the rules (`tests/test_export.py` replays it from the JSON alone).
+- `dialogue.json`: every NPC's greeting, "who are you", "where should I go" and facts (topic and
+  answer), the search lines of every spot, and the game's fixed lines; both languages, ready-made
+  by `game/text.py`, so the reader never builds a sentence.
 
 Rules of the format, so Unity's `JsonUtility` can read it:
 
@@ -86,12 +92,6 @@ If the Unity side needs any of these, they are already on `World`:
 
 | what | where |
 |---|---|
-| what an NPC knows (hints) | `npc.facts`: `Fact(kind, text, data)`, kinds `obstacle` / `item` / `recipe` |
-| the sentences for those facts, both languages | `game/text.py`: `LANGUAGES[lang](world).fact(fact)` |
-| what an item does | `world.item_types[name].emits` |
-| what clears an obstacle | `edge.obstacle.handles` (a locked gate has a per-world `UNLOCK_n`) |
-| recipes and where they are made | `world.crafted` (name -> `Recipe`), `rules.STATIONS` (station -> biomes) |
-| the order puzzles open in | `world.lock_order` (reverse it), or `solve(world).events` |
 | the four tiles of a door | `world.door_tiles[edge.id]` |
 | which regions are next to which | `world.adjacency(("tree", "shortcut"))` |
 
