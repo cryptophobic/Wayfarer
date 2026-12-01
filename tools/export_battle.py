@@ -9,7 +9,8 @@ One document per log, `format` "wayfarer-battle":
 
     {"format", "version", "source": log file name, "scenario", "seed", "about",
      "board": {"width", "height", "blocked": [{"x", "y"}], "power"},
-     "units": [{"id", "side", "kind", "label", "labelEn", "hp", "shield", "fear", "abilities"}],
+     "units": [{"id", "side", "kind", "label", "labelEn", "hp", "shield", "fear", "move", "initiative",
+                "abilities"}],
      "abilities": [{"name", "uk", "en", "range", "area", "damage", "delay"}],
      "start": STATE,
      "steps": [{"action": {"kind", "dir", "ability", "target", "x", "y", "ally"},
@@ -139,6 +140,7 @@ def header(cfg, key, seed, b, source=""):
                   "blocked": [{"x": x, "y": y} for x, y in sorted(b.blocked)]},
         "units": [{"id": u.id, "side": u.side, "kind": u.spec.kind, "label": uk[u.id], "labelEn": en[u.id],
                    "hp": u.spec.hp, "shield": u.spec.shield, "fear": u.spec.fear,
+                   "move": u.spec.move, "initiative": u.spec.initiative,
                    "abilities": [a.name for a in u.spec.abilities]} for u in b.units],
         "abilities": [{"name": n, "uk": cfg.word(n, "uk"), "en": cfg.word(n, "en"),
                        "range": cfg.abilities[n].range, "area": cfg.abilities[n].area,
