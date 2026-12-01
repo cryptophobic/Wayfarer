@@ -9,7 +9,10 @@ Requests carry an `id` the answer repeats; an answer is {"id", "ok": true, ...} 
 EVENT, action and step), so the engine plays a live battle with the code that plays a recorded one.
 
     {"cmd": "hello"}                       -> {"format": "wayfarer-serve", "version"}
-    {"cmd": "start", "scenario", "seed"}   -> {"battle": the export document with the steps
+    {"cmd": "start", "scenario", "seed",   -> {"battle": the export document with the steps
+     "heroes": [unit], "enemies": [unit],      (a battle put together on the spot, from units.json
+     "biome"}                                   keys, instead of a scenario: the world's encounters;
+                                                biome goes to board.biome for the scenery)
                                                played so far (the enemies' turns before a hero's),
                                                "legal": [action], "result"}
     {"cmd": "act", "action": action}       -> {"steps": [step], "legal", "result"}: the hero's
@@ -59,8 +62,12 @@ def parse_action(d):
 class Session:
     """One battle: the core's state, its log, and the planner the heroes' "auto" asks."""
 
-    def __init__(self, scenario, seed=0):
+    def __init__(self, scenario, seed=0, heroes=(), enemies=()):
         self.cfg = load()
+        if heroes and enemies:                       # an encounter: a scenario made for it
+            scenario = "encounter: " + " + ".join(enemies)
+            self.cfg.scenarios[scenario] = {"heroes": [{"unit": h} for h in heroes],
+                                            "enemies": [{"unit": e} for e in enemies]}
         self.key, self.seed = scenario, seed
         self.b = build(self.cfg, scenario, seed)
         self.ids = [u.id for u in self.b.units]
@@ -126,8 +133,9 @@ def handle(session, req):
     if cmd == "hello":
         return session, {"format": FORMAT, "version": VERSION}
     if cmd == "start":
-        s = Session(req["scenario"], req.get("seed", 0))
+        s = Session(req.get("scenario", ""), req.get("seed", 0), req.get("heroes") or (), req.get("enemies") or ())
         doc = header(s.cfg, s.key, s.seed, s.b, "live")
+        doc["board"]["biome"] = req.get("biome", "")
         out = s.answer(s.enemies())
         doc["steps"] = out.pop("steps")
         doc["result"] = out["result"]

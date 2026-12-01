@@ -76,3 +76,17 @@ def test_reach_lists_the_cells_a_walk_gets_to():
     if session.b.active is not None and session.b.active.id == hero:   # still its turn: it stands there
         assert session.b.unit(hero).pos == (far["x"], far["y"])
     assert all(s["action"]["kind"] == "move" for s in out["steps"][:len(far["path"])])
+
+
+def test_an_encounter_put_together_on_the_spot():
+    from tools.serve import handle
+    session, start = handle(None, {"cmd": "start", "seed": 4, "heroes": ["knight", "rogue"],
+                                   "enemies": ["wolf", "wolf", "wolf"], "biome": "forest"})
+    doc = start["battle"]
+    assert [u["kind"] for u in doc["units"]] == ["knight", "rogue", "wolf", "wolf", "wolf"]
+    assert doc["board"]["biome"] == "forest"
+    for _ in range(400):
+        if start["result"]["winner"] >= 0:
+            break
+        session, start = handle(session, {"cmd": "auto"})
+    assert start["result"]["winner"] >= 0
