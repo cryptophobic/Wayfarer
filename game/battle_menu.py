@@ -20,9 +20,11 @@ PAIRS = (("gart_rhen", ("knight", "rogue")), ("gart_eli", ("knight", "monk")),
          ("gart_kael", ("knight", "mage")), ("rhen_eli", ("rogue", "monk")),
          ("kael_rhen", ("mage", "rogue")), ("eli_kael", ("monk", "mage")))
 FOES = ("wolves", "wolves_open", "wolves_five", "wolves_bear", "guards", "robbers", "brigands")   # the order offered
-UNIT_FIELDS = ("hp", "spirit", "move", "initiative", "shield", "fear", "grief", "script")
+UNIT_FIELDS = ("hp", "spirit", "move", "initiative", "levels", "bonus", "fear", "grief", "script")
+STANCE_FIELDS = ("levels", "bonus")                # only for a unit with stances
+TENS = {"hp", "spirit", "grief", "damage", "calm", "fade"}   # numbers kept in tens: a press is 10
 ABILITY_FIELDS = ("damage", "hits", "range", "area", "calm", "fade", "hold", "renew", "taunt", "cooldown")
-FLOATS = {"fear", "surge"}
+FLOATS = {"fear", "surge", "bonus"}
 SCRIPT_CHOICE = tuple(k for k in SCRIPTS if k != "tactician")
 ROWS = 17                                          # rows of the list on the screen at once
 
@@ -60,7 +62,9 @@ class BattleMenu:
                 seen.add(spec.kind)
                 for f in UNIT_FIELDS:
                     v = getattr(spec, f)
-                    if f in ("hp", "move", "initiative") or (v and (u.side or f == "shield")):
+                    shown = spec.stances if f in STANCE_FIELDS else (
+                        f in ("hp", "move", "initiative") or v and u.side)
+                    if shown:
                         numbers.append((f"{spec.kind}.{f}", v, cfg.word(spec.kind, self.t.lang)))
                 for a in spec.abilities:
                     if a.name in seen:
@@ -129,9 +133,11 @@ class BattleMenu:
             if field == "script":
                 v = SCRIPT_CHOICE[(SCRIPT_CHOICE.index(v) + d) % len(SCRIPT_CHOICE)]
             elif field in FLOATS or key == "place.power" and isinstance(default, float):
-                v = max(0.0, round(v + d * 0.1, 1))
+                step = 0.05 if field == "bonus" else 0.1
+                v = max(0.0, round(v + d * step, 2))
             else:
-                v = max(1 if field in ("hp", "move") else 0, v + d)
+                step = 10 if field in TENS else 1
+                v = max(step if field in ("hp", "move", "levels") else 0, v + d * step)
             self.changed[key] = v
 
     # the main loop treats the menu like a battle screen

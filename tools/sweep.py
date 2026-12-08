@@ -62,91 +62,92 @@ SCENARIOS = {    # what the goals check per scenario: hero abilities, how B grou
         goals={"win": (0.90, 0.98), "rounds": (3.0, 6.0), "costly": (0.05, 0.25)}),
 }
 PRESETS = {
-    "smoke": dict(grid={"troll.hp": [12, 16], "troll.initiative": [8, 12],
+    "smoke": dict(grid={"troll.hp": [120, 160], "troll.initiative": [8, 12],
                         "troll.script": ["brute", "steady"]},
                   n=(4, 2, 2), b_max=4, c_max=2),
-    "night": dict(grid={"troll.hp": [10, 12, 14, 16, 18, 20, 22, 24],
-                        "club.damage": [1, 2, 3],
+    "night": dict(grid={"troll.hp": [100, 120, 140, 160, 180, 200, 220, 240],
+                        "club.damage": [10, 20, 30],
                         "troll.move": [2, 3, 4],
                         "troll.initiative": [8, 12, 16],
                         "troll.script": ["brute", "steady", "finisher", "nearest", "weakest"],
-                        "knight.hp": [6, 8, 10],
-                        "rogue.hp": [2, 3, 4]},
+                        "knight.hp": [60, 80, 100],
+                        "rogue.hp": [20, 30, 40]},
                   n=(12, 10, 10), b_max=600, c_max=60),
     # after finding 13: the dagger strikes twice; move and initiative mattered little, so move is
     # fixed at 3 and the troll may be tougher; more battles per config, fewer configs for B
-    "night2": dict(grid={"troll.hp": [14, 16, 18, 20, 22, 24, 26, 28],
-                         "club.damage": [1, 2, 3],
+    "night2": dict(grid={"troll.hp": [140, 160, 180, 200, 220, 240, 260, 280],
+                         "club.damage": [10, 20, 30],
                          "troll.initiative": [8, 12, 16],
                          "troll.script": ["brute", "steady", "finisher", "nearest", "weakest"],
-                         "knight.hp": [6, 8, 10],
-                         "rogue.hp": [2, 3, 4]},
+                         "knight.hp": [60, 80, 100],
+                         "rogue.hp": [20, 30, 40]},
                    n=(20, 20, 20), b_max=400, c_max=40),
 }
 # after §10: agents narrow their guesses from what they see, so they can guess every script
 PRESETS["night3"] = PRESETS["night2"]
 # spirit (§15): a monk who never strikes and a knight against two brigands who can give up
 PRESETS["spirit"] = dict(scenario="monk_knight_vs_brigands",
-                         grid={"calm.calm": [1, 2, 3],
+                         grid={"calm.calm": [10, 20, 30],
                                "calm.range": [1, 2],
                                "brigand.fear": [0.5, 1.0, 1.5],
-                               "brigand.hp": [6, 8, 10],
+                               "brigand.hp": [60, 80, 100],
                                "brigand.script": ["brute", "finisher", "nearest"],
-                               "club.damage": [1, 2],
-                               "monk.hp": [4, 6],
-                               "knight.hp": [6, 8, 10]},
+                               "club.damage": [10, 20],
+                               "monk.hp": [40, 60],
+                               "knight.hp": [60, 80, 100]},
                          n=(20, 20, 20), b_max=400, c_max=40)
 # the mage (§12): a knight and a mage against a pack of three wolves, the strength of the place
 PRESETS["mage"] = dict(scenario="knight_mage_vs_wolves",
-                       grid={"fire_wave.damage": [1, 2, 3],
+                       grid={"fire_wave.damage": [10, 20, 30],
                              "place.power": [0, 1, 2],
-                             "wolf.hp": [4, 6, 8],
+                             "wolf.hp": [40, 60, 80],
                              "wolf.fear": [0.0, 1.0, 2.0],
                              "wolf.script": ["nearest", "weakest", "finisher"],
-                             "bite.damage": [1, 2],
-                             "mage.hp": [3, 4, 5]},
+                             "bite.damage": [10, 20],
+                             "mage.hp": [30, 40, 50]},
                        n=(20, 20, 20), b_max=400, c_max=40)
 # finding 19: the knight alone can't hold three wolves; try two (2x2), a tougher knight, fear that
 # breaks the pack later
 PRESETS["mage2"] = dict(scenario="knight_mage_vs_wolves",
                         grid={"place.enemies": [2, 3],
-                              "knight.hp": [6, 8],
+                              "knight.hp": [60, 80],
                               "wolf.fear": [0.5, 1.0],
                               "place.power": [0, 1, 2],
-                              "wolf.hp": [4, 6, 8],
+                              "wolf.hp": [40, 60, 80],
                               "wolf.script": ["nearest", "weakest", "finisher"],
-                              "bite.damage": [1, 2]},
+                              "bite.damage": [10, 20]},
                         n=(20, 20, 20), b_max=400, c_max=40)
-# stances (RULES_HISTORY.md §13): Gart's shield against the pack, around the best of mage2
+# stances: Gart against the pack, around the best of mage2 (the grid was the shield's store,
+# RULES_HISTORY.md §13; since §20 it is how high his blow level goes)
 PRESETS["stance"] = dict(scenario="knight_mage_vs_wolves",
-                         grid={"knight.shield": [2, 3, 4],
+                         grid={"knight.levels": [2, 3],
                                "place.enemies": [2, 3],
                                "wolf.fear": [0.5, 1.0],
                                "place.power": [0, 1, 2],
-                               "wolf.hp": [6, 8],
+                               "wolf.hp": [60, 80],
                                "wolf.script": ["nearest", "weakest"],
-                               "bite.damage": [1, 2]},
+                               "bite.damage": [10, 20]},
                          n=(20, 20, 20), b_max=400, c_max=40)
-# the challenge no longer halves damage: the troll fight again, with the shield
+# the challenge no longer halves damage: the troll fight again, with the stances
 PRESETS["stance_troll"] = dict(scenario="knight_rogue_vs_troll",
-                               grid={"knight.shield": [2, 3, 4],
-                                     "troll.hp": [20, 23, 26],
-                                     "club.damage": [1, 2],
+                               grid={"knight.levels": [2, 3],
+                                     "troll.hp": [200, 230, 260],
+                                     "club.damage": [10, 20],
                                      "troll.script": ["finisher", "brute"]},
                                n=(20, 20, 20), b_max=400, c_max=40)
 # after Rhen's trick, the challenge as a status and the finisher that doesn't chase what it can't
 # catch (RULES_HISTORY.md §14, findings 22-23): the troll at 20-23 got too easy, so heavier
 PRESETS["troll2"] = dict(scenario="knight_rogue_vs_troll",
-                         grid={"troll.hp": [23, 26, 29, 32],
-                               "club.damage": [1, 2],
+                         grid={"troll.hp": [230, 260, 290, 320],
+                               "club.damage": [10, 20],
                                "troll.script": ["finisher", "brute"],
                                "troll.initiative": [10, 12]},
                          n=(20, 20, 20), b_max=400, c_max=40)
 # troll2 sent only 3 configs to the strong player: the weak one either always lost or (finisher,
 # Initiative 12) found the tank cycle and won in 15+ rounds; every config to B this time
 PRESETS["troll3"] = dict(scenario="knight_rogue_vs_troll",
-                         grid={"troll.hp": [26, 29, 32],
-                               "club.damage": [1],
+                         grid={"troll.hp": [260, 290, 320],
+                               "club.damage": [10],
                                "troll.script": ["finisher", "brute"],
                                "troll.initiative": [10, 12]},
                          n=(20, 20, 20), b_max=12, c_max=12, every_b=True)
@@ -154,7 +155,7 @@ PRESETS["mage_smoke"] = dict(scenario="knight_mage_vs_wolves",
                              grid={"place.power": [0, 2], "wolf.fear": [0.0, 2.0]},
                              n=(4, 2, 2), b_max=4, c_max=2)
 PRESETS["spirit_smoke"] = dict(scenario="monk_knight_vs_brigands",
-                               grid={"calm.calm": [1, 3], "brigand.fear": [0.5, 1.5]},
+                               grid={"calm.calm": [10, 30], "brigand.fear": [0.5, 1.5]},
                                n=(4, 2, 2), b_max=4, c_max=2)
 GOALS = {"win": (0.80, 0.95), "rounds": (6.0, 10.0), "costly": (0.20, 0.50)}
 ENEMY_SCRIPTS = ("brute", "steady", "finisher", "nearest", "weakest")   # every guess an agent tries

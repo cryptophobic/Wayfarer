@@ -99,12 +99,15 @@ def evaluate(b, side=0, aggression=1.0, mercy=0.0):
     mine = [u for u in b.units if u.side == side]
     theirs = [u for u in b.units if u.side != side]
     due = pending(b)
+    body = lambda units: sum(u.spec.hp for u in units) / len(units)   # what a blow is measured by
     for u in mine:
-        score += 150 + 100 * max(0, u.hp + _shield(u) - due.get(u.id, 0)) / u.spec.hp
+        score += 150 + 100 * max(0, u.hp - due.get(u.id, 0)) / u.spec.hp
+        score += 300 * momentum(u) / body(theirs)
         score -= aggression * min(max(abs(u.pos[0] - e.pos[0]), abs(u.pos[1] - e.pos[1]))
                                   for e in theirs)
     for e in theirs:
-        score -= 150 + 300 * max(0, standing(e) + _shield(e) - due.get(e.id, 0)) / e.spec.hp
+        score -= 150 + 300 * max(0, standing(e) - due.get(e.id, 0)) / e.spec.hp
+        score -= 100 * momentum(e) / body(mine)
     return score
 
 
@@ -121,15 +124,20 @@ def endure(b, side=0, aggression=0.0, mercy=0.0):
     score = 0.0
     for u in b.units:
         if u.side == side:
-            score += 1000 + 300 * max(0, u.hp + _shield(u) - due.get(u.id, 0)) / u.spec.hp
+            score += 1000 + 300 * max(0, u.hp - due.get(u.id, 0)) / u.spec.hp
         else:
             score -= 30 * max(0, standing(u) - due.get(u.id, 0)) / u.spec.hp
     return score
 
 
-def _shield(u):
-    """A raised shield counts as health; one kept in store, as half of that."""
-    return u.shield if u.stance == "defense" else u.shield / 2
+def momentum(u):
+    """What the blow level of a unit with stances adds to its next blow: damage as good as dealt,
+    so a planner keeps its level like it keeps its health (the shield needs no such count: what
+    it saves shows in the health left after the enemies' answers)."""
+    if not u.level:
+        return 0.0
+    blow = max((a.total for a in u.spec.abilities if a.plain_melee), default=0)
+    return blow * u.spec.bonus * u.level
 
 
 LANDS = 0.6                              # how likely a cast spell is counted to land

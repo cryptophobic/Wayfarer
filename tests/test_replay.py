@@ -12,7 +12,7 @@ from tactics.core import range_dist  # noqa: E402
 
 
 def board(b):
-    return [(u.id, u.pos, u.hp, u.shield, u.stance, u.focus) for u in b.units], b.winner, b.round
+    return [(u.id, u.pos, u.hp, u.stance, u.level, u.focus) for u in b.units], b.winner, b.round
 
 
 def test_a_logged_battle_plays_back_to_the_same_end(tmp_path):

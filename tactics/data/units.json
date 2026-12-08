@@ -1,15 +1,18 @@
 {
   "knight": {
     "name": {"uk": "Гарт", "en": "Gart"},
-    "hp": 6,
+    "about": "Stances (game_system/tactics/rules/gart_stances.md): behind the shield every blow on him is halved; in attack each blow is 1 + bonus x the level strong, up to `levels`; a turn with no blow takes a level off, the block burns it.",
+    "hp": 60,
     "move": 3,
     "initiative": 10,
-    "abilities": ["sword", "block", "challenge", "heavy"],
-    "shield": 3
+    "abilities": ["sword", "block", "challenge"],
+    "stances": true,
+    "levels": 3,
+    "bonus": 0.25
   },
   "rogue": {
     "name": {"uk": "Рен", "en": "Rhen"},
-    "hp": 3,
+    "hp": 30,
     "move": 5,
     "initiative": 15,
     "abilities": ["bow", "backstab", "dagger", "wait", "slip"]
@@ -17,7 +20,7 @@
   "troll": {
     "name": {"uk": "Троль", "en": "Troll"},
     "about": "Scripted: finishes off the weakest in reach, else goes for whoever it is looking at.",
-    "hp": 26,
+    "hp": 260,
     "move": 3,
     "initiative": 12,
     "abilities": ["club"],
@@ -26,26 +29,26 @@
   "monk": {
     "name": {"uk": "Елі", "en": "Eli"},
     "about": "Never strikes: draws attention, calms, shields himself.",
-    "hp": 5,
+    "hp": 50,
     "move": 3,
     "initiative": 11,
     "abilities": ["calm", "sermon", "defend"]
   },
   "wolf": {
     "name": {"uk": "Вовк", "en": "Wolf"},
-    "about": "The pack wolf every pair fights (RULES_HISTORY finding 29): walks up and bites rather than dashing (steady), keeps its spirit a while (fear 0.7), mourns a fallen packmate less than a man would (grief 1).",
-    "hp": 6,
+    "about": "The pack wolf every pair fights (RULES_HISTORY finding 29): walks up and bites rather than dashing (steady), keeps its spirit a while (fear 0.7), mourns a fallen packmate less than a man would (grief 10).",
+    "hp": 60,
     "move": 4,
     "initiative": 14,
     "abilities": ["bite"],
     "script": "steady",
     "fear": 0.7,
-    "grief": 1
+    "grief": 10
   },
   "brigand": {
     "name": {"uk": "Грабіжник", "en": "Brigand"},
     "about": "Prudent: gives up when the fight turns (fear 1.5).",
-    "hp": 8,
+    "hp": 80,
     "move": 3,
     "initiative": 9,
     "abilities": ["club"],
@@ -54,20 +57,20 @@
   },
   "bear": {
     "name": {"uk": "Ведмідь", "en": "Bear"},
-    "about": "A big beast: twice a wolf's body and blow, but less spirit than body (spirit 8), so it can be talked or frightened off before it is killed; it doesn't mourn the wolves (grief 0). Walks up like the pack (steady).",
-    "hp": 12,
+    "about": "A big beast: twice a wolf's body and blow, but less spirit than body (spirit 80), so it can be talked or frightened off before it is killed; it doesn't mourn the wolves (grief 0). Walks up like the pack (steady).",
+    "hp": 120,
     "move": 4,
     "initiative": 12,
     "abilities": ["paw"],
     "script": "steady",
     "fear": 0.7,
     "grief": 0,
-    "spirit": 8
+    "spirit": 80
   },
   "watchman": {
     "name": {"uk": "Вартовий", "en": "Watchman"},
     "about": "A man-at-arms with a sword: goes for whoever he is looking at (a challenge turns him), gives up like a man (fear 1.0).",
-    "hp": 8,
+    "hp": 80,
     "move": 3,
     "initiative": 9,
     "abilities": ["sword"],
@@ -77,7 +80,7 @@
   "cutthroat": {
     "name": {"uk": "Головоріз", "en": "Cutthroat"},
     "about": "A robber with a knife: quick, finishes the weakest in reach, gives up like a man (fear 1.0).",
-    "hp": 6,
+    "hp": 60,
     "move": 4,
     "initiative": 13,
     "abilities": ["dagger"],
@@ -87,7 +90,7 @@
   "bowman": {
     "name": {"uk": "Лучник", "en": "Bowman"},
     "about": "A robber with a bow: shoots whoever he is looking at (a challenge draws his arrows), else the nearest; gives up like a man (fear 1.0).",
-    "hp": 5,
+    "hp": 50,
     "move": 3,
     "initiative": 12,
     "abilities": ["bow"],
@@ -97,7 +100,7 @@
   "mage": {
     "name": {"uk": "Каел", "en": "Kael"},
     "about": "Fragile and slow; draws on the strength of the place. The fire wave takes a turn to land and needs someone to keep the enemies off.",
-    "hp": 3,
+    "hp": 30,
     "move": 3,
     "initiative": 8,
     "abilities": ["fire_wave", "lightning"]

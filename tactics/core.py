@@ -25,20 +25,17 @@ corner) and one action: an ability or a dash (the move again). Abilities are dat
   falls, the spell lands at once if it is ready, else at the caster's next turn as usual;
 - surge S: damage + S x the battle's `power` (rounded down): the strength of the place (springs,
   living water), which a mage's spells draw on (design_notes.md §9);
-- stance "defense" | "attack": for a unit with a `shield` (stances, RULES_HISTORY.md §13). The
-  shield is full at the start, with no stance. Defense raises it (not from defense, and not when
-  it is empty); in defense it soaks up damage from anyone (a friend's spell too) until it is
-  empty, which leaves the unit with no stance and an empty shield. Only a melee blow makes it
-  whole again (`mends`: any blow, an opportunity hit too, whatever damage it did; not the
-  challenge, nor anything from afar), so the shield is mended by fighting: a knight can't hide
-  and switch stances to be as good as new. Attack: full blows and opportunity hits. A blow from
-  any other stance is half as strong (rounded down) and puts the unit in attack; with no attack
-  stance, no opportunity hits;
-- requires "braced", tires, any_stance (Gart's heavy blow, RULES_HISTORY §18): "braced" = the user
-  ended its last turn in the defense stance (the blow from behind the shield: however long it
-  stood there, and whether or not the shield was broken since);
-  any_stance: full damage whatever the stance; tires: on its next turn the user strikes no blow
-  (nor any opportunity hit till then), though it may block or challenge;
+- stance "defense" | "attack": for a unit with `stances` (the knight, Gart; the rules in
+  game_system/tactics/rules/gart_stances.md). A battle starts with no stance. The block takes the
+  defense stance: every blow that lands on the unit is halved (a friend's spell too), for as long
+  as it stays there; the shield never breaks and is never mended. A blow from the defense is a
+  plain one and leaves the unit with no stance. A blow with no stance is a plain one and takes
+  the attack stance at level 1. In attack every blow is 1 + `bonus` x the level strong and raises
+  the level by one, up to `levels`. A turn that ends in attack with no blow struck takes one
+  level off (from level 1: no stance). The challenge (stance "attack") never touches the level:
+  it only takes the attack stance, at level 1, from no stance or the defense, and a turn with a
+  challenge loses no level. The block burns the level whole. Opportunity hits: not from the
+  defense; a plain blow, which neither raises the level nor saves it;
 - cooldown N (the mage's fire wave, 1; RULES_HISTORY §19): for the user's N turns after the
   ability lands it can't be used again, though anything else can. Counted from the landing, not
   the cast, so a spell tied to an ally costs its hold and the rest both; a spell that is broken
@@ -61,10 +58,14 @@ corner) and one action: an ability or a dash (the move again). Abilities are dat
   turn, the user goes to the end of this round's queue (back in its place next round). slip: a
   dash (the action, + its move) with no opportunity hits for the rest of the turn.
 
+Numbers are in tens (a sword 20, a wolf's bite 10, a wolf 60 HP), so halves and quarter bonuses
+stay whole.
+
 Spirit (design_notes.md §15): a second gauge next to health, full at the unit's HP. It falls by
 the unit's `fear` (its temperament: 0 never breaks and fights to the end, 1 as fast as health,
-1.5 faster) x: damage taken; +1 for a blow from behind; 2 when an ally within 2 cells falls
-(dies or breaks); 2 more when that leaves it alone against two or more; calm. At 0 the unit
+1.5 faster) x: damage taken; +10 for a blow from behind (`BEHIND`); its `grief` (20) when an ally
+within 2 cells falls (dies or breaks); as much again when that leaves it alone against two or
+more; calm. At 0 the unit
 breaks: it yields and leaves the battle, beaten but alive ("yielded" instead of "died"). A side
 with no one left standing loses, so a battle can be won without a kill.
 
@@ -128,13 +129,13 @@ class Ability:
     hits: int = 1                        # blows per use, each `damage`
     range: int = 1                       # Chebyshev distance; 1 = melee, 8 directions
     target: str = "enemy"                # "enemy" | "self" | "cell" (any cell in range: an area)
-    requires: str | None = None          # "unseen" | "behind" | "seen" | "braced"
+    requires: str | None = None          # "unseen" | "behind" | "seen"
     weak_spot: float = 0.0               # "behind": damage factor from the rear diagonals if known
     turns: bool = False
     guard: bool = False
     calm: int = 0                        # spirit taken from the target, x its fear
     fade: int = 0                        # calm: this much less for every earlier calm on the target
-                                         # (never below 1)
+                                         # (never below CALM_FLOOR)
     area: int = 0                        # strikes everyone within this of the target's cell
     delay: bool = False                  # cast now, lands at the start of the user's next turn
     surge: float = 0.0                   # extra damage per point of the battle's power
@@ -147,8 +148,6 @@ class Ability:
     slip: bool = False                   # trick: a dash with no opportunity hits after it
     group: str | None = None             # abilities that share one button on the screen ("trick")
     hold: int = 0                        # sermon: enemies within this sit out their next turn
-    tires: bool = False                  # the user strikes no blow on its next turn
-    any_stance: bool = False             # full damage from any stance
     cooldown: int = 0                    # the user's turns without it after it lands (or is used)
     magic: bool = False                  # a spell, not a weapon: it doesn't open anyone to a sermon
     renew: int = 0                       # hold: a weapon's blow after the repentance opens to it again
@@ -174,8 +173,10 @@ class UnitSpec:
     script: str | None = None            # None: played by a person or a planner
     knows: tuple = ()                    # unit kinds whose weak spots it knows
     fear: float = 0.0                    # how fast its spirit falls; 0 = never breaks
-    shield: int = 0                      # > 0: the unit has stances; damage its block soaks up
-    grief: float = 2.0                   # spirit (x fear) lost when an ally within 2 falls, and
+    stances: bool = False                # the unit has stances (defense, attack) and blow levels
+    levels: int = 3                      # stances: how high the blow level goes in attack
+    bonus: float = 0.25                  # stances: a blow in attack is 1 + bonus x the level strong
+    grief: float = 20.0                  # spirit (x fear) lost when an ally within 2 falls, and
                                          # again when that leaves it alone against two or more
     grief_once: bool = False             # only the first ally to fall nearby shakes it
     spirit: float = 0.0                  # the spirit it starts with; 0 = as much as its HP (a big
@@ -214,8 +215,9 @@ class Unit:
     casting: tuple | None = None         # (ability name, cell): lands at its next turn
     cast_after: int | None = None        # ... or at the end of this ally's turn, once ready
     cast_ready: bool = False             # the caster's next turn has begun: a tied spell is ready
-    stance: str | None = None            # "defense" | "attack" | None (units with a shield)
-    shield: int = 0                      # what is left of the shield; soaks only in defense
+    stance: str | None = None            # "defense" | "attack" | None (units with stances)
+    level: int = 0                       # the blow level in the attack stance, 1..spec.levels
+    struck: bool = False                 # struck a blow or challenged this turn: the level holds
     trick: bool = True                   # a trick (wait, slip) at hand; back after a melee blow
     taunt_open: bool = True              # falls for a challenge; a challenge closes it, a blow
                                          # of an ability that `exposes` (the sword) opens it again
@@ -228,8 +230,6 @@ class Unit:
     dazed: bool = False                  # sat out a turn: last in the next round's order
     grieved: bool = False                # has seen an ally fall nearby (for grief_once)
     calmed: int = 0                      # how many times it has been calmed (for fade)
-    braced: bool = False                 # ended its last turn in the defense stance
-    winded: int = 0                      # > 0: no blows till the end of its next turn (tires)
     cooling: int = 0                     # > 0: its abilities with a cooldown rest (till its turn ends)
 
 
@@ -261,22 +261,19 @@ def dist(a, b):
     return max(abs(a[0] - b[0]), abs(a[1] - b[1]))
 
 
-OFF_STANCE = 0.5                         # a blow not from the attack stance
+BEHIND = 10                              # spirit a blow from behind takes on top of its damage
+CALM_FLOOR = 10                          # a calm never fades below this
 
 
 def mends(ability):
-    """A melee blow: it makes the striker's shield whole and gives its trick back (RULES_HISTORY.md
-    §13, §14): what a hero spends, fighting gives back."""
+    """A melee blow: it gives the striker's trick back (RULES_HISTORY.md §14): what a hero
+    spends, fighting gives back."""
     return bool(ability.damage) and ability.range == 1 and not ability.area and not ability.delay
 
 
 def _mend(b, uid, ability):
     u = b.unit(uid)
-    if u is None or not mends(ability):
-        return b
-    if u.spec.shield and u.shield < u.spec.shield:
-        b = _set(b, uid, shield=u.spec.shield)
-    if not u.trick:
+    if u is not None and mends(ability) and not u.trick:
         b = _set(b, uid, trick=True)
     return b
 
@@ -287,10 +284,32 @@ def heeds(enemy):
 
 
 def stance_factor(user, ability):
-    """A unit with stances strikes at full strength only from the attack stance."""
-    if user.spec.shield and ability.damage and user.stance != "attack" and not ability.any_stance:
-        return OFF_STANCE
-    return 1.0
+    """How strong a blow of a unit with stances is: plain from the defense and with no
+    stance, 1 + bonus x the level from the attack stance."""
+    if not user.spec.stances or not ability.damage:
+        return 1.0
+    return 1.0 + user.spec.bonus * user.level if user.stance == "attack" else 1.0
+
+
+def _after_blow(b, u, events):
+    """The stance and the level of a unit with stances once it has struck: from the defense no
+    stance, from no stance the attack at level 1, in attack one level up."""
+    if u.stance == "defense":
+        stance, level = None, 0
+    elif u.stance is None:
+        stance, level = "attack", 1
+    else:
+        stance, level = "attack", min(u.spec.levels, u.level + 1)
+    return _stand(b, u, stance, level, events)
+
+
+def _stand(b, u, stance, level, events, struck=True):
+    b = _set(b, u.id, stance=stance, level=level, struck=struck)
+    if stance != u.stance:
+        events.append(("stance", u.id, stance))
+    if level != u.level:
+        events.append(("level", u.id, level))
+    return b
 
 
 def strength(b, ability):
@@ -301,7 +320,7 @@ def strength(b, ability):
 def new_battle(placements, rules=Rules(), width=15, height=9, blocked=(), focus=None, power=0):
     """placements: [(spec, side, (x, y))]. focus: {unit index: target index} to start with.
     power: the strength of the place (abilities with `surge` grow with it)."""
-    units = tuple(Unit(i, side, spec, tuple(pos), spec.hp, spirit=spec.nerve, shield=spec.shield)
+    units = tuple(Unit(i, side, spec, tuple(pos), spec.hp, spirit=spec.nerve)
                   for i, (spec, side, pos) in enumerate(placements))
     if focus:
         units = tuple(replace(u, focus=focus.get(u.id)) for u in units)
@@ -335,7 +354,7 @@ def _new_round(b, first=False, events=None):
 
 def _start_turn(b, events=None):
     u = b.active
-    b = _set(b, u.id, guarded=False, reaction=True)
+    b = _set(b, u.id, guarded=False, reaction=True, struck=False)
     b = replace(b, mp=full_move(u), acted=False, slip=False)
     if u.casting and u.cast_after is not None and not u.cast_ready:
         b = _set(b, u.id, cast_ready=True)               # tied to an ally: held until its turn ends
@@ -426,10 +445,6 @@ def can_use(b, user, ability, target):
         return False
     if user.cooling and ability.cooldown:    # resting after it landed
         return False
-    if user.winded and ability.damage:   # catching its breath after a heavy blow
-        return False
-    if ability.requires == "braced" and not user.braced:
-        return False
     if ability.target == "cell":
         x, y = target if isinstance(target, tuple) else target.pos
         return 0 <= x < b.width and 0 <= y < b.height and range_dist(b, user.pos, (x, y)) <= ability.range
@@ -439,8 +454,8 @@ def can_use(b, user, ability, target):
         if ability.wait:                 # only before anything is done, never as the last
             return b.mp == full_move(user) and len(b.queue) > 1
         return b.rules.dash
-    if ability.stance == "defense" and (user.stance == "defense" or not user.shield):
-        return False                     # already raised, or nothing left to raise
+    if ability.stance == "defense" and user.stance == "defense":
+        return False                     # already raised
     if ability.hold:                     # a sermon needs someone to hear it
         return target.id == user.id and any(e.side != user.side and not e.heard
                                              and range_dist(b, e.pos, user.pos) <= ability.hold
@@ -520,14 +535,13 @@ def step(b, action, check=True):
         if b.rules.opportunity and not b.slip:
             for e in sorted(b.units, key=lambda e: e.id):
                 melee = [a for a in e.spec.abilities if a.plain_melee]
-                if e.spec.shield and e.stance != "attack":
-                    melee = []
+                if e.spec.stances and e.stance == "defense":
+                    melee = []                  # not from behind the shield
                 if (e.side != u.side and e.reaction and melee and b.unit(u.id) and not e.held
-                        and not e.winded
                         and dist(e.pos, old) == 1 and dist(e.pos, new) > 1):
                     a = max(melee, key=lambda a: a.total)
                     b = _set(b, e.id, reaction=False)
-                    b = _strike(b, e.id, u.id, a, events, "opportunity")
+                    b = _strike(b, e.id, u.id, a, events, "opportunity")   # plain: no level
                     b = _mend(b, e.id, a)
     elif kind == "dash":
         b = replace(b, mp=b.mp + full_move(u), acted=True)
@@ -553,13 +567,12 @@ def step(b, action, check=True):
         if a.guard:
             b = _set(b, u.id, guarded=True)
             events.append(("guarded", u.id))
-        stance = a.stance or ("attack" if u.spec.shield and a.damage else None)
-        if stance and stance != u.stance:
-            b = _set(b, u.id, stance=stance)
-            events.append(("stance", u.id, stance))
-        if a.tires:
-            b = _set(b, u.id, winded=2)
-            events.append(("winded", u.id))
+        if a.stance == "defense":                # the block burns the level
+            b = _stand(b, u, "defense", 0, events, struck=False)
+        elif a.stance == "attack":               # the challenge: the level as it was
+            b = _stand(b, u, "attack", u.level if u.stance == "attack" else 1, events)
+        elif u.spec.stances and a.damage:
+            b = _after_blow(b, u, events)
         if a.cooldown and not a.delay:           # this turn's end takes one off
             b = _set(b, u.id, cooling=a.cooldown + 1)
             events.append(("cooling", u.id, a.name))
@@ -595,7 +608,7 @@ def step(b, action, check=True):
             b = _strike(b, u.id, t.id, a, events, "hit", factor)
         if a.calm and b.unit(t.id) and b.winner is None:
             n = b.unit(t.id).calmed
-            amount = max(1, a.calm - a.fade * n) if a.fade else a.calm
+            amount = max(CALM_FLOOR, a.calm - a.fade * n) if a.fade else a.calm
             b = _set(b, t.id, calmed=n + 1)
             events.append(("calmed", u.id, t.id))
             b = _shake(b, t.id, amount, events)
@@ -606,9 +619,10 @@ def step(b, action, check=True):
         t = b.unit(u.focus) if u.focus is not None else None
         if t is not None:
             b = _set(b, u.id, facing=facing_to(u.pos, t.pos))
-        braced = u.stance == "defense"              # behind the shield as its turn ends
-        if u.braced != braced or u.winded or u.cooling:
-            b = _set(b, u.id, braced=braced, winded=max(0, u.winded - 1), cooling=max(0, u.cooling - 1))
+        if u.cooling:
+            b = _set(b, u.id, cooling=u.cooling - 1)
+        if u.stance == "attack" and not u.struck:   # a turn with no blow: one level off
+            b = _stand(b, u, "attack" if u.level > 1 else None, max(0, u.level - 1), events, struck=False)
         events.append(("ended", u.id))
     if b.winner is None and (kind == "end" or b.unit(u.id) is None):
         b = _next_turn(b, events)
@@ -650,14 +664,10 @@ def _hit(b, attacker_id, target, ability, events, how, factor=1.0):
     dmg = int(strength(b, ability) * factor)
     if target.guarded:
         dmg -= dmg // 2
-    if target.stance == "defense" and dmg > 0:
-        soaked = min(dmg, target.shield)
+    if target.stance == "defense" and dmg > 1:      # behind the shield: half
+        soaked = dmg // 2
         dmg -= soaked
-        left = target.shield - soaked
-        b = _set(b, target.id, shield=left, stance="defense" if left else None)
         events.append(("blocked", target.id, soaked))
-        if not left:
-            events.append(("broken", target.id))
     hp = target.hp - dmg
     events.append((how, attacker_id, ability.name, target.id, dmg))
     if hp > 0:
@@ -671,7 +681,7 @@ def _hit(b, attacker_id, target, ability, events, how, factor=1.0):
         if target.casting and dmg > 0:
             b = _set(b, target.id, casting=None, cast_after=None, cast_ready=False)
             events.append(("interrupted", target.id))
-        return _shake(b, target.id, dmg + (ability.requires == "behind"), events)
+        return _shake(b, target.id, dmg + BEHIND * (ability.requires == "behind"), events)
     return _remove(b, target, "died", events)
 
 

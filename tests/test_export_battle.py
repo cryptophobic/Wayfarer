@@ -19,7 +19,7 @@ def test_every_demo_log_exports_and_ends_where_the_log_ends():
         assert set(alive) == {u.id for u in end.units}, path.name
         for u in end.units:
             s = alive[u.id]
-            assert ((s["x"], s["y"]), s["hp"], s["shield"]) == (u.pos, u.hp, u.shield), path.name
+            assert ((s["x"], s["y"]), s["hp"], s["level"]) == (u.pos, u.hp, u.level), path.name
         assert doc["result"]["winner"] == end.winner and doc["result"]["round"] == end.round
 
 

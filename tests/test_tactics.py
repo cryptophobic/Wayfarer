@@ -8,15 +8,29 @@ import pytest
 from tactics.agents import Planner, play_battle, scripted_action, turns
 from tactics.config import build, load, parse_rules, spec
 from tactics.core import Ability, Rules, UnitSpec, facing_to, legal, new_battle, replace, step
+from tactics import core
 from tactics.script import brute, finisher
 
 CFG = load()
-# The rules are tested on fixed numbers, so tuning the JSON (balance) doesn't break them.
-MECHANICS = {"knight": {"hp": 8, "shield": 0, "abilities": ["sword", "challenge"]}, "rogue": {}, "troll": {"hp": 16, "initiative": 8, "script": "brute"}}
+# The rules are tested on fixed numbers, so tuning the JSON (balance) doesn't break them: the small
+# ones these tests were written with (the data is in tens now, a sword 20 for 2).
+for _k, _a in CFG.abilities.items():
+    CFG.abilities[_k] = replace(_a, damage=_a.damage // 10, calm=_a.calm // 10, fade=_a.fade // 10,
+                                surge=_a.surge / 10)
+for _u in CFG.units.values():
+    _u.update({f: _u[f] // 10 for f in ("hp", "grief", "spirit") if f in _u})
+MECHANICS = {"knight": {"hp": 8, "stances": False, "abilities": ["sword", "challenge"]}, "rogue": {}, "troll": {"hp": 16, "initiative": 8, "script": "brute"}}
 CFG.abilities["club"] = replace(CFG.abilities["club"], damage=2)
 # the old challenge (before stances): turn the target, half damage till your turn
 CFG.abilities["challenge"] = Ability("challenge", range=3, turns=True, guard=True)
 KNIGHT, ROGUE, TROLL = (spec(CFG, k, o) for k, o in MECHANICS.items())
+
+
+@pytest.fixture(autouse=True)
+def small_numbers(monkeypatch):
+    """The core's own numbers in the same small units as these tests (in tens in the game)."""
+    monkeypatch.setattr(core, "BEHIND", 1)
+    monkeypatch.setattr(core, "CALM_FLOOR", 1)
 
 
 def battle(*placements, rules=Rules(), focus=None, blocked=()):
@@ -292,7 +306,7 @@ def test_guesses_that_dont_explain_what_the_enemy_did_drop_out():
 
 
 def fearful(kind, hp, fear, initiative=5):
-    return UnitSpec(kind, hp, 3, initiative, (Ability("hit", 1),), script="brute", fear=fear)
+    return UnitSpec(kind, hp, 3, initiative, (Ability("hit", 1),), script="brute", fear=fear, grief=2.0)
 
 
 def test_without_fear_spirit_never_moves_so_old_battles_stay_the_same():
@@ -325,7 +339,7 @@ def test_calm_needs_the_monk_in_front_of_the_target_and_takes_calm_times_fear():
 
 
 
-def test_grief_sets_how_much_a_fallen_ally_shakes_and_two_is_the_default():
+def test_grief_sets_how_much_a_fallen_ally_shakes():
     for grief, left in ((2.0, 9 - 2 - 2), (1.0, 9 - 1 - 1)):
         b_spec = replace(fearful("b", 9, 1.0), grief=grief)
         b = battle((KNIGHT, 0, (4, 4)), (KNIGHT, 0, (4, 6)),
@@ -694,56 +708,111 @@ def test_a_cell_spell_is_aimed_at_any_cell_in_range_even_an_empty_one():
     assert ("landed", 0, "wave", (4, 2)) in ev
     assert b.unit(1).hp == 9 - 3 and b.unit(2).hp == 9      # on the square's edge, and outside
 
-# --- stances: a shield that lasts the battle, blows from the attack stance --------------------------
-SWORD = Ability("sword", 2)
+# --- stances (game_system/tactics/rules/gart_stances.md): the shield halves, the blow level ----------
+SWORD = Ability("sword", 20)
 BLOCK = Ability("block", target="self", stance="defense")
 TAUNT = Ability("challenge", target="self", stance="attack", taunt=2)
-GART = UnitSpec("knight", 8, 3, 10, (SWORD, BLOCK, TAUNT), shield=3)
-BITER = UnitSpec("biter", 20, 3, 1, (Ability("bite", 2),), script="nearest")
+GART = UnitSpec("knight", 80, 3, 10, (SWORD, BLOCK, TAUNT), stances=True)
+BITER = UnitSpec("biter", 400, 3, 1, (Ability("bite", 20),), script="nearest")
+STILL = UnitSpec("still", 400, 3, 1, (Ability("nip", 1),), script="guard")    # never steps away
 
 
-def test_the_shield_soaks_damage_only_when_raised_and_breaking_it_leaves_no_stance():
+def stand(b, uid, **kw):
+    return replace(b, units=tuple(replace(u, **kw) if u.id == uid else u for u in b.units))
+
+
+def gart_turn(b, *actions):
+    """Gart's actions, his turn's end and the foe's answer; (battle, Gart's events)."""
+    events = []
+    for a in actions + (("end",),):
+        b, ev = step(b, a)
+        events += ev
+    while b.winner is None and b.active.id != 0:
+        b, _ = step(b, scripted_action(b))
+    return b, events
+
+
+def test_the_shield_halves_every_blow_and_never_breaks():
     b = battle((GART, 0, (5, 5)), (BITER, 1, (6, 5)))
-    assert b.unit(0).shield == 3 and b.unit(0).stance is None
-    b, ev = step(b, ("use", "block", 0))
+    assert b.unit(0).stance is None and b.unit(0).level == 0
+    b, _ = step(b, ("use", "block", 0))
     assert b.unit(0).stance == "defense" and ("use", "block", 0) not in legal(b)
     b, _ = step(b, ("end",))
-    b, ev = step(b, ("use", "bite", 0))                     # 2 into the shield
-    assert ("blocked", 0, 2) in ev and b.unit(0).hp == 8 and b.unit(0).shield == 1
-    b, _ = step(b, ("end",))
-    b, _ = step(b, ("end",))                                # the knight waits in defense
-    b, ev = step(b, ("use", "bite", 0))                     # 1 soaked, 1 gets through
-    assert ("broken", 0) in ev and b.unit(0).hp == 7
-    assert b.unit(0).stance is None and b.unit(0).shield == 0
-    b, _ = step(b, ("end",))
-    assert ("use", "block", 0) not in legal(b)               # nothing left to raise
-
-
-def test_a_blow_off_the_attack_stance_is_half_and_a_melee_blow_makes_the_shield_whole():
-    b = battle((GART, 0, (5, 5)), (BITER, 1, (6, 5)))
-    b = replace(b, units=tuple(replace(u, shield=0) if u.id == 0 else u for u in b.units))
-    b, ev = step(b, ("use", "sword", 1))
-    assert ("hit", 0, "sword", 1, 1) in ev and b.unit(0).stance == "attack"
-    assert b.unit(0).shield == 3                            # whole again: he struck
-    b, _ = step(b, ("end",))
-    b, _ = step(b, ("use", "bite", 0))                      # no shield up in attack
-    assert b.unit(0).hp == 6 and b.unit(0).shield == 3
-    b, _ = step(b, ("end",))
-    b, ev = step(b, ("use", "sword", 1))
-    assert ("hit", 0, "sword", 1, 2) in ev
-
-
-def test_opportunity_hits_only_from_the_attack_stance():
-    def leave(stance):
-        b = battle((BITER, 1, (5, 5)), (GART, 0, (6, 5)), focus={0: 1})
-        b = replace(b, units=tuple(replace(u, stance=stance) if u.id == 1 else u for u in b.units))
-        b, _ = step(b, ("end",))                            # the knight passes
+    for hp in (70, 60, 50):                                 # as long as he stands there
+        b, ev = step(b, ("use", "bite", 0))
+        assert ("blocked", 0, 10) in ev and ("hit", 1, "bite", 0, 10) in ev
+        assert b.unit(0).hp == hp and b.unit(0).stance == "defense"
         b, _ = step(b, ("end",))
-        b = replace(b, queue=(0,) + tuple(i for i in b.queue if i != 0))   # now the biter moves
+        b, _ = step(b, ("end",))
+
+
+def test_blows_grow_by_a_quarter_a_level_up_to_the_third():
+    b = battle((GART, 0, (5, 5)), (STILL, 1, (6, 5)))
+    dealt = []
+    for _ in range(5):
+        b, ev = gart_turn(b, ("use", "sword", 1))
+        dealt.append(next(e[4] for e in ev if e[0] == "hit"))
+    assert dealt == [20, 25, 30, 35, 35]                    # plain, then levels 1, 2, 3, 3
+    assert b.unit(0).stance == "attack" and b.unit(0).level == 3
+
+
+def test_a_blow_from_the_defense_is_plain_and_leaves_no_stance():
+    b = battle((GART, 0, (5, 5)), (STILL, 1, (6, 5)))
+    b, _ = gart_turn(b, ("use", "block", 0))
+    b, ev = gart_turn(b, ("use", "sword", 1))
+    assert ("hit", 0, "sword", 1, 20) in ev and ("stance", 0, None) in ev
+    assert b.unit(0).stance is None and b.unit(0).level == 0
+    b, ev = gart_turn(b, ("use", "sword", 1))               # a plain blow again, into the attack
+    assert ("hit", 0, "sword", 1, 20) in ev and b.unit(0).level == 1
+
+
+def test_the_block_burns_the_level_whole():
+    b = stand(battle((GART, 0, (5, 5)), (STILL, 1, (6, 5))), 0, stance="attack", level=3)
+    b, ev = step(b, ("use", "block", 0))
+    assert ("level", 0, 0) in ev and b.unit(0).stance == "defense" and b.unit(0).level == 0
+
+
+def test_a_turn_with_no_blow_takes_one_level_off_and_from_the_first_the_stance():
+    b = stand(battle((GART, 0, (5, 5)), (STILL, 1, (9, 5))), 0, stance="attack", level=3)
+    seen = []
+    for _ in range(4):
+        b, _ = gart_turn(b)
+        seen.append((b.unit(0).stance, b.unit(0).level))
+    assert seen == [("attack", 2), ("attack", 1), (None, 0), (None, 0)]
+
+
+def test_the_challenge_never_touches_the_level():
+    def after(stance, level):
+        b = stand(battle((GART, 0, (5, 5)), (STILL, 1, (6, 5))), 0, stance=stance, level=level)
+        b, _ = gart_turn(b, ("use", "challenge", 0))        # the turn's end takes no level either
+        return b.unit(0).stance, b.unit(0).level
+    assert after(None, 0) == ("attack", 1) and after("defense", 0) == ("attack", 1)
+    assert after("attack", 1) == ("attack", 1) and after("attack", 3) == ("attack", 3)
+
+
+def test_opportunity_hits_not_from_the_defense_and_always_plain():
+    def leave(stance, level=0):
+        b = battle((BITER, 1, (5, 5)), (GART, 0, (6, 5)), focus={0: 1})
+        b = stand(b, 1, stance=stance, level=level)
+        b = replace(b, queue=(0, 1), mp=2 * BITER.move)      # the biter moves
         b, ev = step(b, ("move", "left"), check=False)
-        return [e for e in ev if e[0] == "opportunity"]
-    assert leave("attack") == [("opportunity", 1, "sword", 0, 2)]
-    assert leave("defense") == [] and leave(None) == []
+        return [e for e in ev if e[0] == "opportunity"], b.unit(1).stance, b.unit(1).level
+    assert leave("attack", 3) == ([("opportunity", 1, "sword", 0, 20)], "attack", 3)   # no bonus, no level
+    assert leave(None) == ([("opportunity", 1, "sword", 0, 20)], None, 0)
+    assert leave("defense")[0] == []
+
+
+def test_an_opportunity_hit_doesnt_save_the_level():
+    b = battle((GART, 0, (6, 5)), (BITER, 1, (5, 5)))
+    b = stand(b, 0, stance="attack", level=2)
+    b, _ = step(b, ("end",))                                # no blow of his own: one level off
+    assert b.unit(0).level == 1
+    b = replace(b, mp=2 * BITER.move)
+    b, ev = step(b, ("move", "left"), check=False)          # the biter leaves: a hit as it goes
+    assert any(e[0] == "opportunity" for e in ev) and b.unit(0).level == 1
+    b, _ = step(b, ("end",))
+    b, _ = step(b, ("end",))                                # and again none of his own
+    assert b.unit(0).stance is None and b.unit(0).level == 0
 
 
 def test_the_challenge_turns_every_enemy_near_and_takes_the_attack_stance():
@@ -753,42 +822,15 @@ def test_the_challenge_turns_every_enemy_near_and_takes_the_attack_stance():
     assert [u.focus for u in b.units[1:]] == [0, 0, None]   # the third is 4 away
 
 
-def test_only_a_melee_blow_mends_the_shield_not_the_challenge_nor_a_shot():
-    def broken():
-        b = battle((GART, 0, (5, 5)), (BITER, 1, (6, 5)))
-        return replace(b, units=tuple(replace(u, shield=0) if u.id == 0 else u for u in b.units))
-    b, _ = step(broken(), ("use", "challenge", 0))
-    assert b.unit(0).stance == "attack" and b.unit(0).shield == 0       # attack, still broken
-    b, _ = step(b, ("end",))
-    b, _ = step(b, ("end",))
-    b, _ = step(b, ("use", "sword", 1))                     # from attack too: the blow mends
-    assert b.unit(0).shield == 3
-    archer = UnitSpec("knight", 8, 3, 10, (Ability("bow", 1, range=5),), shield=3)
-    b = battle((archer, 0, (5, 5)), (BITER, 1, (8, 5)))
-    b = replace(b, units=tuple(replace(u, shield=0) if u.id == 0 else u for u in b.units))
-    b, _ = step(b, ("use", "bow", 1))
-    assert b.unit(0).shield == 0                            # nothing from afar
-
-
-def test_an_opportunity_hit_mends_the_shield_too():
-    b = battle((BITER, 1, (5, 5)), (GART, 0, (6, 5)), focus={0: 1})
-    b = replace(b, units=tuple(replace(u, stance="attack", shield=0) if u.id == 1 else u
-                               for u in b.units))
-    b, _ = step(b, ("end",))
-    b, _ = step(b, ("end",))
-    b = replace(b, queue=(0,) + tuple(i for i in b.queue if i != 0))
-    b, ev = step(b, ("move", "left"), check=False)
-    assert ("opportunity", 1, "sword", 0, 2) in ev and b.unit(1).shield == 3
-
-
-def test_a_raised_shield_takes_a_friends_spell_too():
+def test_a_raised_shield_halves_a_friends_spell_too():
     b = battle((MAGE, 0, (3, 5)), (GART, 0, (6, 5)), (DUMMY, 1, (7, 5)))
-    b = replace(b, units=tuple(replace(u, stance="defense") if u.id == 1 else u for u in b.units))
+    b = stand(b, 1, stance="defense")
+    hp = b.unit(2).hp
     b, _ = step(b, ("use", "wave", 2))
     for _ in range(3):                                      # mage, knight, dummy: the wave lands
         b, _ = step(b, ("end",))
-    assert b.unit(2).hp == 7
-    assert b.unit(1).hp == 8 and b.unit(1).shield == 1      # the wave's 2 went into the shield
+    assert b.unit(2).hp == hp - 2
+    assert b.unit(1).hp == 80 - 1 and b.unit(1).stance == "defense"   # half of the wave's 2
 
 
 # --- Rhen's wait and slip, the challenge that isn't heeded twice (RULES_HISTORY.md §14) -----------
@@ -855,7 +897,7 @@ def test_one_trick_for_both_wait_and_slip():
 
 def test_a_challenge_closes_the_enemy_to_challenges_and_only_the_sword_opens_it_again():
     sword = Ability("sword", 2, exposes=True)
-    gart = UnitSpec("knight", 8, 3, 10, (sword, BLOCK, TAUNT), shield=3)
+    gart = UnitSpec("knight", 8, 3, 10, (sword, BLOCK, TAUNT), stances=True)
     b = battle((gart, 0, (5, 5)), (BITER, 1, (6, 5)), (REN, 0, (7, 5)))
     assert b.unit(1).taunt_open                                     # everyone starts open
     b = replace(b, queue=(0, 1, 2), mp=2 * gart.move)                  # the knight first, for the test
@@ -890,7 +932,7 @@ def test_the_finisher_doesnt_chase_what_it_cant_catch():
 
 def test_a_rally_moves_allies_near_up_the_next_rounds_queue_only():
     shout = Ability("challenge", target="self", stance="attack", taunt=2, rally=10)
-    gart = UnitSpec("knight", 8, 3, 10, (SWORD, shout), shield=3)
+    gart = UnitSpec("knight", 8, 3, 10, (SWORD, shout), stances=True)
     slow = UnitSpec("monk", 5, 3, 1, (DAGGER,))
     far = UnitSpec("mage", 3, 3, 2, (DAGGER,))
     b = battle((gart, 0, (5, 5)), (slow, 0, (5, 6)), (far, 0, (0, 0)), (BITER, 1, (12, 8)))
@@ -910,71 +952,4 @@ def test_a_shock_to_spirit_from_a_fallen_ally_is_said_aloud():
     b = battle((GART, 0, (5, 5)), (wolf, 1, (6, 5)), (wolf, 1, (7, 5)))
     b = replace(b, queue=(0, 1, 2), mp=2 * GART.move)                 # the knight first, for the test
     b, ev = step(b, ("use", "sword", 1))
-    assert ("died", 1) in ev and ("shaken", 2, 1, 2.0, "near") in ev
-
-
-# --- Gart's heavy blow: from behind the shield, then a turn to catch his breath -----------------------
-HEAVY = Ability("heavy", 4, requires="braced", any_stance=True, tires=True)
-HEAVY_GART = UnitSpec("knight", 8, 3, 10, (SWORD, BLOCK, TAUNT, HEAVY), shield=3)
-
-
-def heavy_battle(*wolves):
-    b = battle((HEAVY_GART, 0, (5, 5)), *wolves)
-    return replace(b, queue=(0,) + tuple(u.id for u in b.units if u.id), mp=6)
-
-
-def test_a_heavy_blow_only_right_after_a_block_at_full_strength_then_no_blows_for_a_turn():
-    dummy = UnitSpec("dummy", 20, 3, 1, (Ability("hit", 1),))
-    b = heavy_battle((dummy, 1, (6, 5)))
-    assert ("use", "heavy", 1) not in legal(b)               # not braced yet
-    b, _ = step(b, ("use", "block", 0))
-    b, _ = step(b, ("end",))
-    b, _ = step(b, ("use", "hit", 0))                        # into the shield
-    b, _ = step(b, ("end",))
-    assert b.active.id == 0 and b.unit(0).stance == "defense"
-    b, ev = step(b, ("use", "heavy", 1))
-    assert b.unit(1).hp == 20 - 4 and ("winded", 0) in ev    # full, not half, from the defense
-    assert b.unit(0).shield == 3 and b.unit(0).stance == "attack"   # a melee blow mends the shield
-    b, _ = step(b, ("end",))
-    b, _ = step(b, ("move", "right"))                        # the dummy walks off: no blow as it goes
-    b, ev = step(b, ("move", "right"))
-    assert not any(e[0] == "opportunity" for e in ev)
-    b, _ = step(b, ("end",))
-    uses = {a[1] for a in legal(b) if a[0] == "use"}
-    assert uses == {"block", "challenge"}                    # catching his breath: no blows
-    b, _ = step(b, ("use", "block", 0))
-    b, _ = step(b, ("end",))
-    b = replace(b, units=tuple(replace(u, pos=(6, 5)) if u.id == 1 else u for u in b.units))
-    b, _ = step(b, ("end",))
-    assert ("use", "heavy", 1) in legal(b) and ("use", "sword", 1) in legal(b)   # the cycle again
-
-
-
-def test_a_heavy_blow_waits_behind_the_shield_however_long_and_after_it_breaks():
-    biter = UnitSpec("wolf", 20, 3, 1, (Ability("bite", 3),))
-    b = heavy_battle((biter, 1, (6, 5)))
-    b, _ = step(b, ("use", "block", 0))
-    b, _ = step(b, ("end",))
-    b, _ = step(b, ("end",))                                 # the wolf waits
-    b, _ = step(b, ("end",))                                 # Gart stands behind the shield a turn
-    b, ev = step(b, ("use", "bite", 0))                      # ... and now it is broken
-    assert ("broken", 0) in ev and b.unit(0).stance is None
-    b, _ = step(b, ("end",))
-    assert ("use", "heavy", 1) in legal(b)                   # the blow from behind it is still his
-    b, _ = step(b, ("end",))                                 # he lets it go: no stance as the turn ends
-    b, _ = step(b, ("end",))
-    assert ("use", "heavy", 1) not in legal(b)
-
-def test_the_light_way_out_of_a_block_still_lets_him_strike_on():
-    dummy = UnitSpec("dummy", 20, 3, 1, (Ability("hit", 1),))
-    b = heavy_battle((dummy, 1, (6, 5)))
-    b, _ = step(b, ("use", "block", 0))
-    b, _ = step(b, ("end",))
-    b, _ = step(b, ("end",))
-    b, _ = step(b, ("use", "sword", 1))                      # light: half, into the attack stance
-    assert b.unit(1).hp == 20 - 1
-    b, _ = step(b, ("end",))
-    b, _ = step(b, ("end",))
-    assert ("use", "sword", 1) in legal(b) and ("use", "heavy", 1) not in legal(b)
-    b, _ = step(b, ("use", "sword", 1))
-    assert b.unit(1).hp == 20 - 1 - 2
+    assert ("died", 1) in ev and ("shaken", 2, 1, 20.0, "near") in ev    # grief: 20 by default

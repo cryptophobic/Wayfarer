@@ -1,4 +1,4 @@
 {"about": "Bad. Findings 19-20: three tough wolves in a strong place surround the knight before the wave lands.",
  "arena": "wolf_pack",
- "set": {"place.enemies": 3, "place.power": 2, "wolf.hp": 8, "wolf.fear": 1.0, "wolf.script": "nearest",
-         "bite.damage": 1}}
+ "set": {"place.enemies": 3, "place.power": 2, "wolf.hp": 80, "wolf.fear": 1.0, "wolf.script": "nearest",
+         "bite.damage": 10}}

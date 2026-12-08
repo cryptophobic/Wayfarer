@@ -8,7 +8,8 @@ abilities.json  name -> {name: {uk, en}, damage, range, target, requires, weak_s
 units.json      name -> {name: {uk, en}, hp, move, initiative, abilities: [...], script,
                          knows: [unit kinds whose weak spots it knows], fear (how fast its
                          spirit falls, 0 = never breaks), spirit (what it starts with; its HP
-                         by default), shield (> 0: stances, what the block soaks up), about}
+                         by default), stances (true: the defense and attack stances and blow
+                         levels in attack), levels, bonus, about}
 scenarios.json  name -> {rules: {...}, board: {width, height, rocks: [min, max] | blocked: [[x, y]]},
                          power: the strength of the place (0 by default; spells with surge grow),
                          heroes: [entry], enemies: [entry], about}
@@ -26,7 +27,7 @@ from tactics.script import SCRIPTS
 
 DATA = Path(__file__).parent / "data"
 ABILITY_KEYS = {f.name for f in fields(Ability)} - {"name"} | {"name", "about"}
-UNIT_KEYS = {"name", "hp", "move", "initiative", "abilities", "script", "knows", "fear", "shield",
+UNIT_KEYS = {"name", "hp", "move", "initiative", "abilities", "script", "knows", "fear", "stances", "levels", "bonus",
              "grief", "grief_once", "spirit", "about"}
 ENTRY_KEYS = UNIT_KEYS - {"name", "about"} | {"unit", "at", "focus"}
 SCENARIO_KEYS = {"rules", "board", "power", "heroes", "enemies", "about"}
@@ -62,8 +63,8 @@ def load(folder=DATA):
         kw = {k: v for k, v in a.items() if k not in ("name", "about")}
         if kw.get("target", "enemy") not in ("enemy", "self", "cell"):
             raise ValueError(f"abilities.json {key}: target must be 'enemy', 'self' or 'cell'")
-        if kw.get("requires") not in (None, "unseen", "behind", "seen", "braced"):
-            raise ValueError(f"abilities.json {key}: requires must be 'unseen', 'behind', 'seen' or 'braced'")
+        if kw.get("requires") not in (None, "unseen", "behind", "seen"):
+            raise ValueError(f"abilities.json {key}: requires must be 'unseen', 'behind' or 'seen'")
         if kw.get("stance") not in (None, "defense", "attack"):
             raise ValueError(f"abilities.json {key}: stance must be 'defense' or 'attack'")
         abilities[key] = Ability(key, **kw)
@@ -121,7 +122,7 @@ def build(cfg, name, seed=0, rules=None, sets=()):
                 kind, rest = item.split(".", 1)
                 field, value = rest.split("=")
                 if kind == sp.kind:
-                    sp = replace(sp, **{field: int(value)})
+                    sp = replace(sp, **parse_params(f"{field}={value}"))
             placements.append((sp, side, pos))
             focus_names.append(e.get("focus"))
     hero_ids = {}

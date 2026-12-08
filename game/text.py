@@ -411,7 +411,7 @@ class BattleText:
     casting = "casting: {}"
     cast_ready, cast_after = "as soon as ready (L1/R1: when)", "after {}"
     under, nobody = "hits {}", "nobody"
-    shield = "Shield"
+    level = "Level"
     stances = {None: "no stance", "defense": "defense stance", "attack": "attack stance"}
     power = "strength of the place: {}"
     thinking = "planning..."
@@ -420,7 +420,6 @@ class BattleText:
     groups = {"trick": "trick"}
     group_notes = {"trick": "one at hand; a melee blow gives it back"}
     trick_ready, trick_spent = "a trick at hand", "no trick"
-    winded, braced = "catching his breath: no blows", "behind the shield: a heavy blow is ready"
     cooling = "{} rests"
     menu_title = "Battle: what to play"
     menu_help = "Up/Down a row · Left/Right change · L1/R1 a page · Triangle the numbers back · Cross start"
@@ -485,11 +484,6 @@ class BattleText:
             bits.append(f"range {a.range}")
         if a.target == "self" and not a.group and not a.hold:
             bits.append("on yourself")
-        if a.requires == "braced":
-            bits.append("only from behind the shield (your last turn ended in defense), full from any stance"
-                        if a.any_stance else "only from behind the shield (your last turn ended in defense)")
-        if a.tires:
-            bits.append("then a turn with no blows (block and challenge allowed)")
         if a.cooldown:
             bits.append("after it lands, a turn without it" if a.cooldown == 1
                         else f"after it lands, {a.cooldown} turns without it")
@@ -512,9 +506,9 @@ class BattleText:
             if a.renew:
                 bits.append("after the repentance a weapon's blow (not a spell) opens it to a sermon again")
         if a.stance == "defense":
-            bits.append("defense stance: the shield soaks up damage till it breaks; a melee blow mends it")
+            bits.append("defense stance: half damage to you, burns your blow level")
         if a.stance == "attack":
-            bits.append("attack stance: full blows and blows as they leave")
+            bits.append("attack stance, your blow level stays")
         if a.taunt:
             bits.append(f"every open enemy within {a.taunt} turns to you, and is open no more")
         if a.exposes:
@@ -541,8 +535,6 @@ class BattleText:
             return f"{who(e[1])}: dash"
         if k == "unmoved":
             return f"{who(e[1])} doesn't fall for the challenge"
-        if k == "winded":
-            return f"{who(e[1])} catches his breath: no blows next turn"
         if k == "cooling":
             return f"{who(e[1])}: {word(e[2])} rests a turn"
         if k == "held":
@@ -575,8 +567,8 @@ class BattleText:
             return f"{who(e[1])}: {self.stances[e[2]]}"
         if k == "blocked":
             return f"{who(e[1])}: the shield takes {e[2]}"
-        if k == "broken":
-            return f"{who(e[1])}: the shield breaks"
+        if k == "level":
+            return f"{who(e[1])}: blow level {e[2]}"
         return None
 
 
@@ -590,7 +582,7 @@ class UkrainianBattle(BattleText):
     casting = "кастує: {}"
     cast_ready, cast_after = "щойно готове (L1/R1: коли)", "після: {}"
     under, nobody = "під ударом {}", "нікого"
-    shield = "Щит"
+    level = "Рівень"
     stances = {None: "без стійки", "defense": "оборонна стійка", "attack": "атакуюча стійка"}
     power = "сила місця: {}"
     thinking = "думає..."
@@ -599,7 +591,6 @@ class UkrainianBattle(BattleText):
     groups = {"trick": "хитрість"}
     group_notes = {"trick": "одна; повертає удар зблизька"}
     trick_ready, trick_spent = "хитрість є", "хитрості нема"
-    winded, braced = "переводить дух: без ударів", "з-за щита: важкий удар готовий"
     cooling = "{} відновлюється"
     menu_title = "Бій: що граємо"
     menu_help = "вгору/вниз — рядок · вліво/вправо — змінити · L1/R1 — сторінка · Трикутник — числа як були · Хрестик — почати"
@@ -666,11 +657,6 @@ class UkrainianBattle(BattleText):
             bits.append("на себе")
         if a.requires == "unseen":
             bits.append("коли не дивиться на тебе")
-        if a.requires == "braced":
-            bits.append("лише з-за щита (минулий хід закінчив в обороні), на повну з будь-якої стійки"
-                        if a.any_stance else "лише з-за щита (минулий хід закінчив в обороні)")
-        if a.tires:
-            bits.append("потім хід без ударів (блок і виклик можна)")
         if a.cooldown:
             bits.append("після падіння хід без нього" if a.cooldown == 1
                         else f"після падіння ходів без нього: {a.cooldown}")
@@ -691,9 +677,9 @@ class UkrainianBattle(BattleText):
             if a.renew:
                 bits.append("після покаяння удар зброєю (не закляття) знову відкриває для проповіді")
         if a.stance == "defense":
-            bits.append("оборонна стійка: щит тримає шкоду, доки не проб'ють; лагодить його удар зблизька")
+            bits.append("оборонна стійка: шкода по тобі вдвічі менша, рівень удару згорає")
         if a.stance == "attack":
-            bits.append("атакуюча стійка: повні удари й навздогін")
+            bits.append("атакуюча стійка, рівень удару не чіпає")
         if a.taunt:
             bits.append(f"усі вразливі вороги в межах {a.taunt} повертаються до тебе "
                         "й перестають бути вразливими")
@@ -721,8 +707,6 @@ class UkrainianBattle(BattleText):
             return f"{who(e[1])}: ривок"
         if k == "unmoved":
             return f"{who(e[1])} не ведеться на виклик"
-        if k == "winded":
-            return f"{who(e[1])} переводить дух: наступний хід без ударів"
         if k == "cooling":
             return f"{who(e[1])}: {word(e[2])} відновлюється хід"
         if k == "held":
@@ -755,8 +739,8 @@ class UkrainianBattle(BattleText):
             return f"{who(e[1])}: {self.stances[e[2]]}"
         if k == "blocked":
             return f"{who(e[1])}: щит тримає {e[2]}"
-        if k == "broken":
-            return f"{who(e[1])}: щит пробито"
+        if k == "level":
+            return f"{who(e[1])}: рівень удару {e[2]}"
         return None
 
 

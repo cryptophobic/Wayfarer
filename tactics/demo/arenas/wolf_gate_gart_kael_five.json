@@ -1,5 +1,5 @@
 {
-  "about": "Gart and Kael against a pack of five: the wolf_gate field (18x13, diagonals, a wall with a three-cell gap). Five wolves don't fit one 3x3 square, and the shield takes three bites, not five.",
+  "about": "Gart and Kael against a pack of five: the wolf_gate field (18x13, diagonals, a wall with a three-cell gap). Five wolves don't fit one 3x3 square.",
   "rules": {"diagonal": true},
   "power": 1,
   "board": {"width": 18, "height": 13,

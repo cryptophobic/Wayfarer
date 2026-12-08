@@ -64,7 +64,7 @@ def battle(task):
     tail = sum(turns[-5 * n_mine:], Counter())  # its last five rounds
     return {"label": label, "seed": seed, "side": side, "winner": f.winner, "round": f.round,
             "log": str(path),
-            "stood": [(u.spec.kind, u.hp, u.shield, u.stance) for u in f.units],
+            "stood": [(u.spec.kind, u.hp, u.stance, u.level) for u in f.units],
             "tail": dict(tail)}
 
 

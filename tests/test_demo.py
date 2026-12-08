@@ -80,7 +80,7 @@ def test_the_screen_lets_a_human_play_the_troll_and_the_planner_the_heroes():
                      stats="troll_sacrifice", control="troll=human,heroes=agent")
     g.update(0, instant=True)                       # the heroes play until the troll's turn
     assert g.b.active.spec.kind == "troll" and g.human_turn()
-    assert g.b.units[2].spec.hp == 23
+    assert g.b.units[2].spec.hp == 230
 
 
 def test_the_screen_takes_overrides_on_top_of_a_preset():

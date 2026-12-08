@@ -1,5 +1,9 @@
 # Демо-арени й пресети статів
 
+> З 2026-12-08 числа в десятках (троль 230 замість 23), а в Гарта нові стійки без запасу щита й
+> важкого удару (`rules/gart_stances.md`, RULES_HISTORY §20). Колонки «що знайдено» в таблицях нижче
+> описують старі правила й не переграні.
+
 **Меню.** `.venv/bin/python -m game.battle` без параметрів відкриває меню: пара героїв і проти кого
 (або будь-який інший пресет), хто грає за героїв, і всі числа цього бою з їхніми значеннями за
 замовчуванням. Вгору/вниз — рядок, вліво/вправо — змінити, L1/R1 — сторінка, Трикутник — числа як
@@ -64,31 +68,19 @@ L2 / R2 — попередній / наступний лог будь-коли; 
 сторінка, Хрестик — відкрити, Коло — закрити; у списку видно, чим скінчився кожен бій). Коли бій
 скінчився: Хрестик — ще раз, R1 — наступний, L1 — попередній. З клавіатури: D / F, S, Enter, E, Q.
 
-**Вдалі бої в репозиторії** (`tactics/demo/logs/`, `runs/` у git не йде):
-- `kael_rhen_wolves_all_alive.json` — пастка Каела й Рена, обидва живі (знахідка 25):
-  `.venv/bin/python -m game.battle --replay tactics/demo/logs/kael_rhen_wolves_all_alive.json`
-- `kael_rhen_steady_wolves_both_alive.json` — Каел і Рен проти вовків без ривку й зі страхом 0,7,
-  обидва живі впритул (знахідка 28):
-  `.venv/bin/python -m game.battle --replay tactics/demo/logs/kael_rhen_steady_wolves_both_alive.json`
-- `gart_rhen_wolves_both_alive.json` — Гарт і Рен проти спільної зграї, обоє живі (знахідка 32):
-  `.venv/bin/python -m game.battle --replay tactics/demo/logs/gart_rhen_wolves_both_alive.json`
-- `gart_eli_wolves_all_yield.json` — Гарт і Елі з важким ударом: усі троє вовків здались
-  (знахідка 31):
-  `.venv/bin/python -m game.battle --replay tactics/demo/logs/gart_eli_wolves_all_yield.json`
-- `gart_kael_wolves_five_gate.json` — Гарт і Каел проти п'ятьох у проході, Гарт на 1 HP
-  (знахідка 33):
-  `.venv/bin/python -m game.battle --replay tactics/demo/logs/gart_kael_wolves_five_gate.json`
-- `gart_kael_wolves_open_heavy.json` — Гарт і Каел проти чотирьох у чистому полі, з важким ударом
-  з-за пробитого щита (знахідка 35; до 3-го раунду — гра користувача):
-  `.venv/bin/python -m game.battle --replay tactics/demo/logs/gart_kael_wolves_open_heavy.json`
-- `rhen_eli_wolves_sermon_backstabs.json` — Рен і Елі: проповідь і три удари в спину (знахідка 36):
-  `.venv/bin/python -m game.battle --replay tactics/demo/logs/rhen_eli_wolves_sermon_backstabs.json`
-- `eli_kael_wolves_mage_alive.json` — Елі й Каел, гра користувача: перемога у 8-му раунді, живий
-  лише Каел (знахідка 27):
-  `.venv/bin/python -m game.battle --replay tactics/demo/logs/eli_kael_wolves_mage_alive.json`
-- `eli_kael_wolves_second_wave.json` — Елі й Каел, друга хвиля в покаянні, обидва живі
-  (знахідка 27; до 4-го раунду — гра користувача):
-  `.venv/bin/python -m game.battle --replay tactics/demo/logs/eli_kael_wolves_second_wave.json`
+**Бої в репозиторії** (`tactics/demo/logs/`, `runs/` у git не йде). З 2026-12-08 тут бої агентів за
+новими стійками Гарта й числами в десятках (RULES_HISTORY §20). Дев'ять попередніх логів, серед
+них ігри користувача до знахідок 25–36, за новими правилами не відтворюються; вони лишились в
+історії git (останній коміт із ними — `ff42bdd`).
+- `gart_rhen_wolves_greedy.json` — Гарт і Рен, жадібний планувальник: перемога в 6-му раунді, Рен
+  упав, Гарт на 10 HP; удари Гарта 25, 30, 35, 35, 35.
+- `gart_eli_wolves_mcts300.json` — Гарт і Елі, MCTS 300: перемога в 7-му раунді, Елі впав.
+- `gart_kael_wolves_mcts300.json` — Гарт і Каел, MCTS 300: перемога в 5-му раунді, обидва живі.
+- `eli_kael_wolves_mcts300.json` — Елі й Каел, MCTS 300: перемога в 5-му раунді, обидва живі.
+- `kael_rhen_wolves_greedy.json` — Каел і Рен, жадібний планувальник: перемога в 16-му раунді,
+  Каел упав.
+
+Усі разом: `.venv/bin/python -m game.battle --replay tactics/demo/logs`
 
 ## Пресети
 

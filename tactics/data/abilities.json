@@ -1,44 +1,35 @@
 {
   "sword": {
     "name": {"uk": "меч", "en": "sword"},
-    "damage": 2,
-    "exposes": true
-  },
-  "heavy": {
-    "name": {"uk": "важкий удар", "en": "heavy blow"},
-    "about": "The blow from behind the shield: only if Gart ended his last turn in the defense stance (however long he stood there, broken since or not), full damage from any stance. After it Gart catches his breath for a turn: no blows (no opportunity hits either), but he may block or challenge.",
-    "damage": 4,
-    "requires": "braced",
-    "any_stance": true,
-    "tires": true,
+    "damage": 20,
     "exposes": true
   },
   "club": {
     "name": {"uk": "дубина", "en": "club"},
-    "damage": 1
+    "damage": 10
   },
   "bow": {
     "name": {"uk": "лук", "en": "bow"},
-    "damage": 1,
+    "damage": 10,
     "range": 5
   },
   "dagger": {
     "name": {"uk": "кинджал", "en": "dagger"},
     "about": "Two quick blows.",
-    "damage": 1,
+    "damage": 10,
     "hits": 2
   },
   "backstab": {
     "name": {"uk": "удар у спину", "en": "backstab"},
     "about": "Only from the cell right behind the target; knowing its weak spots, also from the rear diagonals for 3/4 damage. The target turns to the rogue.",
-    "damage": 4,
+    "damage": 40,
     "requires": "behind",
     "weak_spot": 0.75,
     "turns": true
   },
   "challenge": {
     "name": {"uk": "виклик", "en": "challenge"},
-    "about": "The knight takes the attack stance (the shield is down and not mended: only a melee blow mends it) and every enemy within 2 that is open to a challenge turns to him and is open no more; his sword opens them again.",
+    "about": "The knight takes the attack stance (at level 1 from no stance or the defense; in attack his blow level stays as it is, and the turn loses none) and every enemy within 2 that is open to a challenge turns to him and is open no more; his sword opens them again.",
     "target": "self",
     "stance": "attack",
     "taunt": 2
@@ -59,7 +50,7 @@
   },
   "block": {
     "name": {"uk": "блок", "en": "block"},
-    "about": "The defense stance: the shield soaks up damage until it is empty; any melee blow (an opportunity hit too) makes it whole again.",
+    "about": "The defense stance: every blow on the knight is halved while he stays behind the shield. It burns his blow level; a blow from behind the shield is a plain one and leaves him with no stance.",
     "target": "self",
     "stance": "defense"
   },
@@ -71,11 +62,11 @@
   },
   "calm": {
     "name": {"uk": "заспокоїти", "en": "calm"},
-    "about": "No damage: the target loses 3 x its fear of spirit, 1 less for every earlier calm on it (3, 2, 1, 1...). Only on someone looking at you (you are in front of it: straight ahead or a front diagonal).",
+    "about": "No damage: the target loses 30 x its fear of spirit, 10 less for every earlier calm on it (30, 20, 10, 10...). Only on someone looking at you (you are in front of it: straight ahead or a front diagonal).",
     "range": 3,
     "requires": "seen",
-    "calm": 3,
-    "fade": 1
+    "calm": 30,
+    "fade": 10
   },
   "sermon": {
     "name": {"uk": "проповідь", "en": "sermon"},
@@ -85,30 +76,30 @@
   },
   "paw": {
     "name": {"uk": "лапа", "en": "paw"},
-    "damage": 2
+    "damage": 20
   },
   "bite": {
     "name": {"uk": "укус", "en": "bite"},
-    "damage": 1
+    "damage": 10
   },
   "lightning": {
     "name": {"uk": "блискавка", "en": "lightning"},
-    "about": "A quick bolt, like an arrow; stronger where the place is strong (+1 per 2 power).",
+    "about": "A quick bolt, like an arrow; stronger where the place is strong (+5 per point of power).",
     "magic": true,
-    "damage": 1,
+    "damage": 10,
     "range": 4,
-    "surge": 0.5
+    "surge": 5
   },
   "fire_wave": {
     "name": {"uk": "вогняна хвиля", "en": "fire wave"},
-    "about": "Cast on any cell in range; lands on everyone within 1 of it (3x3), allies too, at the start of the mage's next turn or at the end of a chosen ally's turn once ready. A blow that hurts the mage breaks it. After it lands the mage's next turn is without it (a bolt is fine). +1 per point of power.",
+    "about": "Cast on any cell in range; lands on everyone within 1 of it (3x3), allies too, at the start of the mage's next turn or at the end of a chosen ally's turn once ready. A blow that hurts the mage breaks it. After it lands the mage's next turn is without it (a bolt is fine). +10 per point of power.",
     "target": "cell",
     "magic": true,
-    "damage": 2,
+    "damage": 20,
     "range": 4,
     "area": 1,
     "delay": true,
     "cooldown": 1,
-    "surge": 1
+    "surge": 10
   }
 }

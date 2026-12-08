@@ -9,8 +9,8 @@ One document per log, `format` "wayfarer-battle":
 
     {"format", "version", "source": log file name, "scenario", "seed", "about",
      "board": {"width", "height", "blocked": [{"x", "y"}], "power"},
-     "units": [{"id", "side", "kind", "label", "labelEn", "hp", "shield", "fear", "move", "initiative",
-                "abilities"}],
+     "units": [{"id", "side", "kind", "label", "labelEn", "hp", "shield", "levels", "fear", "move",
+                "initiative", "abilities"}],
      "abilities": [{"name", "uk", "en", "range", "area", "damage", "delay"}],
      "start": STATE,
      "steps": [{"action": {"kind", "dir", "ability", "target", "x", "y", "ally"},
@@ -18,17 +18,21 @@ One document per log, `format` "wayfarer-battle":
      "result": {"winner", "round"}}
 
     STATE = {"round", "active", "mp", "winner",
-             "units": [{"id", "alive", "x", "y", "fx", "fy", "hp", "spirit", "shield", "stance",
+             "units": [{"id", "alive", "x", "y", "fx", "fy", "hp", "spirit", "shield", "stance", "level",
                         "focus", "casting", "cx", "cy", "held", "guarded", "winded"}]}
+    Stances (game_system/tactics/rules/gart_stances.md): `levels` > 0 marks a unit with stances
+    and says how high its blow level goes; `level` is where it is now. The shield has no store
+    any more and nobody is winded: `shield` is always 0 and `winded` false, kept so an older
+    reader still parses the document.
     EVENT = {"type", "unit", "target", "ability", "amount", "x", "y", "note"}
 
 Cells are board cells, y grows downwards (as in core). Missing ids are -1, missing cells -1,
 missing strings "". An event's fields by type (the tuples of core.step):
     moved unit x y | dashed unit | used unit ability (target | x y) | guarded unit
-    stance unit note=stance | winded unit | turned/unmoved/held unit=who turns target=to whom
+    stance unit note=stance ("" = none) | level unit amount=level | turned/unmoved/held unit=who turns target=to whom
     rallied unit target=by amount | cast unit ability x y (target=ally it is tied to)
     landed unit ability x y | hit/opportunity unit=attacker ability target amount=damage
-    blocked unit amount=soaked | broken unit | woke unit | interrupted unit | calmed unit target
+    blocked unit amount=soaked | woke unit | interrupted unit | calmed unit target
     died unit | yielded unit | shaken unit target=who fell amount note=near|alone|both
     sat unit | ended unit
 An event of a type not listed keeps its type and its raw fields in `note`.
@@ -71,10 +75,10 @@ def state(b, all_ids):
         cast = u.casting[1] if u.casting else (-1, -1)
         units.append({"id": u.id, "alive": True, "x": u.pos[0], "y": u.pos[1],
                       "fx": u.facing[0], "fy": u.facing[1], "hp": u.hp, "spirit": u.spirit,
-                      "shield": u.shield, "stance": u.stance or "",
+                      "shield": 0, "stance": u.stance or "", "level": u.level,
                       "focus": -1 if u.focus is None else u.focus,
                       "casting": u.casting[0] if u.casting else "", "cx": cast[0], "cy": cast[1],
-                      "held": u.held, "guarded": u.guarded, "winded": u.winded > 0})
+                      "held": u.held, "guarded": u.guarded, "winded": False})
     active = b.active
     return {"round": b.round, "active": -1 if active is None else active.id, "mp": b.mp,
             "winner": -1 if b.winner is None else b.winner, "units": units}
@@ -87,7 +91,7 @@ def _cell(c):
 def event(e):
     kind, args = e[0], e[1:]
     d = {"type": kind, "unit": -1, "target": -1, "ability": "", "amount": 0, "x": -1, "y": -1, "note": ""}
-    if kind in ("dashed", "guarded", "winded", "broken", "woke", "interrupted", "died", "yielded",
+    if kind in ("dashed", "guarded", "woke", "interrupted", "died", "yielded",
                 "sat", "ended"):
         d["unit"] = args[0]
     elif kind == "moved":
@@ -96,7 +100,7 @@ def event(e):
         d.update(unit=args[0], ability=args[1])
         d.update(_cell(args[2])) if isinstance(args[2], tuple) else d.update(target=args[2])
     elif kind == "stance":
-        d.update(unit=args[0], note=args[1])
+        d.update(unit=args[0], note=args[1] or "")
     elif kind in ("turned", "unmoved", "held", "calmed"):
         d.update(unit=args[0], target=args[1])
     elif kind == "rallied":
@@ -107,7 +111,7 @@ def event(e):
             d["target"] = args[3]
     elif kind in ("hit", "opportunity"):
         d.update(unit=args[0], ability=args[1], target=args[2], amount=args[3])
-    elif kind == "blocked":
+    elif kind in ("blocked", "level"):
         d.update(unit=args[0], amount=args[1])
     elif kind == "shaken":
         d.update(unit=args[0], target=args[1], amount=args[2], note=args[3])
@@ -139,7 +143,8 @@ def header(cfg, key, seed, b, source=""):
         "board": {"width": b.width, "height": b.height, "power": b.power,
                   "blocked": [{"x": x, "y": y} for x, y in sorted(b.blocked)]},
         "units": [{"id": u.id, "side": u.side, "kind": u.spec.kind, "label": uk[u.id], "labelEn": en[u.id],
-                   "hp": u.spec.hp, "shield": u.spec.shield, "fear": u.spec.fear,
+                   "hp": u.spec.hp, "shield": 0,
+                   "levels": u.spec.levels if u.spec.stances else 0, "fear": u.spec.fear,
                    "move": u.spec.move, "initiative": u.spec.initiative,
                    "abilities": [a.name for a in u.spec.abilities]} for u in b.units],
         "abilities": [{"name": n, "uk": cfg.word(n, "uk"), "en": cfg.word(n, "en"),

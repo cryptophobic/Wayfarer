@@ -609,9 +609,9 @@ class BattleScreen:
         if ab.damage:
             factor = 1.0 if ab.target == "cell" else damage_factor(self.b, u, ab, t)
             dmg = int(strength(self.b, ab) * factor * stance_factor(u, ab))
-            dmg = (dmg - (dmg // 2 if t.guarded else 0)) * ab.hits
-            if t.stance == "defense":
-                dmg = max(0, dmg - t.shield)
+            dmg -= dmg // 2 if t.guarded else 0
+            dmg -= dmg // 2 if t.stance == "defense" and dmg > 1 else 0   # behind the shield
+            dmg *= ab.hits
             x, y = self.pos[t.id]
             _text(s, font, f"-{dmg}", (x, y - 44), WARN, center=True)
 
@@ -650,9 +650,10 @@ class BattleScreen:
         elif u.stance == "attack":
             pygame.draw.polygon(s, ATTACK_C, [(x - r - 12, y), (x - r - 4, y - 7), (x - r - 4, y + 7)])
         _bar(s, (x - r, y + r + 2, 2 * r, 5), u.hp / u.spec.hp, HP_C)
-        if u.spec.shield:                            # the shield's store; bright when raised
-            _bar(s, (x - r, y - r - 8, 2 * r, 4), u.shield / u.spec.shield,
-                 SHIELD_C if u.stance == "defense" else DIM)
+        if u.spec.stances:                           # the blow level: a pip a level, lit as it rises
+            n, w = u.spec.levels, 2 * r // max(1, u.spec.levels)
+            for k in range(n):
+                pygame.draw.rect(s, ATTACK_C if k < u.level else DIM, (x - r + k * w, y - r - 8, w - 2, 4))
         if u.spec.fear:                              # spirit under health, for those who can break
             _bar(s, (x - r, y + r + 8, 2 * r, 4), u.spirit / u.spec.nerve, SPIRIT_C)
 
@@ -701,8 +702,8 @@ class BattleScreen:
         gauges = [(t.hp, u.hp, u.spec.hp, HP_C)]
         if u.spec.fear:
             gauges.append((t.spirit, round(u.spirit, 1), round(u.spec.nerve, 1), SPIRIT_C))
-        if u.spec.shield:
-            gauges.append((t.shield, u.shield, u.spec.shield, SHIELD_C))
+        if u.spec.stances:
+            gauges.append((t.level, u.level, u.spec.levels, ATTACK_C))
         for label, value, top, color in gauges + [(t.moves, b.mp / 2, u.spec.move, MOVE_C)]:
             _text(s, small, label, (x, y), GREY)
             _bar(s, (x + 100, y + 4, 140, 8), min(1, value / top), color)
@@ -715,17 +716,13 @@ class BattleScreen:
             status += ", " + t.casting.format(self.word(u.casting[0]))
             if u.cast_after is not None:
                 status += " " + t.cast_after.format(self.who(u.cast_after))
-        if u.spec.shield:
+        if u.spec.stances:
             status += ", " + t.stances[u.stance]
         if any(a.group == "trick" for a in u.spec.abilities):
             status += ", " + (t.trick_ready if u.trick else t.trick_spent)
-        if u.winded:
-            status += ", " + t.winded
         if u.cooling:
             status += ", " + t.cooling.format(
                 ", ".join(self.word(a.name) for a in u.spec.abilities if a.cooldown))
-        elif u.braced and any(a.requires == "braced" for a in u.spec.abilities):
-            status += ", " + t.braced
         _text(s, small, status, (x, y), GUARD_C if u.guarded else GREY)
         y += 22
         if u.spec.knows:

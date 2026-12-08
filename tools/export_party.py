@@ -9,7 +9,9 @@ One document, plain for Unity's JsonUtility (objects, arrays, strings, numbers, 
     {"format": "wayfarer-party", "version": 1,
      "heroes": [{"kind",                 # the unit key in tactics/data/units.json (knight, rogue...)
                  "nameUk", "nameEn",
-                 "hp", "move", "initiative", "shield",   # shield 0 = none
+                 "hp", "move", "initiative",
+                 "shield",               # always 0: the shield has no store any more (kept for older readers)
+                 "levels", "bonus",      # stances: how high the blow level goes and what a level adds; 0 = no stances
                  "spirit",               # spirit at the start; 0 = it never breaks
                  "roleUk",               # "Роль." from game_system/tactics/heroes/<hero>.md
                  "aboutEn",              # units.json "about", "" if none
@@ -75,7 +77,8 @@ def export():
                          "area": a.get("area", 0), "whatUk": what, "whenUk": when, "aboutEn": a.get("about", "")})
         heroes.append({"kind": kind, "nameUk": u["name"]["uk"], "nameEn": u["name"]["en"],
                        "hp": u["hp"], "move": u["move"], "initiative": u["initiative"],
-                       "shield": u.get("shield", 0), "spirit": u.get("spirit", 0) or (u["hp"] if u.get("fear") else 0),
+                       "shield": 0, "levels": u.get("levels", 3) if u.get("stances") else 0,
+                       "bonus": u.get("bonus", 0.25) if u.get("stances") else 0.0, "spirit": u.get("spirit", 0) or (u["hp"] if u.get("fear") else 0),
                        "roleUk": role, "aboutEn": u.get("about", ""), "abilities": abs_})
     return {"format": "wayfarer-party", "version": VERSION, "heroes": heroes}
 
