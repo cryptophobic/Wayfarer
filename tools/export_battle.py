@@ -33,6 +33,7 @@ missing strings "". An event's fields by type (the tuples of core.step):
     rallied unit target=by amount | cast unit ability x y (target=ally it is tied to)
     landed unit ability x y | hit/opportunity unit=attacker ability target amount=damage
     blocked unit amount=soaked | woke unit | interrupted unit | calmed unit target
+    wary unit (it has taken a once-per-enemy blow, the backstab, and won't take another)
     died unit | yielded unit | shaken unit target=who fell amount note=near|alone|both
     sat unit | ended unit
 An event of a type not listed keeps its type and its raw fields in `note`.
@@ -92,7 +93,7 @@ def event(e):
     kind, args = e[0], e[1:]
     d = {"type": kind, "unit": -1, "target": -1, "ability": "", "amount": 0, "x": -1, "y": -1, "note": ""}
     if kind in ("dashed", "guarded", "woke", "interrupted", "died", "yielded",
-                "sat", "ended"):
+                "sat", "ended", "wary"):
         d["unit"] = args[0]
     elif kind == "moved":
         d.update(unit=args[0], **_cell(args[1]))

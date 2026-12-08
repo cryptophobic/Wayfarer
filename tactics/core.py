@@ -11,6 +11,8 @@ corner) and one action: an ability or a dash (the move again). Abilities are dat
 - requires "behind": only from the cell right behind the target (see facing below); if the user
   knows the target's weak spots (`knows` lists unit kinds), also from the two rear diagonals,
   for `weak_spot` x damage (rounded down);
+- once: the blow lands on each enemy once a battle (Rhen's backstab: a crit the enemy then
+  watches for, `Unit.stabbed`, event `wary`); the user's other blows are not touched;
 - turns: the target turns its attention (and its face) to the user;
 - guard: the user takes half damage until its next turn;
 - calm N: the target loses N x its `fear` spirit (no damage); requires "seen": only on a target
@@ -58,7 +60,7 @@ corner) and one action: an ability or a dash (the move again). Abilities are dat
   turn, the user goes to the end of this round's queue (back in its place next round). slip: a
   dash (the action, + its move) with no opportunity hits for the rest of the turn.
 
-Numbers are in tens (a sword 20, a wolf's bite 10, a wolf 60 HP), so halves and quarter bonuses
+Numbers are in tens (a sword 24, a wolf's bite 10, a wolf 60 HP), so halves and quarter bonuses
 stay whole.
 
 Spirit (design_notes.md §15): a second gauge next to health, full at the unit's HP. It falls by
@@ -131,6 +133,7 @@ class Ability:
     target: str = "enemy"                # "enemy" | "self" | "cell" (any cell in range: an area)
     requires: str | None = None          # "unseen" | "behind" | "seen"
     weak_spot: float = 0.0               # "behind": damage factor from the rear diagonals if known
+    once: bool = False                   # lands on each enemy once a battle (`Unit.stabbed`)
     turns: bool = False
     guard: bool = False
     calm: int = 0                        # spirit taken from the target, x its fear
@@ -222,6 +225,7 @@ class Unit:
     taunt_open: bool = True              # falls for a challenge; a challenge closes it, a blow
                                          # of an ability that `exposes` (the sword) opens it again
     rallied: int = 0                     # extra Initiative for the next round's order
+    stabbed: bool = False                # has taken a blow that lands `once`: no second one
     heard: int = 0                       # has heard a sermon and won't sit for another (2: until a
                                          # weapon's blow after its repentance, `renew`)
     repents: int = 0                     # 2 from the sermon, 1 in the round it goes last (or was
@@ -464,6 +468,8 @@ def can_use(b, user, ability, target):
         return target.id == user.id
     if target.side == user.side or range_dist(b, user.pos, target.pos) > ability.range:
         return False
+    if ability.once and target.stabbed:  # it has had this blow once and watches for it now
+        return False
     if ability.requires == "behind":
         return damage_factor(b, user, ability, target) > 0
     if ability.requires == "seen":       # the target looks at the user: the user is in front of it
@@ -606,6 +612,9 @@ def step(b, action, check=True):
                 b = _strike(b, u.id, x.id, a, events, "hit")
         elif a.damage:
             b = _strike(b, u.id, t.id, a, events, "hit", factor)
+            if a.once and b.unit(t.id) and b.winner is None:
+                b = _set(b, t.id, stabbed=True)
+                events.append(("wary", t.id))
         if a.calm and b.unit(t.id) and b.winner is None:
             n = b.unit(t.id).calmed
             amount = max(CALM_FLOOR, a.calm - a.fade * n) if a.fade else a.calm

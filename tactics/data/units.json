@@ -69,11 +69,11 @@
   },
   "watchman": {
     "name": {"uk": "Вартовий", "en": "Watchman"},
-    "about": "A man-at-arms with a sword: goes for whoever he is looking at (a challenge turns him), gives up like a man (fear 1.0).",
+    "about": "A man-at-arms with a blade: goes for whoever he is looking at (a challenge turns him), gives up like a man (fear 1.0).",
     "hp": 80,
     "move": 3,
     "initiative": 9,
-    "abilities": ["sword"],
+    "abilities": ["blade"],
     "script": "brute",
     "fear": 1.0
   },

@@ -113,6 +113,24 @@ def test_backstab_only_from_right_behind_and_it_turns_the_target():
     assert ("use", "backstab", 1) in legal(anywhere)
 
 
+def test_a_backstab_lands_on_each_enemy_once():
+    still = UnitSpec("still", 40, 3, 1, (Ability("nip", 1),), script="guard")
+    b = battle((ROGUE, 0, (6, 5)), (still, 1, (6, 4)), (still, 1, (9, 4)), focus={1: 0, 2: 0})
+    walk = [("move", d) for d in ("right", "up", "up", "left")]          # round it, to its back
+    for a in walk + [("use", "backstab", 1)]:
+        b, ev = step(b, a)
+    assert ("hit", 0, "backstab", 1, 4) in ev and ("wary", 1) in ev and b.unit(1).stabbed
+    b, _ = step(b, ("end",))
+    while b.active.id != 0:
+        b, _ = step(b, scripted_action(b))
+    b = replace(b, units=tuple(replace(u, facing=(0, -1)) if u.id == 1 else u for u in b.units))
+    assert b.unit(0).pos == (6, 3) and core.rear(b.unit(1))[0] == (6, 5)
+    for a in [("move", d) for d in ("right", "down", "down", "left")]:    # behind it once more
+        b, _ = step(b, a)
+    assert ("use", "backstab", 1) not in legal(b) and ("use", "dagger", 1) in legal(b)
+    assert not b.unit(2).stabbed                                         # the other one is fresh
+
+
 def test_knowing_the_weak_spots_opens_the_rear_diagonals_for_three_quarters():
     sly = spec(CFG, "rogue", {"knows": ["troll"]})
     b = battle((sly, 0, (7, 5)), (KNIGHT, 0, (5, 4)), (TROLL, 1, (6, 4)), focus={2: 1})

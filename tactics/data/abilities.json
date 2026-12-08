@@ -1,8 +1,12 @@
 {
   "sword": {
     "name": {"uk": "меч", "en": "sword"},
-    "damage": 20,
+    "damage": 24,
     "exposes": true
+  },
+  "blade": {
+    "name": {"uk": "клинок", "en": "blade"},
+    "damage": 20
   },
   "club": {
     "name": {"uk": "дубина", "en": "club"},
@@ -21,9 +25,10 @@
   },
   "backstab": {
     "name": {"uk": "удар у спину", "en": "backstab"},
-    "about": "Only from the cell right behind the target; knowing its weak spots, also from the rear diagonals for 3/4 damage. The target turns to the rogue.",
+    "about": "Only from the cell right behind the target; knowing its weak spots, also from the rear diagonals for 3/4 damage. Once per enemy: after it the enemy watches its back. The target turns to the rogue.",
     "damage": 40,
     "requires": "behind",
+    "once": true,
     "weak_spot": 0.75,
     "turns": true
   },

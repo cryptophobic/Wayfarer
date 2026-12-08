@@ -493,6 +493,8 @@ class BattleText:
             bits.append("only from right behind")
             if a.weak_spot:
                 bits.append(f"knowing weak spots also from the rear diagonals, x{a.weak_spot:g}")
+        if a.once:
+            bits.append("once per enemy")
         if a.turns:
             bits.append("it turns to you")
         if a.guard:
@@ -535,6 +537,8 @@ class BattleText:
             return f"{who(e[1])}: dash"
         if k == "unmoved":
             return f"{who(e[1])} doesn't fall for the challenge"
+        if k == "wary":
+            return f"{who(e[1])} now watches its back"
         if k == "cooling":
             return f"{who(e[1])}: {word(e[2])} rests a turn"
         if k == "held":
@@ -664,6 +668,8 @@ class UkrainianBattle(BattleText):
             bits.append("лише прямо зі спини")
             if a.weak_spot:
                 bits.append(f"знаючи вразливості, і з задніх діагоналей, ×{a.weak_spot:g}")
+        if a.once:
+            bits.append("раз на ворога")
         if a.turns:
             bits.append("повертає до тебе")
         if a.guard:
@@ -707,6 +713,8 @@ class UkrainianBattle(BattleText):
             return f"{who(e[1])}: ривок"
         if k == "unmoved":
             return f"{who(e[1])} не ведеться на виклик"
+        if k == "wary":
+            return f"{who(e[1])} тепер береже спину"
         if k == "cooling":
             return f"{who(e[1])}: {word(e[2])} відновлюється хід"
         if k == "held":

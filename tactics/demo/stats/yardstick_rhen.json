@@ -1,0 +1,3 @@
+{"about": "The yardstick foe: a watchman with 100 HP who never yields (blade 20), the measure of a hero alone.",
+ "arena": "yardstick_rhen",
+ "set": {"watchman.hp": 100, "watchman.fear": 0}}

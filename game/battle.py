@@ -525,12 +525,13 @@ class BattleScreen:
         """When the active unit can strike from behind: each enemy's back (bright) and, if it
         knows the enemy's weak spots, the rear diagonals (pale)."""
         u = self.b.active
-        if not any(a.requires == "behind" for a in u.spec.abilities) or self.b.rules.behind == "any":
+        blows = [a for a in u.spec.abilities if a.requires == "behind"]
+        if not blows or self.b.rules.behind == "any":
             return
         overlay = pygame.Surface((W, H), pygame.SRCALPHA)
         for e in self.b.units:
-            if e.side == u.side:
-                continue
+            if e.side == u.side or (e.stabbed and all(a.once for a in blows)):
+                continue                                 # it has had that blow: its back is no use
             back, diagonals = rear(e)
             cells = [(back, 150)] + ([(c, 70) for c in diagonals] if e.spec.kind in u.spec.knows else [])
             for c, alpha in cells:
