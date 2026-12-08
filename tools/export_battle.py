@@ -17,9 +17,13 @@ One document per log, `format` "wayfarer-battle":
                 "actor", "events": [EVENT], "state": STATE}],
      "result": {"winner", "round"}}
 
-    STATE = {"round", "active", "mp", "winner",
+    STATE = {"round", "active", "mp", "winner", "queue", "next",
              "units": [{"id", "alive", "x", "y", "fx", "fy", "hp", "spirit", "shield", "stance", "level",
-                        "focus", "casting", "cx", "cy", "held", "guarded", "winded"}]}
+                        "trick", "focus", "casting", "cx", "cy", "held", "guarded", "winded"}]}
+    Turn order: `queue` is who still acts this round, the active unit first (a unit that waited,
+    Rhen's trick, stands at its end); `next` is the next round's order as it stands now (core's
+    own ordering: Initiative, a rally, a sermon); deaths and new rallies or sermons may change it
+    before the round comes. `trick` (Rhen): a trick (wait, slip) at hand.
     Stances (game_system/tactics/rules/gart_stances.md): `levels` > 0 marks a unit with stances
     and says how high its blow level goes; `level` is where it is now. The shield has no store
     any more and nobody is winded: `shield` is always 0 and `winded` false, kept so an older
@@ -34,6 +38,7 @@ missing strings "". An event's fields by type (the tuples of core.step):
     landed unit ability x y | hit/opportunity unit=attacker ability target amount=damage
     blocked unit amount=soaked | woke unit | interrupted unit | calmed unit target
     wary unit (it has taken a once-per-enemy blow, the backstab, and won't take another)
+    cooling unit ability (the ability rests: its cooldown has begun)
     died unit | yielded unit | shaken unit target=who fell amount note=near|alone|both
     sat unit | ended unit
 An event of a type not listed keeps its type and its raw fields in `note`.
@@ -48,7 +53,7 @@ sys.path.insert(0, str(ROOT))
 
 from tactics import replay  # noqa: E402
 from tactics.config import build  # noqa: E402
-from tactics.core import step  # noqa: E402
+from tactics.core import _order, step  # noqa: E402
 
 VERSION = 1
 OUT = ROOT / "exports" / "battles"
@@ -76,13 +81,15 @@ def state(b, all_ids):
         cast = u.casting[1] if u.casting else (-1, -1)
         units.append({"id": u.id, "alive": True, "x": u.pos[0], "y": u.pos[1],
                       "fx": u.facing[0], "fy": u.facing[1], "hp": u.hp, "spirit": u.spirit,
-                      "shield": 0, "stance": u.stance or "", "level": u.level,
+                      "shield": 0, "stance": u.stance or "", "level": u.level, "trick": u.trick,
                       "focus": -1 if u.focus is None else u.focus,
                       "casting": u.casting[0] if u.casting else "", "cx": cast[0], "cy": cast[1],
                       "held": u.held, "guarded": u.guarded, "winded": False})
     active = b.active
     return {"round": b.round, "active": -1 if active is None else active.id, "mp": b.mp,
-            "winner": -1 if b.winner is None else b.winner, "units": units}
+            "winner": -1 if b.winner is None else b.winner,
+            "queue": [] if b.winner is not None else [i for i in b.queue if i in here],
+            "next": [] if b.winner is not None else list(_order(b.units)), "units": units}
 
 
 def _cell(c):
@@ -112,6 +119,8 @@ def event(e):
             d["target"] = args[3]
     elif kind in ("hit", "opportunity"):
         d.update(unit=args[0], ability=args[1], target=args[2], amount=args[3])
+    elif kind == "cooling":
+        d.update(unit=args[0], ability=args[1])
     elif kind in ("blocked", "level"):
         d.update(unit=args[0], amount=args[1])
     elif kind == "shaken":

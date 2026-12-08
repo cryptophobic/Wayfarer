@@ -35,3 +35,15 @@ def test_every_step_names_its_actor_and_moves_are_one_cell():
                 p = before[e["unit"]]
                 assert max(abs(e["x"] - p["x"]), abs(e["y"] - p["y"])) == 1
         before = {u["id"]: u for u in s["state"]["units"]}
+
+
+def test_the_queue_starts_with_the_active_unit_and_names_only_the_living():
+    for path in LOGS:
+        doc = export(path)
+        for st in [doc["start"]] + [x["state"] for x in doc["steps"]]:
+            alive = {u["id"] for u in st["units"] if u["alive"]}
+            if st["winner"] >= 0:
+                assert st["queue"] == [] and st["next"] == []
+                continue
+            assert st["queue"] and st["queue"][0] == st["active"], path.name
+            assert set(st["queue"]) <= alive and sorted(st["next"]) == sorted(alive), path.name
