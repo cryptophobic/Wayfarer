@@ -36,13 +36,13 @@
   },
   "wolf": {
     "name": {"uk": "Вовк", "en": "Wolf"},
-    "about": "The pack wolf every pair fights (RULES_HISTORY finding 29): walks up and bites rather than dashing (steady), keeps its spirit a while (fear 0.7), mourns a fallen packmate less than a man would (grief 10).",
-    "hp": 60,
+    "about": "The pack wolf every pair fights (RULES_HISTORY finding 29): walks up and bites rather than dashing (steady), loses heart as fast as it loses health (fear 1.0, since 2026-12-10: RULES_HISTORY §22), mourns a fallen packmate less than a man would (grief 10).",
+    "hp": 50,
     "move": 4,
     "initiative": 14,
     "abilities": ["bite"],
     "script": "steady",
-    "fear": 0.7,
+    "fear": 1.0,
     "grief": 10
   },
   "brigand": {

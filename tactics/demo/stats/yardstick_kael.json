@@ -1,3 +1,3 @@
-{"about": "Kael alone against three weaker wolves (50 HP, fear 1.0; bite 10): a thunderstorm on all three, a bolt to finish one, and the other two lose heart. Waves of one, two or three turns (40 / 75 / 110).",
+{"about": "Kael alone against three wolves as they are in tactics/data/ (50 HP, fear 1.0, bite 10): a thunderstorm on all three, a bolt to finish one, and the other two lose heart. Waves of one, two or three turns (40 / 75 / 110).",
  "arena": "yardstick_kael",
- "set": {"wolf.hp": 50, "wolf.fear": 1.0}}
+ "set": {}}
