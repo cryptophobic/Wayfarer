@@ -408,7 +408,7 @@ class BattleText:
     hp, moves, spirit = "Health", "Moves", "Spirit"
     action_used, action_free = "action used", "action ready"
     guarded = "guarded"
-    casting = "casting: {}"
+    casting, cast_left = "casting: {}", "({} more turns)"
     cast_ready, cast_after = "as soon as ready (L1/R1: when)", "after {}"
     under, nobody = "hits {}", "nobody"
     level = "Level"
@@ -479,7 +479,9 @@ class BattleText:
             bits.append(f"a {2 * a.area + 1}x{2 * a.area + 1} square anywhere, allies too" if a.target == "cell"
                         else f"everyone within {a.area} of the target, allies too")
         if a.delay:
-            bits.append("lands at your next turn or after an ally, a blow on you breaks it")
+            bits.append(("lands at your next turn" if a.delay == 1 else
+                         f"lands at your turn {int(a.delay)} from now, till then you only walk")
+                        + " or after an ally, a blow on you breaks it")
         if a.range > 1:
             bits.append(f"range {a.range}")
         if a.target == "self" and not a.group and not a.hold:
@@ -563,6 +565,8 @@ class BattleText:
             return f"{who(e[1])} gives up the fight"
         if k == "cast":
             return f"{who(e[1])} begins {word(e[2])}" + (f", to land after {who(e[4])}" if len(e) > 4 else "")
+        if k == "gathers":
+            return f"{who(e[1])} gathers {word(e[2])}: {e[3]} more"
         if k == "landed":
             return f"{who(e[1])}: {word(e[2])} lands"
         if k == "interrupted":
@@ -583,7 +587,7 @@ class UkrainianBattle(BattleText):
     hp, moves, spirit = "Здоров'я", "Рух", "Дух"
     action_used, action_free = "дію використано", "дія доступна"
     guarded = "у захисті"
-    casting = "кастує: {}"
+    casting, cast_left = "кастує: {}", "(ще ходів: {})"
     cast_ready, cast_after = "щойно готове (L1/R1: коли)", "після: {}"
     under, nobody = "під ударом {}", "нікого"
     level = "Рівень"
@@ -654,7 +658,9 @@ class UkrainianBattle(BattleText):
             bits.append(f"квадрат {2 * a.area + 1}x{2 * a.area + 1} будь-де, і своїм теж" if a.target == "cell"
                         else f"усім у межах {a.area} від цілі, і своїм теж")
         if a.delay:
-            bits.append("спрацює на твоєму наступному ході або після супутника, удар по тобі збиває")
+            bits.append(("спрацює на твоєму наступному ході" if a.delay == 1 else
+                         f"спрацює через {int(a.delay)} твої ходи, доти тільки ходиш")
+                        + " або після супутника, удар по тобі збиває")
         if a.range > 1:
             bits.append(f"дальність {a.range}")
         if a.target == "self" and not a.group and not a.hold:
@@ -739,6 +745,8 @@ class UkrainianBattle(BattleText):
             return f"{who(e[1])} здається й виходить з бою"
         if k == "cast":
             return f"{who(e[1])} починає: {word(e[2])}" + (f", спрацює після: {who(e[4])}" if len(e) > 4 else "")
+        if k == "gathers":
+            return f"{who(e[1])} збирає: {word(e[2])}, ще ходів: {e[3]}"
         if k == "landed":
             return f"{who(e[1])}: {word(e[2])} спрацьовує"
         if k == "interrupted":

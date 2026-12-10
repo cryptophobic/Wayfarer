@@ -597,6 +597,24 @@ def test_a_wave_with_a_cooldown_rests_a_turn_after_it_lands_not_after_the_cast()
     assert ("use", "wave", 1) not in legal(b) and ("use", "bolt", 1) in legal(b)
 
 
+def test_a_long_spell_lands_turns_later_and_its_caster_only_walks_meanwhile():
+    typhoon = Ability("typhoon", damage=5, range=4, area=1, delay=3, target="cell")
+    mage = UnitSpec("mage", 3, 3, 20, (typhoon, BOLT))
+    b = new_battle([(mage, 0, (0, 0)), (DUMMY, 1, (4, 0))], rules=Rules(opportunity=False))
+    b, _ = step(b, ("use", "typhoon", (4, 0)))
+    assert b.unit(0).cast_left == 3
+    for left in (2, 1):                                      # two turns of gathering
+        b, _ = step(b, ("end",))
+        b, ev = step(b, ("end",))
+        assert ("gathers", 0, "typhoon", left) in ev and b.unit(1).hp == 9
+        kinds = {a[0] for a in legal(b)}
+        assert "move" in kinds and "use" not in kinds and "dash" not in kinds
+    b, _ = step(b, ("end",))
+    b, ev = step(b, ("end",))                                # the third turn begins: it lands
+    assert ("landed", 0, "typhoon", (4, 0)) in ev and b.unit(1).hp == 4 and not b.unit(0).casting
+    assert ("use", "bolt", 1) in legal(b)
+
+
 def test_a_broken_spell_never_landed_and_costs_no_rest():
     wave = Ability("wave", damage=2, range=4, area=1, delay=True, cooldown=1)
     mage = UnitSpec("mage", 3, 3, 20, (wave, BOLT))

@@ -90,16 +90,16 @@ def test_the_menu_offers_pairs_enemies_and_numbers_and_starts_the_battle_they_na
     m.press("right")                                         # the next enemies: two watchmen
     assert m.preset() == "eli_kael_guards"
     keys = [k for kind, k in m.rows() if kind == "number"]
-    assert keys[0] == "fire_wave.cooldown" and "watchman.hp" in keys and "wolf.hp" not in keys
-    m.at = m.rows().index(("number", "fire_wave.cooldown"))
+    assert keys[0] == "thunderstorm.cooldown" and "watchman.hp" in keys and "wolf.hp" not in keys
+    m.at = m.rows().index(("number", "thunderstorm.cooldown"))
     m.press("left")                                          # the wave's rest off
     m.at = m.rows().index(("number", "watchman.fear"))
     m.press("left")
-    assert m.sets() == "fire_wave.cooldown=0,watchman.fear=0.9"
-    assert m.command() == "python -m game.battle --stats eli_kael_guards --set fire_wave.cooldown=0,watchman.fear=0.9"
+    assert m.sets() == "thunderstorm.cooldown=0,watchman.fear=0.9"
+    assert m.command() == "python -m game.battle --stats eli_kael_guards --set thunderstorm.cooldown=0,watchman.fear=0.9"
     m.press("cross")
     g = BattleScreen("knight_rogue_vs_troll", lang="uk", stats=m.done["stats"], sets=m.done["sets"])
-    wave = next(a for u in g.b.units for a in u.spec.abilities if a.name == "fire_wave")
+    wave = next(a for u in g.b.units for a in u.spec.abilities if a.name == "thunderstorm")
     assert wave.cooldown == 0 and all(u.spec.fear == 0.9 for u in g.b.units if u.spec.kind == "watchman")
     m.press("triangle")                                      # the numbers as they were
     assert m.sets() == ""

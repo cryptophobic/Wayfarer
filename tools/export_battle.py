@@ -11,7 +11,7 @@ One document per log, `format` "wayfarer-battle":
      "board": {"width", "height", "blocked": [{"x", "y"}], "power"},
      "units": [{"id", "side", "kind", "label", "labelEn", "hp", "shield", "levels", "fear", "move",
                 "initiative", "abilities"}],
-     "abilities": [{"name", "uk", "en", "range", "area", "damage", "delay"}],
+     "abilities": [{"name", "uk", "en", "range", "area", "damage", "delay", "delay_turns"}],
      "start": STATE,
      "steps": [{"action": {"kind", "dir", "ability", "target", "x", "y", "ally"},
                 "actor", "events": [EVENT], "state": STATE}],
@@ -19,7 +19,7 @@ One document per log, `format` "wayfarer-battle":
 
     STATE = {"round", "active", "mp", "winner", "queue", "next",
              "units": [{"id", "alive", "x", "y", "fx", "fy", "hp", "spirit", "shield", "stance", "level",
-                        "trick", "focus", "casting", "cx", "cy", "held", "guarded", "winded"}]}
+                        "trick", "focus", "casting", "cx", "cy", "cast_left", "held", "guarded", "winded"}]}
     Turn order: `queue` is who still acts this round, the active unit first (a unit that waited,
     Rhen's trick, stands at its end); `next` is the next round's order as it stands now (core's
     own ordering: Initiative, a rally, a sermon); deaths and new rallies or sermons may change it
@@ -84,6 +84,7 @@ def state(b, all_ids):
                       "shield": 0, "stance": u.stance or "", "level": u.level, "trick": u.trick,
                       "focus": -1 if u.focus is None else u.focus,
                       "casting": u.casting[0] if u.casting else "", "cx": cast[0], "cy": cast[1],
+                      "cast_left": u.cast_left,
                       "held": u.held, "guarded": u.guarded, "winded": False})
     active = b.active
     return {"round": b.round, "active": -1 if active is None else active.id, "mp": b.mp,
@@ -121,6 +122,8 @@ def event(e):
         d.update(unit=args[0], ability=args[1], target=args[2], amount=args[3])
     elif kind == "cooling":
         d.update(unit=args[0], ability=args[1])
+    elif kind == "gathers":
+        d.update(unit=args[0], ability=args[1], amount=args[2])
     elif kind in ("blocked", "level"):
         d.update(unit=args[0], amount=args[1])
     elif kind == "shaken":
@@ -159,7 +162,8 @@ def header(cfg, key, seed, b, source=""):
                    "abilities": [a.name for a in u.spec.abilities]} for u in b.units],
         "abilities": [{"name": n, "uk": cfg.word(n, "uk"), "en": cfg.word(n, "en"),
                        "range": cfg.abilities[n].range, "area": cfg.abilities[n].area,
-                       "damage": cfg.abilities[n].damage, "delay": cfg.abilities[n].delay} for n in used],
+                       "damage": cfg.abilities[n].damage, "delay": bool(cfg.abilities[n].delay),
+                       "delay_turns": int(cfg.abilities[n].delay)} for n in used],
         "start": state(b, ids),
         "steps": [],
     }

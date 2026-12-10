@@ -715,6 +715,8 @@ class BattleScreen:
             status += f", {t.guarded}"
         if u.casting:
             status += ", " + t.casting.format(self.word(u.casting[0]))
+            if u.cast_left > 1:
+                status += " " + t.cast_left.format(u.cast_left - 1)
             if u.cast_after is not None:
                 status += " " + t.cast_after.format(self.who(u.cast_after))
         if u.spec.stances:

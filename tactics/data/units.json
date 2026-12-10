@@ -99,10 +99,10 @@
   },
   "mage": {
     "name": {"uk": "Каел", "en": "Kael"},
-    "about": "Fragile and slow; draws on the strength of the place. The fire wave takes a turn to land and needs someone to keep the enemies off.",
+    "about": "Fragile and slow; draws on the strength of the place. His waves take one, two or three turns to land (40 / 75 / 110), and a blow on him breaks them.",
     "hp": 30,
     "move": 3,
     "initiative": 8,
-    "abilities": ["fire_wave", "lightning"]
+    "abilities": ["thunderstorm", "storm", "typhoon", "lightning"]
   }
 }

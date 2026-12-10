@@ -20,7 +20,10 @@ corner) and one action: an ability or a dash (the move again). Abilities are dat
 - area R: every unit within R (Chebyshev) of the target's cell is struck, allies and the user
   too; delay: the ability is only cast now, on the cell where the target stands, and lands at the
   start of the user's next turn (who steps out of the area by then is safe); a blow that hurts
-  the caster in between breaks the cast. The caster may instead tie it to an ally
+  the caster in between breaks the cast. `delay` N > 1 (Kael's storm 2, typhoon 3): it lands at
+  the start of the user's N-th turn from now; on the turns in between the caster may walk and
+  does nothing else, no dash either (`Unit.cast_left`, event `gathers`; one who holds a ready
+  spell for an ally may still dash). The caster may instead tie it to an ally
   (`("use", ability, target, ally)`): then it lands at the end of that ally's first turn after
   the spell is ready (the start of the caster's next turn), so never sooner and often up to a
   round later. While it holds a spell the caster uses no ability and can't let it go; if the ally
@@ -140,7 +143,8 @@ class Ability:
     fade: int = 0                        # calm: this much less for every earlier calm on the target
                                          # (never below CALM_FLOOR)
     area: int = 0                        # strikes everyone within this of the target's cell
-    delay: bool = False                  # cast now, lands at the start of the user's next turn
+    delay: int = 0                       # cast now, lands at the start of the user's N-th turn
+                                         # from now (true = 1: the next one)
     surge: float = 0.0                   # extra damage per point of the battle's power
     stance: str | None = None            # "defense" | "attack": the user takes this stance
     taunt: int = 0                       # enemies within this of the user turn to it
@@ -217,6 +221,7 @@ class Unit:
     spirit: float = 0.0                  # breaks (yields) at 0; starts at its HP (or `spec.spirit`)
     casting: tuple | None = None         # (ability name, cell): lands at its next turn
     cast_after: int | None = None        # ... or at the end of this ally's turn, once ready
+    cast_left: int = 0                   # its turns still to begin before the spell is ready
     cast_ready: bool = False             # the caster's next turn has begun: a tied spell is ready
     stance: str | None = None            # "defense" | "attack" | None (units with stances)
     level: int = 0                       # the blow level in the attack stance, 1..spec.levels
@@ -360,7 +365,11 @@ def _start_turn(b, events=None):
     u = b.active
     b = _set(b, u.id, guarded=False, reaction=True, struck=False)
     b = replace(b, mp=full_move(u), acted=False, slip=False)
-    if u.casting and u.cast_after is not None and not u.cast_ready:
+    if u.casting and u.cast_left > 1:                    # a long spell: one more turn of gathering
+        b = _set(b, u.id, cast_left=u.cast_left - 1)
+        if events is not None:
+            events.append(("gathers", u.id, u.casting[0], u.cast_left - 1))
+    elif u.casting and u.cast_after is not None and not u.cast_ready:
         b = _set(b, u.id, cast_ready=True)               # tied to an ally: held until its turn ends
     elif u.casting:
         b = _land(b, u, [] if events is None else events)
@@ -387,7 +396,7 @@ def _land(b, u, events):
     """A delayed area ability lands at the start of its caster's turn, on the cell it was cast on."""
     name, cell = u.casting
     a = u.spec.ability(name)
-    b = _set(b, u.id, casting=None, cast_after=None, cast_ready=False, cooling=a.cooldown)
+    b = _set(b, u.id, casting=None, cast_after=None, cast_left=0, cast_ready=False, cooling=a.cooldown)
     events.append(("landed", u.id, name, cell))
     if a.cooldown:
         events.append(("cooling", u.id, name))
@@ -445,7 +454,7 @@ def aim(ability, unit):
 
 def can_use(b, user, ability, target):
     """target: a unit, or for a cell ability a cell (or a unit, meaning the cell it stands on)."""
-    if user.casting:                     # holding a spell tied to an ally
+    if user.casting:                     # gathering a spell, or holding one tied to an ally
         return False
     if user.cooling and ability.cooldown:    # resting after it landed
         return False
@@ -513,7 +522,7 @@ def legal(b):
         if cost <= b.mp and free(b, n):
             out.append(("move", d))
     if not b.acted:
-        if b.rules.dash:
+        if b.rules.dash and (not u.casting or u.cast_ready):   # gathering a spell: only walking
             out.append(("dash",))
         allies = [x.id for x in b.units if x.side == u.side and x.id != u.id]
         for a in u.spec.abilities:
@@ -605,7 +614,7 @@ def step(b, action, check=True):
                     events.append(("rallied", x.id, u.id, a.rally))
         if a.delay:
             after = action[3] if len(action) > 3 else None
-            b = _set(b, u.id, casting=(a.name, t.pos), cast_after=after, cast_ready=False)
+            b = _set(b, u.id, casting=(a.name, t.pos), cast_after=after, cast_left=int(a.delay), cast_ready=False)
             events.append(("cast", u.id, a.name, t.pos) + ((after,) if after is not None else ()))
         elif a.area:
             for x in sorted((x for x in b.units if dist(x.pos, t.pos) <= a.area), key=lambda x: x.id):
@@ -646,7 +655,7 @@ def _use_on_cell(b, u, a, action, events):
         b = _set(b, u.id, facing=facing_to(u.pos, cell))
     if a.delay:
         after = action[3] if len(action) > 3 else None
-        b = _set(b, u.id, casting=(a.name, cell), cast_after=after, cast_ready=False)
+        b = _set(b, u.id, casting=(a.name, cell), cast_after=after, cast_left=int(a.delay), cast_ready=False)
         events.append(("cast", u.id, a.name, cell) + ((after,) if after is not None else ()))
     else:
         for x in sorted((x for x in b.units if dist(x.pos, cell) <= a.area), key=lambda x: x.id):
@@ -688,7 +697,7 @@ def _hit(b, attacker_id, target, ability, events, how, factor=1.0):
             b = _set(b, target.id, heard=0)          # a weapon's blow after the repentance
             events.append(("stirred", target.id))
         if target.casting and dmg > 0:
-            b = _set(b, target.id, casting=None, cast_after=None, cast_ready=False)
+            b = _set(b, target.id, casting=None, cast_after=None, cast_left=0, cast_ready=False)
             events.append(("interrupted", target.id))
         return _shake(b, target.id, dmg + BEHIND * (ability.requires == "behind"), events)
     return _remove(b, target, "died", events)
