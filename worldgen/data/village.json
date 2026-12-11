@@ -1,0 +1,98 @@
+{
+  "_about": [
+    "The recipe of a laid-out village (worldgen/village.py, fat worlds). Tiles are about a metre.",
+    "Sizes are [along the street, away from it]. Places in a household or the smithy are spots",
+    "[along0, along1, line, away0, away1]: the tiles along0 <= a < along1 and line+away0 <= d < line+away1,",
+    "where a runs along the street (0 = the house's middle) and d away from it; line is one of",
+    "street (0), front (the house's or smithy's front), yard (the house's back, where the yard starts),",
+    "back (the end of the yard: the byre's or barn's front). The first spot that is free is taken.",
+    "look: street, back (away from it), along, against (along the street, either way).",
+    "herd: beasts loose in the yard, at a random tile of along x away (or or_shift tiles over), facing along or against.",
+    "one_in_village: only the first that goes in the whole village (a bull, the cowherd); with: placed next if it went.",
+    "A thing: kind (or weights of kinds, one drawn), chance (default 1), spots, look, and more fields",
+    "written to it as they are (use, breed...). A person: role instead of kind (Unity picks the model).",
+    "Things stand on 'prop' tiles no one walks through; never on a door path or a find-spot's cell."
+  ],
+
+  "streets": {"min_length": 9, "track_from_edge": 8, "track_beyond": 30},
+  "green": {"radius": 6, "well_from_middle": 3},
+  "households": {
+    "max": 14, "every": 2, "from_street_end": 3,
+    "barn_every": 3,
+    "setback": 3, "inn_setback": 3,
+    "house":    {"size": [6, 4], "along": -3},
+    "yard": 6,
+    "byre":     {"size": [6, 4], "along": -5},
+    "barn":     {"size": [8, 6], "along": -6},
+    "haystack": {"size": [2, 2], "along": 3, "away": 1},
+    "shed":     {"size": [3, 3], "along": 2, "chance": 0.7},
+    "garden":   {"along": [-6, 6], "deep": 8},
+    "side_lane": [3, -5],
+    "trodden_yard": [-5, 5]
+  },
+  "smithy": {"size": [6, 4], "along": -3, "street_from": 6, "street_to": 30, "every": 2},
+  "pond": {"rx": [4, 1.5], "ry": [3, 1], "from_edge": 3, "shore": 2},
+  "fields": {"clear_of": 3, "from_green": 18, "from_edge": 2, "anchors": 12},
+
+  "furnish": {
+    "inn": [
+      {"kind": "table", "use": "inn", "spots": [[1, 3, "front", -3, -2]], "look": "street"},
+      {"kind": "bench", "spots": [[1, 3, "front", -4, -3]], "look": "back"},
+      {"kind": "bench", "spots": [[1, 3, "front", -2, -1]], "look": "street"},
+      {"kind": "barrel", "spots": [[-3, -2, "front", -1, 0]], "look": "street"},
+      {"kind": "lantern", "on_wall": [1, "front", -1], "look": "street"},
+      {"role": "innkeeper", "spots": [[3, 4, "front", -3, -2], [-3, -2, "front", -3, -2]], "look": "against"}
+    ],
+    "house": [
+      {"kind": "bench", "chance": 0.45, "spots": [[1, 3, "front", -1, 0], [-3, -1, "front", -1, 0]], "look": "street"},
+      {"kind": {"apple barrel": 0.5, "barrel": 0.5}, "chance": 0.35,
+       "spots": [[2, 3, "front", -1, 0], [-3, -2, "front", -1, 0]], "look": "street"},
+      {"kind": "bucket", "chance": 0.2, "spots": [[-2, -1, "front", -1, 0], [1, 2, "front", -1, 0]], "look": "street"}
+    ],
+    "byre": [
+      {"herd": "cow", "more_chance": 0.6, "along": [-5, 4], "away": [["yard", 1], ["back", -1]], "size": [2, 1], "or_shift": -3,
+       "one_in_village": {"kind": "bull", "chance": 0.3}},
+      {"kind": "bucket", "chance": 0.6, "spots": [[1, 2, "back", -1, 0], [-5, -4, "back", -1, 0]], "look": "street"},
+      {"role": "cowherd", "one_in_village": true, "spots": [[4, 5, "yard", 0, 1], [-6, -5, "yard", 0, 1]], "look": "back",
+       "with": {"kind": "dog", "breed": {"husky": 0.5, "shiba": 0.5},
+                "spots": [[5, 6, "yard", 0, 1], [4, 5, "yard", 1, 2], [-5, -4, "yard", 0, 1]], "look": "against"}}
+    ],
+    "barn": [
+      {"kind": "wagon", "look": "along", "spots": [
+        [-5, -1, "yard", 2, 4], [1, 5, "yard", 2, 4], [-6, -2, "yard", 2, 4], [2, 6, "yard", 2, 4],
+        [-5, -1, "yard", 1, 3], [1, 5, "yard", 1, 3], [-6, -2, "yard", 1, 3], [2, 6, "yard", 1, 3],
+        [-5, -1, "yard", 3, 5], [1, 5, "yard", 3, 5], [-6, -2, "yard", 3, 5], [2, 6, "yard", 3, 5]]},
+      {"kind": {"horse": 0.7, "donkey": 0.3}, "look": "against", "spots": [
+        [1, 3, "yard", 1, 2], [1, 3, "back", -2, -1], [1, 3, "yard", 2, 3],
+        [3, 5, "yard", 1, 2], [3, 5, "back", -2, -1], [3, 5, "yard", 2, 3],
+        [-4, -2, "yard", 1, 2], [-4, -2, "back", -2, -1], [-4, -2, "yard", 2, 3],
+        [-6, -4, "yard", 1, 2], [-6, -4, "back", -2, -1], [-6, -4, "yard", 2, 3]]},
+      {"kind": "crate", "spots": [[1, 2, "back", -1, 0], [-6, -5, "back", -1, 0]], "look": "street"}
+    ],
+    "shed": [
+      {"kind": {"crate": 0.5, "carrot crate": 0.5}, "spots": [[2, 3, "back", -1, 0], [4, 5, "back", -1, 0]], "look": "street"},
+      {"kind": "barrel", "chance": 0.6, "spots": [[4, 5, "back", -1, 0], [5, 6, "back", -1, 0]], "look": "street"},
+      {"kind": {"sack": 0.5, "apple crate": 0.5}, "chance": 0.5,
+       "spots": [[5, 6, "back", -1, 0], [2, 3, "back", -2, -1]], "look": "street"}
+    ],
+    "smithy": [
+      {"kind": "cauldron", "spots": [[2, 3, "front", -1, 0]], "look": "street"},
+      {"kind": "table", "use": "smithy", "spots": [[-3, -1, "front", -1, 0]], "look": "street"},
+      {"kind": "barrel", "spots": [[-3, -2, "front", -2, -1], [2, 3, "front", -2, -1]], "look": "street"},
+      {"role": "smith", "spots": [[1, 2, "front", -1, 0], [1, 2, "front", -2, -1]], "look": "along"}
+    ],
+    "well": {
+      "_about": "Round the well (its top-left tile is 0, 0; x east, y south), in a shuffled order.",
+      "around": [[-1, -1], [2, -1], [-1, 2], [2, 2], [2, 0], [-1, 1]],
+      "things": ["bucket", "bucket", "barrel"], "facing": "s",
+      "pair": {"roles": ["woman at the well", "girl with a bucket"],
+               "at": [[-4, 1, "e"], [-4, 0, "e"], [3, 0, "e"], [0, 3, "s"], [1, -3, "n"]]}
+    },
+    "scattered": [
+      {"on": "garden", "roles": ["old woman weeding", "gardener", "gardener's wife"]},
+      {"on": "field", "roles": ["ploughman", "reaper", "reaper"]}
+    ],
+    "at_doors": {"chance": 0.35, "roles": ["grandmother", "grandfather", "housewife"],
+                 "spots": [[-3, -2, "front", -1, 0], [2, 3, "front", -1, 0], [1, 2, "front", -1, 0]], "look": "street"}
+  }
+}

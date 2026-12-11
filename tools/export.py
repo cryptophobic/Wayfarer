@@ -176,6 +176,9 @@ def export(w):
         # a laid-out village's benches, barrels, wagons, beasts and villagers: each stands on its
         # tiles (x, y, w, h; the tiles are "prop", not walkable) and looks toward `facing` (n e s w)
         "props": w.props,
+        # the buildings laid out on purpose (a fat village's, and any placed by hand): kind, tiles
+        # (x, y, w, h, the same as their material on the map) and the way the front looks
+        "buildings": w.buildings,
     }
 
     manifest = {

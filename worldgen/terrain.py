@@ -18,6 +18,7 @@ from collections import deque
 from dataclasses import dataclass
 
 from .regions import WALL
+from .places import place_by_hand
 from .village import plan_village
 
 
@@ -119,6 +120,7 @@ class TerrainBuilder:
         self.forbidden = set()   # tiles a path must never cut (tower, sealed door sides)
         self.reserved = set()    # tiles decoration must leave alone
         self.path = set()
+        self.clear = set()       # tiles left alone by hand (places.py): nothing is put there
         self.crops = {M["garden"], M["field"]}   # walkable, but a path goes round them
 
     def cell_tiles(self, c):
@@ -151,6 +153,7 @@ class TerrainBuilder:
         for ts in targets.values():
             for group in ts:
                 self.reserved.update(group)
+        place_by_hand(self, M)
         if w.fat:
             plan_village(self, w.start, M, doors)
         for r in range(len(w.regions)):
