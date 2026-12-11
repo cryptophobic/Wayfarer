@@ -989,3 +989,23 @@ def test_a_shock_to_spirit_from_a_fallen_ally_is_said_aloud():
     b = replace(b, queue=(0, 1, 2), mp=2 * GART.move)                 # the knight first, for the test
     b, ev = step(b, ("use", "sword", 1))
     assert ("died", 1) in ev and ("shaken", 2, 1, 20.0, "near") in ev    # grief: 20 by default
+
+
+# --- healing: a hurt friend in reach or the healer itself, each once a battle ---------------------
+
+def test_healing_gives_health_back_once_to_each_friend_and_never_above_the_full():
+    heal = Ability("heal", target="ally", heal=3, once=True)
+    monk = UnitSpec("monk", 9, 3, 12, (heal,))
+    friend = UnitSpec("friend", 8, 3, 10, (Ability("hit", 1),))
+    b = new_battle([(monk, 0, (0, 0)), (friend, 0, (1, 0)), (DUMMY, 1, (5, 5))], rules=Rules(opportunity=False))
+    assert not any(a[0] == "use" for a in legal(b))          # nobody is hurt
+    b = replace(b, units=tuple(replace(u, hp=u.hp - (2 if u.id == 1 else 4 if u.id == 0 else 0)) for u in b.units))
+    assert ("use", "heal", 0) in legal(b) and ("use", "heal", 1) in legal(b) and ("use", "heal", 2) not in legal(b)
+    b, ev = step(b, ("use", "heal", 1))
+    assert ("healed", 0, 1, 2) in ev and b.unit(1).hp == 8 and b.unit(1).healed   # not above the full
+    for _ in range(3):
+        b, _ = step(b, ("end",))
+    b = replace(b, units=tuple(replace(u, hp=u.hp - 1) if u.id == 1 else u for u in b.units))
+    assert ("use", "heal", 1) not in legal(b)                # the friend has had its healing
+    b, ev = step(b, ("use", "heal", 0))                      # the healer itself
+    assert ("healed", 0, 0, 3) in ev and b.unit(0).hp == 8

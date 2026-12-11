@@ -224,6 +224,18 @@
      "en": "when Eli is under blows and has nothing to say",
      "ru": "когда Эли под ударами и сказать нечего"
     }
+   },
+   "heal": {
+    "what": {
+     "uk": "повертає 20 здоров'я пораненому супутникові поруч або собі, не вище повного; кожному раз за бій",
+     "en": "gives 20 health back to a hurt friend next to him or to himself, never above the full; each of them once a battle",
+     "ru": "возвращает 20 здоровья раненому спутнику рядом или себе, не выше полного; каждому раз за бой"
+    },
+    "when": {
+     "uk": "супутник за крок до падіння; сам Елі після раунду укусів",
+     "en": "a friend is a step from falling; Eli himself after a round of bites",
+     "ru": "спутник в шаге от падения; сам Эли после раунда укусов"
+    }
    }
   }
  }

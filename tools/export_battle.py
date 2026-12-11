@@ -111,6 +111,8 @@ def event(e):
         d.update(unit=args[0], note=args[1] or "")
     elif kind in ("turned", "unmoved", "held", "calmed"):
         d.update(unit=args[0], target=args[1])
+    elif kind == "healed":
+        d.update(unit=args[0], target=args[1], amount=args[2])
     elif kind == "rallied":
         d.update(unit=args[0], target=args[1], amount=args[2])
     elif kind in ("cast", "landed"):
