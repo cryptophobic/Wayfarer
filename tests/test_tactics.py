@@ -989,3 +989,23 @@ def test_a_shock_to_spirit_from_a_fallen_ally_is_said_aloud():
     b = replace(b, queue=(0, 1, 2), mp=2 * GART.move)                 # the knight first, for the test
     b, ev = step(b, ("use", "sword", 1))
     assert ("died", 1) in ev and ("shaken", 2, 1, 20.0, "near") in ev    # grief: 20 by default
+
+
+def test_line_of_sight_a_blocked_cell_between_stops_a_shot_and_a_spell():
+    """Rules(line_of_sight): a blocked cell on the line from the shooter to the target stops a
+    bow and a spell on a cell; a line that only grazes a blocked corner, a blow next door, and a
+    board without the rule are not stopped."""
+    from tactics.core import can_use, clear_line
+    archer, wolf, mage = spec(CFG, "bowman"), spec(CFG, "wolf"), spec(CFG, "mage")
+    bow, wave = CFG.abilities["bow"], CFG.abilities["fire_wave"]
+    wall = [(2, 3)]
+    sight = Rules(line_of_sight=True)
+    b = new_battle([(archer, 0, (0, 3)), (mage, 0, (0, 5)), (wolf, 1, (4, 3))], rules=sight, blocked=wall)
+    shooter, caster, target = b.units
+    assert not can_use(b, shooter, bow, target)
+    assert can_use(replace(b, rules=Rules()), shooter, bow, target)          # without the rule
+    assert not clear_line(b, (0, 3), (4, 3)) and not clear_line(b, (0, 3), (4, 2)) and clear_line(b, (0, 3), (4, 1))
+    assert clear_line(b, (1, 2), (3, 4)) is False                           # through the middle of (2, 3)
+    assert clear_line(b, (1, 4), (2, 3)) and clear_line(b, (1, 2), (3, 2))  # its own cell; beside it
+    assert clear_line(new_battle([(archer, 0, (0, 0)), (wolf, 1, (2, 2))], blocked=[(1, 0)]), (0, 0), (2, 2))   # grazes a corner
+    assert can_use(b, caster, wave, (4, 5)) and not can_use(b, caster, wave, (4, 1))

@@ -93,22 +93,27 @@ def test_an_encounter_put_together_on_the_spot():
 
 
 def test_an_encounter_on_a_patch_of_the_map():
-    """board: the patch's size; each side on the free cells nearest its point, never on an
-    occupied one; the board itself has nothing blocked (the rules don't know the map yet)."""
+    """board: the occupied cells are blocked; everyone stands in the biggest patch of free cells
+    (a fence with a gap: both sides of it are one patch; the walled-off corner is not), each side
+    near its point; the battle is fought to the end."""
     from tools.serve import handle
-    occupied = [{"x": x, "y": 4} for x in range(14)] + [{"x": 2, "y": 2}]
+    fence = [{"x": 7, "y": y} for y in range(9) if y != 4]                 # a gap at row 4
+    pocket = [{"x": 0, "y": 1}, {"x": 1, "y": 1}, {"x": 1, "y": 0}]        # (0, 0) shut off
+    occupied = fence + pocket
     board = {"width": 14, "height": 9, "occupied": occupied,
-             "heroes": {"x": 2, "y": 2}, "enemies": {"x": 11, "y": 6}}
-    _, start = handle(None, {"cmd": "start", "seed": 1, "heroes": ["knight", "rogue"],
-                             "enemies": ["wolf", "wolf", "wolf"], "board": board})
+             "heroes": {"x": 0, "y": 0}, "enemies": {"x": 12, "y": 6}}
+    session, start = handle(None, {"cmd": "start", "seed": 1, "heroes": ["knight", "rogue"],
+                                   "enemies": ["wolf", "wolf", "wolf"], "board": board})
     doc = start["battle"]
-    assert (doc["board"]["width"], doc["board"]["height"]) == (14, 9)
-    assert not doc["board"].get("blocked")
-    units = doc["units"]
-    cells = [(u["x"], u["y"]) for u in doc["start"]["units"]]
     taken = {(c["x"], c["y"]) for c in occupied}
-    assert len(set(cells)) == 5 and not set(cells) & taken
-    heroes = cells[:2]
-    assert all(abs(x - 2) + abs(y - 2) <= 2 for x, y in heroes) and all(y < 4 for _, y in heroes)
-    assert all(y > 4 for _, y in cells[2:])
-    assert [u["kind"] for u in units] == ["knight", "rogue", "wolf", "wolf", "wolf"]
+    assert (doc["board"]["width"], doc["board"]["height"]) == (14, 9)
+    assert {(c["x"], c["y"]) for c in doc["board"]["blocked"]} == taken
+    cells = [(u["x"], u["y"]) for u in doc["start"]["units"]]
+    assert [u["kind"] for u in doc["units"]] == ["knight", "rogue", "wolf", "wolf", "wolf"]
+    assert len(set(cells)) == 5 and not set(cells) & taken and (0, 0) not in cells
+    assert all(x < 7 for x, _ in cells[:2]) and all(x > 7 for x, _ in cells[2:])
+    for _ in range(600):
+        if start["result"]["winner"] >= 0:
+            break
+        session, start = handle(session, {"cmd": "auto"})
+    assert start["result"]["winner"] >= 0
