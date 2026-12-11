@@ -191,3 +191,86 @@ def test_spots_leave_the_rest_of_the_world_as_it_was():
     from worldgen.spots import place_spots
     place_spots(w)
     assert [(s.name, s.cell, s.item) for s in w.spots] == [(s.name, s.cell, s.item) for s in a.spots]
+
+
+def test_a_fat_world_has_big_regions_a_small_tower_and_a_laid_out_village():
+    """generate(fat=True): about as many regions on four times the map; the tower, ruins and
+    swamp the usual size; the village round and big, laid out like a real one (village.py),
+    its find-spots at the things they belong to."""
+    from worldgen.graph import _depth
+    from worldgen.terrain import M
+    w = generate(3, 180, 132, fat=True)
+    usual = generate(3)
+    assert abs(len(w.regions) - len(usual.regions)) <= 10
+    for r, biome in enumerate(w.biomes):
+        if biome in ("tower", "ruins", "swamp"):
+            assert r in w.small and len(w.regions[r]) <= 420, (biome, len(w.regions[r]))
+    assert w.start not in w.small and len(w.regions[w.start]) >= 600 and _depth(w, w.start) >= 8
+    from collections import Counter
+    from worldgen.spots import AT, _cell_of
+    count = Counter(w.tiles)
+    assert count[M["house"]] >= 4 * 24 and count[M["well"]] == 4 and count[M["barn"]] > 0 and count[M["garden"]] > 0
+    for s in w.spots:
+        if s.region == w.start:
+            assert any(_cell_of(w, t) == s.cell for kind in AT[s.name] for t in w.anchors.get(kind, ())), s.name
+    # furnished: folk, beasts and things, each on its own "prop" tiles, none on a find-spot's cell
+    kinds = Counter(p["kind"] for p in w.props)
+    assert kinds["villager"] >= 6 and kinds["cow"] > 0 and kinds["wagon"] > 0
+    for p in w.props:
+        for y in range(p["y"], p["y"] + p["h"]):
+            for x in range(p["x"], p["x"] + p["w"]):
+                assert w.tiles[y * w.tw + x] == M["prop"], p
+                assert _cell_of(w, y * w.tw + x) not in {s.cell for s in w.spots}, p
+    near = {w.biomes[m] for m, _ in w.adjacency(("tree", "shortcut", "closed"))[w.start]}
+    assert {"meadow", "forest"} <= near
+    assert solve(w).solvable
+    # every building is written down with the way its front looks, over its own material
+    for b in w.buildings:
+        assert b["facing"] in "nesw", b
+        for y in range(b["y"], b["y"] + b["h"]):
+            for x in range(b["x"], b["x"] + b["w"]):
+                assert w.tiles[y * w.tw + x] == M[b["kind"]], b
+    assert sum(b["kind"] == "house" for b in w.buildings) * 24 == count[M["house"]]
+
+
+def test_things_placed_by_hand_block_and_the_village_grows_round_them(tmp_path, monkeypatch):
+    """worldgen/data/places/<seed>_<size>[_fat].json: a house, a bench and a cleared patch go
+    where they are written, block the way (the paths go round), and are exported like the
+    village's own; one over a door is refused."""
+    import json
+    import pytest
+    from worldgen import places
+    from worldgen.terrain import M
+    monkeypatch.setattr(places, "FOLDER", tmp_path)
+    w0 = generate(3, 180, 132, fat=True)
+    # a 6 x 4 patch of field and a 2 x 1 one next to it (fields are never on anything reserved)
+    def patch(ww, hh, skip=()):
+        for t, m in enumerate(w0.tiles):
+            x, y = t % w0.tw, t // w0.tw
+            tiles = [(y + dy) * w0.tw + x + dx for dy in range(hh) for dx in range(ww)]
+            if x + ww < w0.tw and all(w0.tiles[n] == M["field"] and n not in skip for n in tiles):
+                return x, y, tiles
+    hx, hy, house = patch(6, 4)
+    bx, by, bench = patch(2, 1, skip={n + d for n in house for d in (-2, -1, 0, 1, 2)})
+    folk = next(p for p in w0.props if p["kind"] == "villager")
+    doc = {"buildings": [{"kind": "house", "x": hx, "y": hy, "w": 6, "h": 4, "facing": "n"}],
+           "props": [{"kind": "bench", "x": bx, "y": by, "w": 2, "h": 1, "facing": "n"}],
+           "clear": [{"x": folk["x"] - 1, "y": folk["y"] - 1, "w": 3, "h": 3}]}
+    (tmp_path / "3_180x132_fat.json").write_text(json.dumps(doc), encoding="utf-8")
+    w = generate(3, 180, 132, fat=True)
+    assert all(w.tiles[t] == M["house"] for t in house) and all(w.tiles[t] == M["prop"] for t in bench)
+    assert {"kind": "house", "x": hx, "y": hy, "w": 6, "h": 4, "facing": "n"} in w.buildings
+    assert {"kind": "bench", "x": bx, "y": by, "w": 2, "h": 1, "facing": "n"} in w.props
+    cleared = {(folk["x"] + dx, folk["y"] + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+    assert not any((p["x"], p["y"]) in cleared for p in w.props), "something stands on the cleared patch"
+    assert solve(w).solvable
+    door = next(iter(w0.door_tiles.values()))[0]
+    doc = {"props": [{"kind": "barrel", "x": door % w0.tw, "y": door // w0.tw}]}
+    (tmp_path / "3_180x132_fat.json").write_text(json.dumps(doc), encoding="utf-8")
+    with pytest.raises(ValueError, match="covers a door"):
+        generate(3, 180, 132, fat=True)
+    # Unity puts a front on a long side only
+    doc = {"buildings": [{"kind": "house", "x": hx, "y": hy, "w": 6, "h": 4, "facing": "e"}]}
+    (tmp_path / "3_180x132_fat.json").write_text(json.dumps(doc), encoding="utf-8")
+    with pytest.raises(ValueError, match="long side"):
+        generate(3, 180, 132, fat=True)

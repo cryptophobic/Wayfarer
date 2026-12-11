@@ -7,8 +7,8 @@
 """
 import random
 
-from .biomes import assign_biomes, name_regions
-from .graph import connect, find_edges, pick_start_finish
+from .biomes import assign_biomes, assign_biomes_fat, name_regions
+from .graph import connect, find_edges, pick_start_finish, pick_start_finish_fat
 from .puzzle import PuzzleBuilder, fact_text
 from .regions import WALL, Partitioner
 from .spots import place_spots
@@ -19,15 +19,36 @@ from .world import World
 __all__ = ["generate", "solve", "World", "WALL"]
 
 
-def generate(seed, width=90, height=66):
+# A fat world's regions: four times the usual size (as many regions on a map four times as
+# big), and two of them cut again into usual-sized ones for the tower, ruins and swamp.
+FAT_LEAF = (900, 2100)
+FAT_SMALL = 2
+
+
+def generate(seed, width=90, height=66, fat=False):
+    """fat: big regions (so a world four times the area has about as many as the usual one),
+    the tower, ruins and swamp kept to the usual size, and the village left empty for its
+    layout to be made by hand (only its roads, see terrain.py), with farmland, woods and water
+    next to it. fat=False builds exactly the worlds it always did."""
     rng = random.Random(seed)
     for _ in range(20):
-        owner, regions = Partitioner(width, height, rng).run()
+        if fat:
+            part = Partitioner(width, height, rng, *FAT_LEAF, small=FAT_SMALL)
+        else:
+            part = Partitioner(width, height, rng)
+        owner, regions = part.run()
         world = World(seed, width, height, owner, regions, find_edges(owner, width, height))
+        world.fat, world.small = fat, part.small
         if len(regions) < 6 or not connect(world, rng):
             continue
-        pick_start_finish(world, rng)
-        assign_biomes(world, rng)
+        if fat:
+            if len(world.small) < 3:
+                continue
+            pick_start_finish_fat(world, rng)
+            assign_biomes_fat(world, rng)
+        else:
+            pick_start_finish(world, rng)
+            assign_biomes(world, rng)
         builder = PuzzleBuilder(world, rng)
         builder.build(n_main=rng.randint(3, 5))
         builder.place_hints(solve(world, shortcuts=False).region_round)

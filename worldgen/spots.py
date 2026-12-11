@@ -15,6 +15,13 @@ from .world import PlacedSpot
 
 DECOYS = (0, 1, 1, 2)   # empty spots per region, one of these at random
 
+# a fat world's village (village.py): where each spot belongs, by what was built there
+AT = {"shed": ("shed",), "workshop": ("shed",), "barn": ("barn",), "stable": ("barn", "byre"),
+      "chicken_coop": ("byre", "shed"), "smithy": ("smithy",), "kitchen": ("house",), "cellar": ("house",),
+      "attic": ("house",), "inn": ("inn", "house"), "well": ("well",), "garden": ("garden",),
+      "orchard": ("garden",), "scarecrow": ("field", "garden"), "market_stall": ("green",),
+      "old_cart": ("barn", "field")}
+
 
 def place_spots(w):
     rng = random.Random(f"spots {w.seed}")   # its own stream: the rest of the world stays as it was
@@ -23,11 +30,25 @@ def place_spots(w):
     used |= {_cell_of(w, w.spawn), _cell_of(w, w.goal)}
     names = {}   # region -> spot names already there (no two boats in one region)
 
+    laid = w.anchors if w.fat else {}
     for item in sorted(w.items):   # sorted: the same order every run
         region, cell = w.items[item]
         biome = w.biomes[region]
         options = (places(item, biome) if item in CATALOG else []) or spots_of(biome) or list(SPOTS.values())
         here = names.setdefault(region, set())
+        if laid and region == w.start:
+            # only what the village has, and the item goes where that is
+            built = [s for s in options if _anchor_cells(w, s.name, used)] or \
+                    [s for s in spots_of(biome) if _anchor_cells(w, s.name, used)]
+            if built:
+                fresh = [s for s in built if s.name not in here] or built
+                spot = rng.choice(sorted(fresh, key=lambda s: s.name))
+                cell = rng.choice(_anchor_cells(w, spot.name, used))
+                used.add(cell)
+                w.items[item] = (region, cell)
+                here.add(spot.name)
+                w.spots.append(PlacedSpot(spot.name, region, cell, item))
+                continue
         fresh = [s for s in options if s.name not in here] or options
         spot = rng.choice(sorted(fresh, key=lambda s: s.name))
         here.add(spot.name)
@@ -39,6 +60,18 @@ def place_spots(w):
         options = sorted((s for s in spots_of(w.biomes[region]) if s.name not in names.get(region, set())),
                          key=lambda s: s.name)
         count = rng.choice(DECOYS)
+        if laid and region == w.start:
+            # a village has more to look into: two or three of the places it has
+            for _ in range(count + 1):
+                built = [s for s in options if _anchor_cells(w, s.name, used)]
+                if not built:
+                    break
+                spot = rng.choice(built)
+                options.remove(spot)
+                cell = rng.choice(_anchor_cells(w, spot.name, used))
+                used.add(cell)
+                w.spots.append(PlacedSpot(spot.name, region, cell, ""))
+            continue
         if not options or not count:
             continue
         free = _free_cells(w, region, used)
@@ -50,6 +83,19 @@ def place_spots(w):
             used.add(cell)
             free = [c for c in free if _apart(w, c, cell)]
             w.spots.append(PlacedSpot(spot.name, region, cell, ""))
+
+
+def _anchor_cells(w, name, used):
+    """Cells where a spot of this name fits in a fat village: by a thing of its kind, all four
+    tiles walkable and reachable, away from what is placed already."""
+    tiles = [t for kind in AT.get(name, ()) for t in w.anchors.get(kind, ())]
+    if not tiles:
+        return []
+    reach = _reachable_tiles(w, w.start)
+    cells = sorted({_cell_of(w, t) for t in tiles})
+    return [c for c in cells
+            if all(_apart(w, c, u) for u in used)
+            and all(WALKABLE[w.tiles[t]] and t in reach for t in _tiles_of(w, c))]
 
 
 def _cell_of(w, tile):

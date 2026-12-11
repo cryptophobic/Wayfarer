@@ -1,0 +1,230 @@
+{
+ "gart": {
+  "role": {
+   "uk": "Передня лінія. Єдиний, хто може довго стояти під ударами, і єдиний, хто тягне ворогів на себе.",
+   "en": "The front line. The only one who can stand under blows for long, and the only one who draws enemies onto himself.",
+   "ru": "Передняя линия. Единственный, кто может долго стоять под ударами, и единственный, кто тянет врагов на себя."
+  },
+  "abilities": {
+   "sword": {
+    "what": {
+     "uk": "шкода; в атаці сильніший з кожним рівнем удару й піднімає рівень; із захисту — базовий, і Гарт лишається без стійки; ціль знову вразлива до виклику",
+     "en": "damage; in attack stronger with every blow level, and raises the level; from defense a plain blow, and Gart is left with no stance; the target is open to a challenge again",
+     "ru": "урон; в атаке сильнее с каждым уровнем удара и поднимает уровень; из защиты — обычный, и Гарт остаётся без стойки; цель снова уязвима для вызова"
+    },
+    "when": {
+     "uk": "бити поспіль, щоб розігнатись; добити",
+     "en": "strike again and again to build up; finish off",
+     "ru": "бить подряд, чтобы разогнаться; добить"
+    }
+   },
+   "block": {
+    "what": {
+     "uk": "оборона: будь-яка шкода по Гарту вдвічі менша, доки він за щитом; спалює рівень удару",
+     "en": "defense: any damage to Gart is halved while he is behind the shield; burns the blow level",
+     "ru": "оборона: любой урон по Гарту вдвое меньше, пока он за щитом; сжигает уровень удара"
+    },
+    "when": {
+     "uk": "коли на Гарта дивляться майже всі, або під хвилею мага; на початку бою, поки розгону ще нема",
+     "en": "when nearly everyone is looking at Gart, or under the mage's wave; at the start of a battle, before any build-up",
+     "ru": "когда на Гарта смотрят почти все или под волной мага; в начале боя, пока разгона ещё нет"
+    }
+   },
+   "challenge": {
+    "what": {
+     "uk": "усі вороги в межах `taunt` повертаються до Гарта; лише вразливі до виклику, і виклик знімає вразливість; рівень удару не чіпає (без стійки чи із захисту переводить в атаку на рівень 1)",
+     "en": "every enemy within `taunt` turns to Gart; only those open to a challenge, and the challenge closes them; leaves the blow level as it is (from no stance or the defense it takes the attack stance at level 1)",
+     "ru": "все враги в пределах `taunt` поворачиваются к Гарту; только уязвимые для вызова, и вызов снимает уязвимость; уровень удара не трогает (без стойки или из защиты переводит в атаку на уровень 1)"
+    },
+    "when": {
+     "uk": "прикрити товариша від ворогів, які зважають на увагу (люди, троль); вийти з-за щита, коли увага потрібна",
+     "en": "cover a friend from enemies who heed attention (people, the troll); come out from behind the shield when attention is needed",
+     "ru": "прикрыть товарища от врагов, которые следят за вниманием (люди, тролль); выйти из-за щита, когда нужно внимание"
+    }
+   }
+  }
+ },
+ "rhen": {
+  "role": {
+   "uk": "Найсильніший удар у загоні й найкрихкіше тіло (3 HP). Шкоду дає зі спини. Його задача — вдарити й не стояти під ударом у відповідь.",
+   "en": "The strongest blow in the party and the most fragile body (3 HP). His damage comes from behind. His job is to strike and not stand there for the answer.",
+   "ru": "Самый сильный удар в отряде и самое хрупкое тело (3 HP). Урон наносит со спины. Его задача — ударить и не стоять под ответным ударом."
+  },
+  "abilities": {
+   "bow": {
+    "what": {
+     "uk": "шкода з відстані до `range`",
+     "en": "damage from up to `range` away",
+     "ru": "урон с расстояния до `range`"
+    },
+    "when": {
+     "uk": "коли до спини не дістати; добити здалеку",
+     "en": "when the back is out of reach; finish off from afar",
+     "ru": "когда до спины не добраться; добить издалека"
+    }
+   },
+   "backstab": {
+    "what": {
+     "uk": "велика шкода, лише з клітинки прямо за ціллю; **раз на ворога** (`once`); ціль повертається до Рена",
+     "en": "heavy damage, only from the cell right behind the target; **once per enemy** (`once`); the target turns to Rhen",
+     "ru": "большой урон, только с клетки прямо за целью; **раз на врага** (`once`); цель поворачивается к Рену"
+    },
+    "when": {
+     "uk": "перший удар по кожному ворогу",
+     "en": "the first blow on each enemy",
+     "ru": "первый удар по каждому врагу"
+    }
+   },
+   "dagger": {
+    "what": {
+     "uk": "два швидкі удари по 10",
+     "en": "two quick blows of 10",
+     "ru": "два быстрых удара по 10"
+    },
+    "when": {
+     "uk": "ворог дивиться на Рена, а відходити не можна; повернути хитрість",
+     "en": "the enemy is looking at Rhen and he can't step away; to get a trick back",
+     "ru": "враг смотрит на Рена, а отходить нельзя; вернуть хитрость"
+    }
+   },
+   "wait": {
+    "what": {
+     "uk": "хід — у кінець раунду; лише поки нічого не зробив",
+     "en": "his turn goes to the end of the round; only before doing anything",
+     "ru": "ход — в конец раунда; только пока ничего не сделал"
+    },
+    "when": {
+     "uk": "дочекатися, поки Гарт поверне ворога (виклик), і вдарити в спину останнім",
+     "en": "wait for Gart to turn the enemy (challenge), then strike its back last",
+     "ru": "дождаться, пока Гарт развернёт врага (вызов), и ударить в спину последним"
+    }
+   },
+   "slip": {
+    "what": {
+     "uk": "ривок, і цього ходу ніхто не б'є навздогін",
+     "en": "a dash, and nobody strikes him as he leaves this turn",
+     "ru": "рывок, и в этот ход никто не бьёт вдогонку"
+    },
+    "when": {
+     "uk": "втекти після удару, вийти з оточення",
+     "en": "get away after a blow, break out of a ring of enemies",
+     "ru": "убежать после удара, выйти из окружения"
+    }
+   }
+  }
+ },
+ "kael": {
+  "role": {
+   "uk": "Простір. Каел не б'є одного, а накриває місце: квадрат 3×3, де опиниться той, хто там стоятиме, коли закляття впаде, свій чи чужий. Найкрихкіше тіло разом із Реном (3 HP), найповільніший у загоні (ініціатива 8, ходить останнім) і єдиний, чия сила залежить від місця бою.",
+   "en": "Space. Kael doesn't strike one foe, he covers a place: a 3×3 square that catches whoever stands there when the spell falls, friend or foe. The most fragile body along with Rhen (3 HP), the slowest in the party (initiative 8, moves last) and the only one whose strength depends on the place of the battle.",
+   "ru": "Пространство. Каэл бьёт не одного, а накрывает место: квадрат 3×3, где окажется тот, кто будет там стоять, когда упадёт заклинание, свой или чужой. Самое хрупкое тело вместе с Реном (3 HP), самый медленный в отряде (инициатива 8, ходит последним) и единственный, чья сила зависит от места боя."
+  },
+  "abilities": {
+   "fire_wave": {
+    "what": {
+     "uk": "каст на **будь-яку клітинку** в дальності; падає на квадрат 3×3, однаково всім, і своїм теж; росте з силою місця; удар по Каелу збиває закляття",
+     "en": "cast on **any cell** in range; falls on a 3×3 square, the same for all, friends too; grows with the strength of the place; a blow on Kael breaks the spell",
+     "ru": "каст на **любую клетку** в пределах дальности; падает на квадрат 3×3, одинаково всем, и своим тоже; растёт с силой места; удар по Каэлу сбивает заклинание"
+    },
+    "when": {
+     "uk": "зграя, що збилась докупи; пастка, куди заманює супутник",
+     "en": "a pack bunched together; a trap a companion lures them into",
+     "ru": "стая, сбившаяся в кучу; ловушка, куда заманивает спутник"
+    }
+   },
+   "lightning": {
+    "what": {
+     "uk": "швидкий постріл, як із лука; трохи росте з силою місця",
+     "en": "a quick shot, like a bow's; grows a little with the strength of the place",
+     "ru": "быстрый выстрел, как из лука; немного растёт с силой места"
+    },
+    "when": {
+     "uk": "добити; зламати дух; коли хвилю кидати нікуди",
+     "en": "finish off; break a spirit; when there is nowhere to throw the wave",
+     "ru": "добить; сломить дух; когда волну бросать некуда"
+    }
+   },
+   "thunderstorm": {
+    "what": {
+     "uk": "хвиля на 40: каст на **будь-яку клітинку** в дальності; падає на квадрат 3×3 на початку наступного ходу Каела, однаково всім, і своїм теж; удар по Каелу збиває закляття",
+     "en": "a wave of 40: cast on **any cell** in range; falls on a 3×3 square at the start of Kael's next turn, the same for all, friends too; a blow on Kael breaks the spell",
+     "ru": "волна на 40: каст на **любую клетку** в пределах дальности; падает на квадрат 3×3 в начале следующего хода Каэла, одинаково всем, и своим тоже; удар по Каэлу сбивает заклинание"
+    },
+    "when": {
+     "uk": "зграя, що збилась докупи; пастка, куди заманює супутник",
+     "en": "a pack bunched together; a trap a companion lures them into",
+     "ru": "стая, сбившаяся в кучу; ловушка, куда заманивает спутник"
+    }
+   },
+   "storm": {
+    "what": {
+     "uk": "хвиля на 75: падає через два ходи Каела; на ході між кастом і падінням він лише ходить, без дій і без ривка",
+     "en": "a wave of 75: falls two of Kael's turns later; on the turn between the cast and the fall he only moves, no actions and no dash",
+     "ru": "волна на 75: падает через два хода Каэла; на ходу между кастом и падением он только ходит, без действий и без рывка"
+    },
+    "when": {
+     "uk": "коли є хід у запасі: вороги ще далеко або їх хтось тримає",
+     "en": "when there is a turn to spare: the foes are still far off or someone is holding them",
+     "ru": "когда есть ход в запасе: враги ещё далеко или их кто-то держит"
+    }
+   },
+   "typhoon": {
+    "what": {
+     "uk": "хвиля на 110: падає через три ходи Каела; на двох ходах між кастом і падінням він лише ходить",
+     "en": "a wave of 110: falls three of Kael's turns later; on the two turns between the cast and the fall he only moves",
+     "ru": "волна на 110: падает через три хода Каэла; на двух ходах между кастом и падением он только ходит"
+    },
+    "when": {
+     "uk": "коли вороги точно прийдуть у квадрат, а до Каела не дістануть",
+     "en": "when the foes are sure to come into the square and can't reach Kael",
+     "ru": "когда враги точно придут в квадрат, а до Каэла не достанут"
+    }
+   }
+  }
+ },
+ "eli": {
+  "role": {
+   "uk": "Милосердя й контроль. Елі не б'є ніколи: він зупиняє ворога словом. Дух у нас — друге здоров'я: ворог вибуває, щойно на нулі здоров'я *або* дух. Тож Елі по суті б'є, лише по іншій шкалі. А коли хтось інший (вогонь Каела) довершує ворога, якого надломив Елі, той здається, а не гине.",
+   "en": "Mercy and control. Eli never strikes: he stops an enemy with a word. Spirit is a second health here: an enemy is out as soon as its health *or* its spirit hits zero. So Eli does strike, only on another scale. And when someone else (Kael's fire) finishes an enemy Eli has broken, it gives up instead of dying.",
+   "ru": "Милосердие и контроль. Эли не бьёт никогда: он останавливает врага словом. Дух у нас — второе здоровье: враг выбывает, как только на нуле здоровье *или* дух. Так что Эли по сути бьёт, только по другой шкале. А когда кто-то другой (огонь Каэла) добивает врага, которого надломил Эли, тот сдаётся, а не гибнет."
+  },
+  "abilities": {
+   "calm": {
+    "what": {
+     "uk": "шкода духу (× страх цілі), дальність 3; лише коли Елі перед ціллю; на тому самому щоразу на 10 менше (30, 20, 10, 10)",
+     "en": "spirit damage (× the target's fear), range 3; only when Eli is in front of the target; 10 less each time on the same one (30, 20, 10, 10)",
+     "ru": "урон духу (× страх цели), дальность 3; только когда Эли перед целью; на того же каждый раз на 10 меньше (30, 20, 10, 10)"
+    },
+    "when": {
+     "uk": "ворог іде на Елі; добити дух того, кого надломила хвиля",
+     "en": "an enemy is coming at Eli; finish the spirit of one the wave has broken",
+     "ru": "враг идёт на Эли; добить дух того, кого надломила волна"
+    }
+   },
+   "sermon": {
+    "what": {
+     "uk": "вороги в радіусі, що ще не чули, сідають слухати: повертаються до Елі, пропускають хід, у наступному раунді ходять останніми; удар піднімає",
+     "en": "enemies around who haven't heard one yet sit down to listen: they turn to Eli, skip a turn, and move last the next round; a blow gets them up",
+     "ru": "враги в радиусе, которые ещё не слышали, садятся слушать: поворачиваются к Эли, пропускают ход, в следующем раунде ходят последними; удар поднимает"
+    },
+    "when": {
+     "uk": "зграя поруч, а Каел уже кастує",
+     "en": "the pack is close and Kael is already casting",
+     "ru": "стая рядом, а Каэл уже кастует"
+    }
+   },
+   "defend": {
+    "what": {
+     "uk": "пів шкоди до свого ходу",
+     "en": "half damage until his turn",
+     "ru": "пол-урона до своего хода"
+    },
+    "when": {
+     "uk": "коли Елі під ударами й нема що сказати",
+     "en": "when Eli is under blows and has nothing to say",
+     "ru": "когда Эли под ударами и сказать нечего"
+    }
+   }
+  }
+ }
+}

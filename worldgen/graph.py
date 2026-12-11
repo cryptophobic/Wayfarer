@@ -64,6 +64,38 @@ def connect(world, rng, shortcut_ratio=0.15):
     return True
 
 
+def pick_start_finish_fat(world, rng):
+    """A fat world: the tower in one of the small regions, the village in a big one, the two
+    (nearly) as far apart through the tree as they can be: of those two hops short of the
+    farthest or farther, the roundest (a village needs room every way, not a long strip)."""
+    big = [r for r in range(len(world.regions)) if r not in world.small]
+    best = None
+    for s in sorted(world.small):
+        d = world.hops_from(s)
+        far = max(d[r] for r in big)
+        for r in big:
+            key = (min(d[r], far - 2), _depth(world, r), len(world.regions[r]), rng.random())
+            if best is None or key > best[0]:
+                best = (key, s, r)
+    _, world.finish, world.start = best
+    world.critical_path = [e.id for e in world.tree_path(world.start, world.finish)]
+
+
+def _depth(world, r):
+    """How far (in cells) the region's most inward cell is from its edge."""
+    w, own = world.width, world.owner
+    cells = set(world.regions[r])
+    dist = {c: 0 for c in cells
+            if any(n not in cells for n in (c - 1, c + 1, c - w, c + w))}
+    q = list(dist)
+    for c in q:
+        for n in (c - 1, c + 1, c - w, c + w):
+            if n in cells and n not in dist:
+                dist[n] = dist[c] + 1
+                q.append(n)
+    return max(dist.values(), default=0)
+
+
 def pick_start_finish(world, rng):
     """Double sweep: the two ends of (roughly) the longest walk through the tree."""
     def farthest(src):

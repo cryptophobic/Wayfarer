@@ -1,0 +1,540 @@
+"""A fat world's village (generate(fat=True)), laid out the way a real one grows.
+
+Streets run from the green (the region's hub) out to every gate, and a track to the far fields
+where no gate leads. Households line them on both sides, nearest the green first, each a strip
+of land back from the street: the house with its door to the street, a yard behind with the
+byre (or, every third, a barn with a haystack by it) and often a shed, and behind the yard the
+vegetable garden. The green with the well is in the middle, where the lanes meet; the smithy
+stands by a gate, away from the thatch; the pond lies toward the lake, or the farthest corner;
+the open land farther out becomes strips of field.
+
+The recipe (sizes, depths, chances, what stands where and who works there) is data:
+worldgen/data/village.json. This file is only how a village grows from it.
+
+Tiles are about a metre, so buildings are their real size (a house 6 x 4). Everything is laid
+before the paths to doors, items and people are carved, and nothing goes on a tile those need.
+Whatever was placed by hand (places.py) is already there and blocks: the village grows round it.
+The village has its own random stream: tuning it moves nothing else in the world.
+
+Whatever a find-spot can sit at is recorded in `world.anchors` (kind -> tiles in front of it),
+so spots.py puts a barn spot at a barn and a scarecrow in a garden or a field. Every building is
+recorded in `world.buildings` (kind, tiles, the way its front looks), every thing, beast and
+villager in `world.props`; each stands on tiles no one walks through.
+"""
+import json
+import math
+import random
+from collections import deque
+from pathlib import Path
+
+RECIPE = json.loads((Path(__file__).parent / "data" / "village.json").read_text(encoding="utf-8"))
+
+LOOKS = {"street": (0, -1), "back": (0, 1), "along": (1, 0), "against": (-1, 0)}
+# fields of a recipe's thing that say how to place it; the rest are written onto it as they are
+HOW = {"kind", "role", "chance", "spots", "look", "one_in_village", "with", "on_wall"}
+
+
+class VillagePlanner:
+    def __init__(self, tb, r, materials, recipe=RECIPE):
+        self.tb, self.w, self.r, self.M = tb, tb.w, r, materials
+        self.R = recipe
+        self.tw, self.th = tb.tw, tb.th
+        self.rng = random.Random(f"village {self.w.seed}")
+        self.taken = set()                  # tiles something stands or grows on
+        self.anchors = {}                   # kind -> tiles in front of it
+        self.edge = self._edge_distance()   # tile -> tiles to the region's edge
+        self.keep = set()                   # tiles nothing may stand on: door paths, lanes
+        self.homes = []                     # (frame, lines, out kind, shed, inn) per household
+        self.forge = None                   # the smithy's frame
+        self.well = None                    # the well's top-left tile
+        self.props = self.w.props           # what was placed by hand is there already
+        self.buildings = self.w.buildings
+        self.taken_by_props = set()
+
+    # --- helpers ---------------------------------------------------------------
+    def _edge_distance(self):
+        tw, reg, r = self.tw, self.tb.region, self.r
+        dist, q = {}, deque()
+        for t, o in enumerate(reg):
+            if o == r and any(reg[n] != r for n in (t - 1, t + 1, t - tw, t + tw)):
+                dist[t] = 0
+                q.append(t)
+        while q:
+            t = q.popleft()
+            for n in (t - 1, t + 1, t - tw, t + tw):
+                if reg[n] == r and n not in dist:
+                    dist[n] = dist[t] + 1
+                    q.append(n)
+        return dist
+
+    def free(self, t, margin=2):
+        tb = self.tb
+        return (self.edge.get(t, -1) >= margin and t not in self.taken and t not in tb.path
+                and t not in tb.reserved and t not in tb.forbidden and t not in tb.clear)
+
+    def anchor(self, kind, t):
+        self.anchors.setdefault(kind, []).append(t)
+
+    def put(self, tiles, material, block=True):
+        for t in tiles:
+            self.tb.tiles[t] = self.M[material]
+            self.taken.add(t)
+            if block:
+                self.tb.forbidden.add(t)
+
+    def building(self, kind, tiles, facing, **more):
+        """Put a building and write it down: kind, its tiles' box, the way its front looks."""
+        self.put(tiles, kind)
+        tw = self.tw
+        xs, ys = [t % tw for t in tiles], [t // tw for t in tiles]
+        self.buildings.append({"kind": kind, "x": min(xs), "y": min(ys), "w": max(xs) - min(xs) + 1,
+                               "h": max(ys) - min(ys) + 1, "facing": facing, **more})
+
+    def ring_free(self, tiles, ring=1):
+        """The tiles, and a ring round them, all free (buildings never touch)."""
+        tw = self.tw
+        want = set(tiles)
+        for t in tiles:
+            for dy in range(-ring, ring + 1):
+                for dx in range(-ring, ring + 1):
+                    want.add(t + dx + dy * tw)
+        return all(self.free(t) for t in want)
+
+    # --- the plan --------------------------------------------------------------
+    def run(self, doors):
+        streets = self._streets(doors)
+        self._green()
+        if streets:
+            self._smithy(streets[0])
+            self._households(streets)
+        self._pond()
+        self._fields()
+        self._furnish()
+        self.w.anchors = self.anchors
+
+    def _streets(self, doors):
+        """From the green out to every gate, nearest gate first; each street laid as the paths
+        are (2 wide, dirt) and returned as its tiles from the green outward."""
+        S = self.R["streets"]
+        mine = [ts for eid, ts in sorted(doors.items()) if self.r in (self.w.edges[eid].a, self.w.edges[eid].b)]
+        tw, hub = self.tw, self.w.spawn
+        far = lambda t: abs(t % tw - hub % tw) + abs(t // tw - hub // tw)  # noqa: E731
+        connected, streets = {hub}, []
+        self.tb._lay(hub, "village", self.r)
+        for gate in sorted(mine, key=lambda ts: (far(ts[0]), ts[0])):
+            route = self.tb._dijkstra(self.r, connected, set(gate))
+            route = [t for t in reversed(route) if self.tb.region[t] == self.r]
+            for t in route:
+                self.tb._lay(t, "village", self.r)
+            connected.update(route)
+            if len(route) >= S["min_length"]:
+                streets.append(route)
+        # and a track out to the far fields, where no gate leads
+        gates = [t for ts in mine for t in ts]
+        def away(t):
+            near_gate = min((abs(t % tw - g % tw) + abs(t // tw - g // tw) for g in gates), default=0)
+            return min(near_gate, far(t) * 2)
+        inner = [t for t, e in self.edge.items() if e >= S["track_from_edge"]]
+        if inner:
+            end = max(inner, key=lambda t: (away(t), t))
+            if away(end) > S["track_beyond"]:
+                route = self.tb._dijkstra(self.r, connected, {end})
+                route = [t for t in reversed(route) if self.tb.region[t] == self.r]
+                for t in route:
+                    self.tb._lay(t, "village", self.r)
+                connected.update(route)
+                streets.append(route)
+        return streets
+
+    def _green(self):
+        """Keep the middle open, and dig the well at its edge."""
+        G = self.R["green"]
+        tw, hub = self.tw, self.w.spawn
+        hx, hy = hub % tw, hub // tw
+        r2, w2 = G["radius"] ** 2, G["well_from_middle"] ** 2
+        green = [t for t in self.edge if (t % tw - hx) ** 2 + (t // tw - hy) ** 2 <= r2]
+        spots = sorted(green, key=lambda t: (abs((t % tw - hx) ** 2 + (t // tw - hy) ** 2 - w2), t))
+        for t in spots:
+            well = [t, t + 1, t + tw, t + tw + 1]
+            if self.ring_free(well):
+                self.building("well", well, "s")
+                self.well = t
+                for n in (t - 1, t + 2, t - tw, t + 2 * tw):
+                    if self.free(n, 1):
+                        self.anchor("well", n)
+                break
+        for t in green:
+            if self.free(t, 1):
+                self.anchor("green", t)
+        self.taken.update(green)
+
+    def _frame(self, street, i):
+        """At street tile i: (x, y, horizontal) by the street's direction there."""
+        tw = self.tw
+        a, b = street[max(0, i - 4)], street[min(len(street) - 1, i + 4)]
+        dx, dy = b % tw - a % tw, b // tw - a // tw
+        t = street[i]
+        return t % tw, t // tw, abs(dx) >= abs(dy)
+
+    def _rect(self, x, y, horiz, side, a0, a1, d0, d1):
+        """Tiles of the rectangle a0 <= along < a1, d0 <= away < d1 in the street's frame."""
+        tw, th = self.tw, self.th
+        out = []
+        for a in range(a0, a1):
+            for d in range(d0, d1):
+                tx, ty = (x + a, y + side * d) if horiz else (x + side * d, y + a)
+                if not (0 <= tx < tw and 0 <= ty < th):
+                    return None
+                out.append(ty * tw + tx)
+        return out
+
+    def _part(self, frame, part, d):
+        """A building of the recipe ({size, along, away}) whose line is `d` from the street."""
+        x, y, horiz, side = frame
+        (w, h), a = part["size"], part["along"]
+        d += part.get("away", 0)
+        return self._rect(x, y, horiz, side, a, a + w, d, d + h)
+
+    def _front(self, x, y, horiz, side, a, d):
+        return (y + side * d) * self.tw + x + a if horiz else (y + a) * self.tw + x + side * d
+
+    def _trodden(self, tiles):
+        """Bare earth where feet go (the door path, the yard): only over grass, never a building,
+        a garden or the street."""
+        soft = (self.M["grass"], self.M["flowers"])
+        for t in tiles or []:
+            if self.tb.tiles[t] in soft and t not in self.tb.path and t not in self.tb.forbidden:
+                self.tb.tiles[t] = self.M["dirt"]
+
+    def _door_path(self, x, y, horiz, side, a0, a1, d0, d1):
+        """A two-wide path from the street to the middle of a front (the door is there)."""
+        tiles = self._rect(x, y, horiz, side, a0, a1, d0, d1)
+        self._trodden(tiles)
+        self.keep.update(tiles or [])
+
+    def _smithy(self, street):
+        S, setback = self.R["smithy"], self.R["households"]["setback"]
+        for i in range(S["street_from"], min(len(street), S["street_to"]), S["every"]):
+            x, y, horiz = self._frame(street, i)
+            for side in (1, -1):
+                frame = (x, y, horiz, side)
+                foot = self._part(frame, S, setback)
+                if foot and self.ring_free(foot):
+                    self.building("smithy", foot, self._facing(frame, *LOOKS["street"]))
+                    middle = S["along"] + S["size"][0] // 2
+                    self.anchor("smithy", self._front(x, y, horiz, side, middle, setback - 1))
+                    self._door_path(x, y, horiz, side, middle - 1, middle + 1, 0, setback)
+                    self.forge = frame
+                    # the work yard before it, trampled bare
+                    self._trodden(self._rect(x, y, horiz, side, S["along"], S["along"] + S["size"][0], 1, setback))
+                    return
+
+    def _households(self, streets):
+        """Along every street, the nearest the green first: a village grows from its middle."""
+        H = self.R["households"]
+        rng, placed = self.rng, 0
+        tw, hub = self.tw, self.w.spawn
+        end = H["from_street_end"]
+        spots = [(street, i) for street in streets for i in range(end, len(street) - end, H["every"])]
+        spots.sort(key=lambda si: abs(si[0][si[1]] % tw - hub % tw) + abs(si[0][si[1]] // tw - hub // tw))
+        for street, i in spots:
+            for side in ((1, -1) if rng.random() < 0.5 else (-1, 1)):
+                if placed >= H["max"]:
+                    return
+                # the first, nearest the green, is the inn: set back, a table out front
+                if self._household(street, i, side, barn=placed % H["barn_every"] == 1, inn=placed == 0):
+                    placed += 1
+
+    def _household(self, street, i, side, barn, inn=False):
+        H = self.R["households"]
+        x, y, horiz = self._frame(street, i)
+        frame = (x, y, horiz, side)
+        R = self._rect
+        d = H["setback"] + (H["inn_setback"] if inn else 0)
+        house = self._part(frame, H["house"], d)
+        yard0 = d + H["house"]["size"][1]
+        d_yard = yard0 + H["yard"]
+        out_kind = "barn" if barn else "byre"
+        out = self._part(frame, H[out_kind], d_yard)
+        hay = self._part(frame, H["haystack"], d_yard) if barn else None
+        shed = None
+        if not barn and self.rng.random() < H["shed"]["chance"]:
+            shed = self._part(frame, H["shed"], d_yard)
+        back = d_yard + H[out_kind]["size"][1] + 1
+        g0, g1 = H["garden"]["along"]
+        garden = R(x, y, horiz, side, g0, g1, back, back + H["garden"]["deep"])
+        parts = [p for p in (house, out, hay, shed) if p is not None]
+        if any(p is None for p in (house, out)) or not all(self.ring_free(p) for p in parts):
+            return False
+        # all four buildings apart from each other as well as from the rest
+        if len({t for p in parts for t in p}) != sum(len(p) for p in parts):
+            return False
+        street_look = self._facing(frame, *LOOKS["street"])
+        middle = lambda part: H[part]["along"] + H[part]["size"][0] // 2  # noqa: E731
+        self.building("house", house, street_look, **({"use": "inn"} if inn else {}))
+        self.anchor("inn" if inn else "house", self._front(x, y, horiz, side, middle("house"), d - 1))
+        lines = {"street": 0, "front": d, "yard": yard0, "back": d_yard}
+        self.homes.append((frame, lines, out_kind, shed is not None, inn))
+        self.building(out_kind, out, street_look)
+        self.anchor(out_kind, self._front(x, y, horiz, side, middle(out_kind), d_yard - 1))
+        if hay:
+            self.building("haystack", hay, street_look)
+        if shed:
+            self.building("shed", shed, street_look)
+            self.anchor("shed", self._front(x, y, horiz, side, middle("shed"), d_yard - 1))
+        # the yard between house and outbuildings stays open ground, but no one else's
+        yard = R(x, y, horiz, side, g0, g1, yard0, d_yard) or []
+        self.taken.update(yard)
+        # paths: street to the door in the middle of the front, and down the house's side into
+        # the yard, which is trodden bare before the byre or barn doors
+        m = middle("house")
+        self._door_path(x, y, horiz, side, m - 1, m + 1, 0, d)
+        lane = H["side_lane"][0] if self.rng.random() < 0.5 else H["side_lane"][1]
+        self._trodden(R(x, y, horiz, side, lane, lane + 2, 0, d_yard))
+        self.keep.update(R(x, y, horiz, side, lane, lane + 2, 0, d_yard) or [])
+        t0, t1 = H["trodden_yard"]
+        self._trodden(R(x, y, horiz, side, t0, t1, yard0, d_yard))
+        if garden and all(self.free(t, 1) for t in garden):
+            beds = [t for t in garden]
+            self.put(beds, "garden", block=False)
+            for t in beds[len(beds) // 3::len(beds) // 3 or 1]:
+                self.anchor("garden", t)
+        return True
+
+    def _pond(self):
+        """Toward the lake next door if there is one, else the corner farthest from the green."""
+        P = self.R["pond"]
+        w, tw, hub = self.w, self.tw, self.w.spawn
+        lakes = [m for m, _ in w.adjacency(("tree", "shortcut", "closed"))[self.r] if w.biomes[m] == "lake"]
+        if lakes:
+            cx, cy = w.centroid(lakes[0])
+            goal = (cx * 2, cy * 2)
+        else:
+            goal = None
+        rx = P["rx"][0] + self.rng.random() * P["rx"][1]
+        ry = P["ry"][0] + self.rng.random() * P["ry"][1]
+        mx, my = math.ceil(sum(P["rx"])), math.ceil(sum(P["ry"]))
+        s = P["shore"]
+        best = None
+        for c, e in self.edge.items():
+            if e < P["from_edge"]:
+                continue
+            x, y = c % tw, c // tw
+            pond = [(y + dy) * tw + x + dx for dy in range(-my, my + 1) for dx in range(-mx, mx + 1)
+                    if (dx / rx) ** 2 + (dy / ry) ** 2 <= 1]
+            if goal:
+                score = -math.hypot(x - goal[0], y - goal[1])
+            else:
+                score = math.hypot(x - hub % tw, y - hub // tw)
+            if best is not None and score <= best[0]:
+                continue
+            if not all(self.free(t, 1) for t in pond):
+                continue
+            # a shore all round: no wall, street or garden within `shore` tiles of the water
+            near = {t + dx + dy * tw for t in pond for dy in range(-s, s + 1) for dx in range(-s, s + 1)}
+            if any(t in self.taken or t in self.tb.path for t in near):
+                continue
+            best = (score, pond)
+        if best:
+            self.put(best[1], "water")
+            shore = {n for t in best[1] for n in (t - 1, t + 1, t - tw, t + tw)} - set(best[1])
+            for t in sorted(shore):
+                if self.free(t, 1):
+                    self.anchor("pond", t)
+            self.taken.update(shore)
+
+    def _fields(self):
+        """Strips of field on the open land well away from the houses (the common pasture
+        stays grass round the green)."""
+        F = self.R["fields"]
+        tw, hub = self.tw, self.w.spawn
+        near = set()
+        tb = self.tb
+        q = deque((t, 0) for t in self.taken | tb.path | tb.reserved | tb.forbidden | tb.clear
+                  if tb.region[t] == self.r)
+        seen = {t for t, _ in q}
+        while q:   # within `clear_of` tiles of anything
+            t, d = q.popleft()
+            near.add(t)
+            if d >= F["clear_of"]:
+                continue
+            for n in (t - 1, t + 1, t - tw, t + tw):
+                if n not in seen and tb.region[n] == self.r:
+                    seen.add(n)
+                    q.append((n, d + 1))
+        hx, hy = hub % tw, hub // tw
+        field = [t for t, e in self.edge.items()
+                 if e >= F["from_edge"] and t not in near and math.hypot(t % tw - hx, t // tw - hy) > F["from_green"]]
+        self.put(field, "field", block=False)
+        for t in field[::max(1, len(field) // F["anchors"])]:
+            self.anchor("field", t)
+
+    # --- the furnishing ---------------------------------------------------------
+    def _open(self, t):
+        tb = self.tb
+        return (tb.region[t] == self.r and self.edge.get(t, -1) >= 1 and t not in self.keep
+                and t not in tb.path and t not in tb.forbidden and t not in tb.reserved
+                and t not in tb.clear and tb.tiles[t] in self.soft)
+
+    def _facing(self, frame, da, dd):
+        """A direction in a frame (along, away from the street) as a compass letter (y grows south)."""
+        _, _, horiz, side = frame
+        dx, dy = (da, side * dd) if horiz else (side * dd, da)
+        return {(0, -1): "n", (1, 0): "e", (0, 1): "s", (-1, 0): "w"}[(dx, dy)]
+
+    def _tiles_thing(self, kind, tiles, facing, **more):
+        """Stand a thing on these tiles if they are all open; True if it went."""
+        if not tiles or not all(self._open(t) for t in tiles):
+            return False
+        tw = self.tw
+        for t in tiles:
+            self.tb.tiles[t] = self.M["prop"]
+            self.taken_by_props.add(t)
+            self.tb.forbidden.add(t)
+            self.taken.add(t)
+        xs, ys = [t % tw for t in tiles], [t // tw for t in tiles]
+        self.props.append({"kind": kind, "x": min(xs), "y": min(ys), "w": max(xs) - min(xs) + 1,
+                           "h": max(ys) - min(ys) + 1, "facing": facing, **more})
+        return True
+
+    def _spot(self, kind, frame, lines, spot, look, **more):
+        """A thing over one recipe spot [a0, a1, line, d0, d1] of a frame, looking `look` = (da, dd)."""
+        a0, a1, line, d0, d1 = spot
+        x, y, horiz, side = frame
+        base = lines[line]
+        tiles = self._rect(x, y, horiz, side, a0, a1, base + d0, base + d1)
+        return self._tiles_thing(kind, tiles, self._facing(frame, *look), **more)
+
+    def _draw(self, value):
+        """A recipe value as it is, or one of {choice: weight} drawn (weights in order, summing to 1)."""
+        if not isinstance(value, dict):
+            return value
+        r, total = self.rng.random(), 0.0
+        for choice, weight in value.items():
+            total += weight
+            if r < total:
+                return choice
+        return choice
+
+    def _item(self, item, frame, lines, done):
+        """One entry of the recipe's furnishing at a household or the smithy; True if it went."""
+        if "herd" in item:
+            return self._herd(item, frame, lines, done)
+        once = item.get("one_in_village") is True
+        key = item.get("role") or item.get("kind")
+        if once and key in done:
+            return False
+        if item.get("chance", 1) < 1 and self.rng.random() >= item["chance"]:
+            return False
+        look = LOOKS[item["look"]]
+        if "on_wall" in item:
+            # on the wall over a door: takes no tile (w, h 0), x y is the tile before it
+            a, line, d = item["on_wall"]
+            t = self._front(*frame, a, lines[line] + d)
+            self.props.append({"kind": item["kind"], "x": t % self.tw, "y": t // self.tw, "w": 0, "h": 0,
+                               "facing": self._facing(frame, *look)})
+            return True
+        if "role" in item:
+            kind, more = "villager", {"role": item["role"]}
+        else:
+            kind, more = self._draw(item["kind"]), {}
+        more.update({k: self._draw(v) for k, v in item.items() if k not in HOW and not k.startswith("_")})
+        went = any(self._spot(kind, frame, lines, s, look, **more) for s in item["spots"])
+        if went and once:
+            done.add(key)
+        if went and "with" in item:
+            self._item(item["with"], frame, lines, done)
+        return went
+
+    def _herd(self, item, frame, lines, done):
+        """Beasts loose in the yard: one, or two by `more_chance`; the first may be the village's
+        one of a kind (the bull)."""
+        rng = self.rng
+        (a0, a1), ((l0, o0), (l1, o1)) = item["along"], item["away"]
+        w, h = item["size"]
+        shift = item.get("or_shift", 0)
+        one = item.get("one_in_village")
+        for _ in range(1 + (rng.random() < item.get("more_chance", 0))):
+            a = rng.randrange(a0, a1)
+            dd = rng.randrange(lines[l0] + o0, lines[l1] + o1)
+            look = LOOKS["along"] if rng.random() < 0.5 else LOOKS["against"]
+            spots = [[a, a + w, "street", dd, dd + h], [a + shift, a + shift + w, "street", dd, dd + h]]
+            if one and one["kind"] not in done and rng.random() < one["chance"]:
+                if any(self._spot(one["kind"], frame, lines, s, look) for s in spots):
+                    done.add(one["kind"])
+                continue
+            any(self._spot(item["herd"], frame, lines, s, look) for s in spots)
+
+    def _furnish(self):
+        M = self.M
+        self.soft = (M["grass"], M["flowers"], M["dirt"], M["garden"], M["field"])
+        # the cells find-spots will use (spots.py puts items on an anchor's cell): a building's few
+        # are kept clear; of the wide ones (the green, gardens, fields, the pond's shore) only those
+        # nothing came to stand on stay anchors
+        def cell(t):
+            x, y = t % self.tw // 2 * 2, t // self.tw // 2 * 2
+            return {y * self.tw + x, y * self.tw + x + 1, (y + 1) * self.tw + x, (y + 1) * self.tw + x + 1}
+        wide = ("green", "garden", "field", "pond")
+        for kind, tiles in self.anchors.items():
+            if kind not in wide:
+                for t in tiles:
+                    self.keep.update(cell(t))
+        self._furnish_all()
+        for kind in wide:
+            if kind in self.anchors:
+                self.anchors[kind] = [t for t in self.anchors[kind] if not cell(t) & self.taken_by_props]
+
+    def _furnish_all(self):
+        rng, M, F = self.rng, self.M, self.R["furnish"]
+        done = set()   # the one-in-a-village things that went already
+        for frame, lines, out, shed, inn in self.homes:
+            for group in ("inn" if inn else "house", out) + (("shed",) if shed else ()):
+                for item in F[group]:
+                    self._item(item, frame, lines, done)
+        if self.forge:
+            lines = {"street": 0, "front": self.R["households"]["setback"]}
+            for item in F["smithy"]:
+                self._item(item, self.forge, lines, done)
+        if self.well is not None:
+            W = F["well"]
+            tw, t = self.tw, self.well
+            wx, wy = t % tw, t // tw
+            ring = [(wx + dx, wy + dy) for dx, dy in W["around"]]
+            rng.shuffle(ring)
+            for kind in W["things"]:
+                for (x, y) in ring:
+                    if self._tiles_thing(kind, [y * tw + x], W["facing"]):
+                        ring.remove((x, y))
+                        break
+            # two talking a little off the well, face to face
+            step = {"e": (1, 0), "w": (-1, 0), "n": (0, -1), "s": (0, 1)}
+            back = {"e": "w", "w": "e", "n": "s", "s": "n"}
+            first, second = W["pair"]["roles"]
+            for dx, dy, look in W["pair"]["at"]:
+                x, y = wx + dx, wy + dy
+                x2, y2 = x + step[look][0], y + step[look][1]
+                if self._open(y * tw + x) and self._open(y2 * tw + x2):
+                    self._tiles_thing("villager", [y * tw + x], look, role=first)
+                    self._tiles_thing("villager", [y2 * tw + x2], back[look], role=second)
+                    break
+        # in the gardens and fields, and a few at their doors
+        for group in F["scattered"]:
+            tiles = [t for t in self.edge if self.tb.tiles[t] == M[group["on"]]]
+            rng.shuffle(tiles)
+            roles, placed = group["roles"], 0
+            for t in tiles:
+                if placed >= len(roles):
+                    break
+                if self._tiles_thing("villager", [t], rng.choice("nesw"), role=roles[placed]):
+                    placed += 1
+        D = F["at_doors"]
+        left = list(D["roles"])
+        for frame, lines, *_ in self.homes[1:]:
+            if not left or rng.random() > D["chance"]:
+                continue
+            if any(self._spot("villager", frame, lines, s, LOOKS[D["look"]], role=left[0]) for s in D["spots"]):
+                left.pop(0)
+
+
+def plan_village(tb, r, materials, doors):
+    VillagePlanner(tb, r, materials).run(doors)

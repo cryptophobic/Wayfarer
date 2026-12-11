@@ -11,6 +11,8 @@ Run everything from the repository root with the project's venv:
 .venv/bin/python tools/export.py 42                    # -> exports/world_42/{manifest,geometry,entities}.json
 .venv/bin/python tools/export.py 42 --out some/dir     # anywhere else (exports/ is git-ignored)
 .venv/bin/python tools/export.py 42 --size 180x132     # a bigger world: more regions, not bigger ones
+.venv/bin/python tools/export.py 3 --size 180x132 --fat   # bigger regions instead (tower, ruins, swamp stay small),
+                                                       # the village laid out like a real one (village.py)
 .venv/bin/python tools/view.py 42 --png x.png          # region graph, puzzles, hints (prints NPC hints)
 .venv/bin/python tools/explore.py 42 --png x.png       # the full tile map as a picture
 .venv/bin/python -m worldgen.catalog                   # the item catalog, by biome and spot

@@ -90,3 +90,25 @@ def test_an_encounter_put_together_on_the_spot():
             break
         session, start = handle(session, {"cmd": "auto"})
     assert start["result"]["winner"] >= 0
+
+
+def test_an_encounter_on_a_patch_of_the_map():
+    """board: the patch's size; each side on the free cells nearest its point, never on an
+    occupied one; the board itself has nothing blocked (the rules don't know the map yet)."""
+    from tools.serve import handle
+    occupied = [{"x": x, "y": 4} for x in range(14)] + [{"x": 2, "y": 2}]
+    board = {"width": 14, "height": 9, "occupied": occupied,
+             "heroes": {"x": 2, "y": 2}, "enemies": {"x": 11, "y": 6}}
+    _, start = handle(None, {"cmd": "start", "seed": 1, "heroes": ["knight", "rogue"],
+                             "enemies": ["wolf", "wolf", "wolf"], "board": board})
+    doc = start["battle"]
+    assert (doc["board"]["width"], doc["board"]["height"]) == (14, 9)
+    assert not doc["board"].get("blocked")
+    units = doc["units"]
+    cells = [(u["x"], u["y"]) for u in doc["start"]["units"]]
+    taken = {(c["x"], c["y"]) for c in occupied}
+    assert len(set(cells)) == 5 and not set(cells) & taken
+    heroes = cells[:2]
+    assert all(abs(x - 2) + abs(y - 2) <= 2 for x, y in heroes) and all(y < 4 for _, y in heroes)
+    assert all(y > 4 for _, y in cells[2:])
+    assert [u["kind"] for u in units] == ["knight", "rogue", "wolf", "wolf", "wolf"]

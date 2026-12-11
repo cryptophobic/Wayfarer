@@ -9,9 +9,9 @@ One document per log, `format` "wayfarer-battle":
 
     {"format", "version", "source": log file name, "scenario", "seed", "about",
      "board": {"width", "height", "blocked": [{"x", "y"}], "power"},
-     "units": [{"id", "side", "kind", "label", "labelEn", "hp", "shield", "levels", "fear", "move",
+     "units": [{"id", "side", "kind", "label", "labelEn", "labelRu", "hp", "shield", "levels", "fear", "move",
                 "initiative", "abilities"}],
-     "abilities": [{"name", "uk", "en", "range", "area", "damage", "delay", "delay_turns"}],
+     "abilities": [{"name", "uk", "en", "ru", "range", "area", "damage", "delay"}],
      "start": STATE,
      "steps": [{"action": {"kind", "dir", "ability", "target", "x", "y", "ally"},
                 "actor", "events": [EVENT], "state": STATE}],
@@ -19,7 +19,7 @@ One document per log, `format` "wayfarer-battle":
 
     STATE = {"round", "active", "mp", "winner", "queue", "next",
              "units": [{"id", "alive", "x", "y", "fx", "fy", "hp", "spirit", "shield", "stance", "level",
-                        "trick", "focus", "casting", "cx", "cy", "cast_left", "held", "guarded", "winded"}]}
+                        "trick", "focus", "casting", "cx", "cy", "held", "guarded", "winded"}]}
     Turn order: `queue` is who still acts this round, the active unit first (a unit that waited,
     Rhen's trick, stands at its end); `next` is the next round's order as it stands now (core's
     own ordering: Initiative, a rally, a sermon); deaths and new rallies or sermons may change it
@@ -84,7 +84,6 @@ def state(b, all_ids):
                       "shield": 0, "stance": u.stance or "", "level": u.level, "trick": u.trick,
                       "focus": -1 if u.focus is None else u.focus,
                       "casting": u.casting[0] if u.casting else "", "cx": cast[0], "cy": cast[1],
-                      "cast_left": u.cast_left,
                       "held": u.held, "guarded": u.guarded, "winded": False})
     active = b.active
     return {"round": b.round, "active": -1 if active is None else active.id, "mp": b.mp,
@@ -122,8 +121,6 @@ def event(e):
         d.update(unit=args[0], ability=args[1], target=args[2], amount=args[3])
     elif kind == "cooling":
         d.update(unit=args[0], ability=args[1])
-    elif kind == "gathers":
-        d.update(unit=args[0], ability=args[1], amount=args[2])
     elif kind in ("blocked", "level"):
         d.update(unit=args[0], amount=args[1])
     elif kind == "shaken":
@@ -148,22 +145,21 @@ def action(a):
 def header(cfg, key, seed, b, source=""):
     """The document up to its steps: the board, the units, their abilities, the start."""
     ids = [u.id for u in b.units]
-    uk, en = _labels(b.units, cfg, "uk"), _labels(b.units, cfg, "en")
+    uk, en, ru = _labels(b.units, cfg, "uk"), _labels(b.units, cfg, "en"), _labels(b.units, cfg, "ru")
     used = sorted({a.name for u in b.units for a in u.spec.abilities})
     return {
         "format": "wayfarer-battle", "version": VERSION, "source": source,
         "scenario": key, "seed": seed, "about": cfg.scenarios[key].get("about", ""),
         "board": {"width": b.width, "height": b.height, "power": b.power,
                   "blocked": [{"x": x, "y": y} for x, y in sorted(b.blocked)]},
-        "units": [{"id": u.id, "side": u.side, "kind": u.spec.kind, "label": uk[u.id], "labelEn": en[u.id],
+        "units": [{"id": u.id, "side": u.side, "kind": u.spec.kind, "label": uk[u.id], "labelEn": en[u.id], "labelRu": ru[u.id],
                    "hp": u.spec.hp, "shield": 0,
                    "levels": u.spec.levels if u.spec.stances else 0, "fear": u.spec.fear,
                    "move": u.spec.move, "initiative": u.spec.initiative,
                    "abilities": [a.name for a in u.spec.abilities]} for u in b.units],
-        "abilities": [{"name": n, "uk": cfg.word(n, "uk"), "en": cfg.word(n, "en"),
+        "abilities": [{"name": n, "uk": cfg.word(n, "uk"), "en": cfg.word(n, "en"), "ru": cfg.word(n, "ru"),
                        "range": cfg.abilities[n].range, "area": cfg.abilities[n].area,
-                       "damage": cfg.abilities[n].damage, "delay": bool(cfg.abilities[n].delay),
-                       "delay_turns": int(cfg.abilities[n].delay)} for n in used],
+                       "damage": cfg.abilities[n].damage, "delay": cfg.abilities[n].delay} for n in used],
         "start": state(b, ids),
         "steps": [],
     }

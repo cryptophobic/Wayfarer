@@ -11,8 +11,14 @@ EVENT, action and step), so the engine plays a live battle with the code that pl
     {"cmd": "hello"}                       -> {"format": "wayfarer-serve", "version"}
     {"cmd": "start", "scenario", "seed",   -> {"battle": the export document with the steps
      "heroes": [unit], "enemies": [unit],      (a battle put together on the spot, from units.json
-     "biome"}                                   keys, instead of a scenario: the world's encounters;
-                                                biome goes to board.biome for the scenery)
+     "biome",                                   keys, instead of a scenario: the world's encounters;
+     "board"}                                   biome goes to board.biome for the scenery)
+                                               board (optional): a patch of the world's map to fight
+                                               on, {"width", "height", "occupied": [{"x", "y"}],
+                                               "heroes": {"x", "y"}, "enemies": {"x", "y"}}: each side
+                                               stands on the free cells nearest its point. For now the
+                                               occupied cells only keep the units off them; the rules
+                                               don't know them yet (no blocked cells on the board)
                                                played so far (the enemies' turns before a hero's),
                                                "legal": [action], "result"}
     {"cmd": "act", "action": action}       -> {"steps": [step], "legal", "result"}: the hero's
@@ -59,15 +65,36 @@ def parse_action(d):
     return (kind,)
 
 
+def on_map(scenario, board):
+    """A battle on a patch of the world's map: the board's size, and each side's units on the
+    free cells nearest its point (nearest first; ties by row, then column). The occupied cells
+    only keep units off them for now: the board itself has none blocked."""
+    w, h = board["width"], board["height"]
+    occupied = {(c["x"], c["y"]) for c in board.get("occupied", [])}
+    free = [(x, y) for y in range(h) for x in range(w) if (x, y) not in occupied]
+    for side in ("heroes", "enemies"):
+        px, py = board[side]["x"], board[side]["y"]
+        near = sorted(free, key=lambda c: ((c[0] - px) ** 2 + (c[1] - py) ** 2, c[1], c[0]))
+        team = scenario[side]
+        if len(near) < len(team):
+            raise ValueError(f"board: no room for the {side}")
+        for e, cell in zip(team, near):
+            e["at"] = list(cell)
+            free.remove(cell)
+    scenario["board"] = {"width": w, "height": h, "blocked": []}
+
+
 class Session:
     """One battle: the core's state, its log, and the planner the heroes' "auto" asks."""
 
-    def __init__(self, scenario, seed=0, heroes=(), enemies=()):
+    def __init__(self, scenario, seed=0, heroes=(), enemies=(), board=None):
         self.cfg = load()
         if heroes and enemies:                       # an encounter: a scenario made for it
             scenario = "encounter: " + " + ".join(enemies)
-            self.cfg.scenarios[scenario] = {"heroes": [{"unit": h} for h in heroes],
-                                            "enemies": [{"unit": e} for e in enemies]}
+            s = {"heroes": [{"unit": h} for h in heroes], "enemies": [{"unit": e} for e in enemies]}
+            if board and board.get("width", 0) > 0:
+                on_map(s, board)
+            self.cfg.scenarios[scenario] = s
         self.key, self.seed = scenario, seed
         self.b = build(self.cfg, scenario, seed)
         self.ids = [u.id for u in self.b.units]
@@ -133,7 +160,8 @@ def handle(session, req):
     if cmd == "hello":
         return session, {"format": FORMAT, "version": VERSION}
     if cmd == "start":
-        s = Session(req.get("scenario", ""), req.get("seed", 0), req.get("heroes") or (), req.get("enemies") or ())
+        s = Session(req.get("scenario", ""), req.get("seed", 0), req.get("heroes") or (), req.get("enemies") or (),
+                    req.get("board"))
         doc = header(s.cfg, s.key, s.seed, s.b, "live")
         doc["board"]["biome"] = req.get("biome", "")
         out = s.answer(s.enemies())
