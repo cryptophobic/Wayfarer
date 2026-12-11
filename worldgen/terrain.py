@@ -18,6 +18,7 @@ from collections import deque
 from dataclasses import dataclass
 
 from .regions import WALL
+from .village import plan_village
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,10 @@ MATERIALS = [
     Material("dead tree", False), Material("bush", False), Material("rock", False),
     Material("stone wall", False), Material("rubble", False), Material("fence", False),
     Material("house", False), Material("tower", False),
+    # a fat world's village (village.py)
+    Material("garden", True), Material("field", True), Material("well", False), Material("haystack", False),
+    Material("barn", False), Material("byre", False), Material("shed", False), Material("smithy", False),
+    Material("prop", False),   # a yard's thing, beast or villager stands here (world.props says which)
 ]
 M = {m.name: i for i, m in enumerate(MATERIALS)}
 WALKABLE = [m.walkable for m in MATERIALS]
@@ -74,6 +79,8 @@ def paint(biome, n1, n2, r):
         return "grass" if n2 > 0.6 else "floor"
     if biome == "village":
         return "flowers" if n2 > 0.7 and r < 0.3 else "grass"
+    if biome == "village plot":   # a fat world's village: bare ground, to be laid out
+        return "grass"
     if biome == "tower":
         return "rubble" if n1 > 0.7 and r < 0.4 else "floor"
     return "grass"   # lake: painted separately by distance from the shore
@@ -112,6 +119,7 @@ class TerrainBuilder:
         self.forbidden = set()   # tiles a path must never cut (tower, sealed door sides)
         self.reserved = set()    # tiles decoration must leave alone
         self.path = set()
+        self.crops = {M["garden"], M["field"]}   # walkable, but a path goes round them
 
     def cell_tiles(self, c):
         x, y = c % self.w.width * 2, c // self.w.width * 2
@@ -143,6 +151,8 @@ class TerrainBuilder:
         for ts in targets.values():
             for group in ts:
                 self.reserved.update(group)
+        if w.fat:
+            plan_village(self, w.start, M, doors)
         for r in range(len(w.regions)):
             self._carve_region(r, hubs[r], targets[r])
         self._houses()
@@ -157,7 +167,8 @@ class TerrainBuilder:
         biomes = self.w.biomes
         for t, r in enumerate(self.region):
             if r != WALL:
-                self.tiles[t] = M[paint(biomes[r], n1[t], n2[t], rng.random())]
+                biome = "village plot" if biomes[r] == "village" and self.w.fat else biomes[r]
+                self.tiles[t] = M[paint(biome, n1[t], n2[t], rng.random())]
         for r, biome in enumerate(biomes):
             if biome == "lake":
                 self._lake(r, n1)
@@ -286,7 +297,7 @@ class TerrainBuilder:
                 if n not in goal and (reg[n] != r or n in forbidden):
                     continue
                 m = tiles[n]
-                step = 1.0 if WALKABLE[m] else 3.0 if m == water else 5.0
+                step = (3.0 if m in self.crops else 1.0) if WALKABLE[m] else 3.0 if m == water else 5.0
                 nd = d + step + self.n2[n]
                 if nd < dist.get(n, 1e18):
                     dist[n] = nd
@@ -306,7 +317,7 @@ class TerrainBuilder:
                 self.tiles[n] = M[water]
             elif not WALKABLE[m]:
                 self.tiles[n] = M[blocked]
-            elif land and m not in (M["door"], M["tower door"]):
+            elif land and m not in (M["door"], M["tower door"]) and m not in self.crops:
                 self.tiles[n] = M[land]
             self.path.add(n)
 
@@ -314,7 +325,7 @@ class TerrainBuilder:
         """A few 3x2 houses in each village, off the paths and away from people and doors."""
         tw = self.tw
         for r, biome in enumerate(self.w.biomes):
-            if biome != "village":
+            if biome != "village" or self.w.fat:   # a fat world's village is laid out by hand
                 continue
             spots = [self.cell_tile(c) for c in self.w.interior_cells(r)]
             self.rng.shuffle(spots)

@@ -191,3 +191,36 @@ def test_spots_leave_the_rest_of_the_world_as_it_was():
     from worldgen.spots import place_spots
     place_spots(w)
     assert [(s.name, s.cell, s.item) for s in w.spots] == [(s.name, s.cell, s.item) for s in a.spots]
+
+
+def test_a_fat_world_has_big_regions_a_small_tower_and_a_laid_out_village():
+    """generate(fat=True): about as many regions on four times the map; the tower, ruins and
+    swamp the usual size; the village round and big, laid out like a real one (village.py),
+    its find-spots at the things they belong to."""
+    from worldgen.graph import _depth
+    from worldgen.terrain import M
+    w = generate(3, 180, 132, fat=True)
+    usual = generate(3)
+    assert abs(len(w.regions) - len(usual.regions)) <= 10
+    for r, biome in enumerate(w.biomes):
+        if biome in ("tower", "ruins", "swamp"):
+            assert r in w.small and len(w.regions[r]) <= 420, (biome, len(w.regions[r]))
+    assert w.start not in w.small and len(w.regions[w.start]) >= 600 and _depth(w, w.start) >= 8
+    from collections import Counter
+    from worldgen.spots import AT, _cell_of
+    count = Counter(w.tiles)
+    assert count[M["house"]] >= 4 * 24 and count[M["well"]] == 4 and count[M["barn"]] > 0 and count[M["garden"]] > 0
+    for s in w.spots:
+        if s.region == w.start:
+            assert any(_cell_of(w, t) == s.cell for kind in AT[s.name] for t in w.anchors.get(kind, ())), s.name
+    # furnished: folk, beasts and things, each on its own "prop" tiles, none on a find-spot's cell
+    kinds = Counter(p["kind"] for p in w.props)
+    assert kinds["villager"] >= 6 and kinds["cow"] > 0 and kinds["wagon"] > 0
+    for p in w.props:
+        for y in range(p["y"], p["y"] + p["h"]):
+            for x in range(p["x"], p["x"] + p["w"]):
+                assert w.tiles[y * w.tw + x] == M["prop"], p
+                assert _cell_of(w, y * w.tw + x) not in {s.cell for s in w.spots}, p
+    near = {w.biomes[m] for m, _ in w.adjacency(("tree", "shortcut", "closed"))[w.start]}
+    assert {"meadow", "forest"} <= near
+    assert solve(w).solvable

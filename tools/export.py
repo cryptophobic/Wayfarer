@@ -173,6 +173,9 @@ def export(w):
                    "whereEn": SPOTS[s.name].where, "whereUk": SPOTS[s.name].uk_where,
                    "whereRu": RU_SPOTS[s.name][1], "region": s.region, **cell_xy(s.cell), "item": s.item}
                   for s in w.spots],
+        # a laid-out village's benches, barrels, wagons, beasts and villagers: each stands on its
+        # tiles (x, y, w, h; the tiles are "prop", not walkable) and looks toward `facing` (n e s w)
+        "props": w.props,
     }
 
     manifest = {
@@ -306,11 +309,13 @@ def main():
     ap.add_argument("--out", help="folder to write into (default exports/world_<seed>)")
     ap.add_argument("--size", default="90x66", help="the coarse grid, WIDTHxHEIGHT cells (a cell is 2x2 "
                     "tiles); 180x132 is four times the usual world: as many more regions, not bigger ones")
+    ap.add_argument("--fat", action="store_true", help="big regions instead of more of them (the tower, "
+                    "ruins and swamp stay the usual size), the village laid out with yards, fields and folk (village.py)")
     args = ap.parse_args()
     width, height = map(int, args.size.split("x"))
-    big = "" if args.size == "90x66" else f"_{args.size}"
+    big = ("" if args.size == "90x66" else f"_{args.size}") + ("_fat" if args.fat else "")
     out = Path(args.out or f"exports/world_{args.seed}{big}")
-    docs = export(generate(args.seed, width, height))
+    docs = export(generate(args.seed, width, height, fat=args.fat))
     write(docs, out)
     g, e = docs["geometry"], docs["entities"]
     print(f"{out}/: {g['tileWidth']}x{g['tileHeight']} tiles, {len(g['regions'])} regions, "

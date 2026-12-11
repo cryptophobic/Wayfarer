@@ -74,6 +74,11 @@ class World:
     goal: int = 0                                   # tower entrance tile
     spawn: int = 0                                  # where the player starts (village hub)
     spots: list = field(default_factory=list)       # PlacedSpot: where items hide (spots.py)
+    # a "fat" world (generate(fat=True)): big regions, the few in `small` of the usual size
+    fat: bool = False
+    small: set = field(default_factory=set)
+    anchors: dict = field(default_factory=dict)     # a fat village: kind -> tiles in front of it (village.py)
+    props: list = field(default_factory=list)       # a fat village's things, beasts and folk: dicts (village.py)
 
     def spot_of(self, item):
         """The spot an item is hidden in, or None."""

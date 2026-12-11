@@ -67,9 +67,15 @@ class _Frontier:
 
 
 class Partitioner:
-    def __init__(self, width, height, rng, leaf_min=180, leaf_max=420):
+    """small: how many of the finished regions to divide once more down to small_min..small_max
+    cells (a "fat" world: big regions, plus a few of the usual size for the tower, ruins and
+    swamp). Their indices end up in `self.small`. small=0 draws nothing extra from rng."""
+
+    def __init__(self, width, height, rng, leaf_min=180, leaf_max=420, small=0, small_min=180, small_max=420):
         self.w, self.h, self.rng = width, height, rng
         self.leaf_min, self.leaf_max = leaf_min, leaf_max
+        self.small_count, self.small_min, self.small_max = small, small_min, small_max
+        self.small = set()
         n = width * height
         self.owner = [0] * n
         self.nbrs = []
@@ -84,10 +90,33 @@ class Partitioner:
     def run(self):
         """Returns (owner grid with region index or WALL, list of region cell lists)."""
         cells = [i for i, o in enumerate(self.owner) if o == 0]
-        stack, leaves = [(0, cells)], []
+        leaves = self._divide([(0, cells)], self.leaf_min, self.leaf_max)
+        small = []
+        if self.small_count:
+            # a few of the big regions, cut again into usual-sized ones
+            members = {}
+            for i, o in enumerate(self.owner):
+                if o != WALL:
+                    members.setdefault(o, []).append(i)
+            picked = self.rng.sample(sorted(leaves), min(self.small_count, len(leaves)))
+            for rid in picked:
+                leaves.remove(rid)
+                small += self._divide([(rid, members[rid])], self.small_min, self.small_max)
+            leaves += small
+        index = {rid: k for k, rid in enumerate(leaves)}
+        self.small = {index[rid] for rid in small}
+        regions = [[] for _ in leaves]
+        for i, o in enumerate(self.owner):
+            if o != WALL:
+                self.owner[i] = index[o]
+                regions[index[o]].append(i)
+        return self.owner, regions
+
+    def _divide(self, stack, leaf_min, leaf_max):
+        leaves = []
         while stack:
             rid, cells = stack.pop()
-            if len(cells) <= self.rng.randint(self.leaf_min, self.leaf_max):
+            if len(cells) <= self.rng.randint(leaf_min, leaf_max):
                 leaves.append(rid)
                 continue
             parts = self._split(rid, cells)
@@ -95,13 +124,7 @@ class Partitioner:
                 leaves.append(rid)
             else:
                 stack.extend(parts)
-        index = {rid: k for k, rid in enumerate(leaves)}
-        regions = [[] for _ in leaves]
-        for i, o in enumerate(self.owner):
-            if o != WALL:
-                self.owner[i] = index[o]
-                regions[index[o]].append(i)
-        return self.owner, regions
+        return leaves
 
     # ------------------------------------------------------------------------
     def _split(self, rid, cells):
