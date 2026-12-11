@@ -1,9 +1,10 @@
-"""Everything the player reads, in English or Ukrainian.
+"""Everything the player reads, in English, Ukrainian or Russian.
 
 Code keeps English identifiers (item and obstacle names are keys in rules.py);
 this module turns them into words. Ukrainian needs grammatical cases, so nouns
 are stored with their forms:  nom (хто? що?), acc (кого? що?), gen (кого? чого?),
-loc (у кому? у чому?), plus gender for agreement ('m', 'f', 'n', 'pl').
+loc (у кому? у чому?), plus gender for agreement ('m', 'f', 'n', 'pl'). Russian does the same
+(plus acc for region names and the preposition each noun takes: в лесу, на лугу).
 
 Add a language: subclass Text and fill in the same methods.
 """
@@ -398,6 +399,331 @@ class Ukrainian(Text):
                 f"Дорога туди веде до {self.region(next_region, 'gen')}.")
 
 
+# --- Russian ---------------------------------------------------------------------------
+# An adjective is (stem, type); the type picks its endings. "hard" старый, "hard_o" золотой
+# (stressed), "velar" тихий (after г, к, х), "velar_o" глухой, "sib" рыжий / шепчущий (after
+# ж, ш, ч, щ), "poss" козий / лягушачий (with ь). Cases: nom, acc, gen, loc; acc differs from
+# nom only for the feminine (every region noun is a thing, never a living being).
+RU_ADJ_END = {
+    "hard": {"nom": ("ый", "ая", "ое", "ые"), "acc": ("ый", "ую", "ое", "ые"),
+             "gen": ("ого", "ой", "ого", "ых"), "loc": ("ом", "ой", "ом", "ых")},
+    "velar": {"nom": ("ий", "ая", "ое", "ие"), "acc": ("ий", "ую", "ое", "ие"),
+              "gen": ("ого", "ой", "ого", "их"), "loc": ("ом", "ой", "ом", "их")},
+    "sib": {"nom": ("ий", "ая", "ее", "ие"), "acc": ("ий", "ую", "ее", "ие"),
+            "gen": ("его", "ей", "его", "их"), "loc": ("ем", "ей", "ем", "их")},
+    "poss": {"nom": ("ий", "ья", "ье", "ьи"), "acc": ("ий", "ью", "ье", "ьи"),
+             "gen": ("ьего", "ьей", "ьего", "ьих"), "loc": ("ьем", "ьей", "ьем", "ьих")},
+}
+RU_GENDERS = ("m", "f", "n", "pl")
+
+
+def ru_adj(adj, case, g):
+    stem, kind = adj
+    base = kind.removesuffix("_o")
+    end = RU_ADJ_END[base][case][RU_GENDERS.index(g)]
+    if kind.endswith("_o") and g == "m" and case in ("nom", "acc"):
+        end = "ой"                                            # золотой, глухой, седой
+    return stem + end
+
+
+def RN(nom, gen, loc, g, prep="в", acc=None):
+    """A noun with its forms; prep is the one it takes for "in" (в лесу, на лугу)."""
+    return {"nom": nom, "acc": acc or nom, "gen": gen, "loc": loc, "g": g, "prep": prep}
+
+
+H, HO, V, VO, SB, P = "hard", "hard_o", "velar", "velar_o", "sib", "poss"
+# Same order as NAME_PARTS in worldgen/biomes.py (indices must line up).
+RU_NAME_PARTS = {
+    "meadow": ([("Солнечн", H), ("Ветрен", H), ("Золот", HO), ("Клеверн", H), ("Тих", V), ("Маков", H), ("Долг", V)],
+               [RN("луг", "луга", "лугу", "m", "на"), RN("поля", "полей", "полях", "pl", "в"),
+                RN("пастбище", "пастбища", "пастбище", "n", "на"),
+                RN("поляна", "поляны", "поляне", "f", "на", "поляну"), RN("выгон", "выгона", "выгоне", "m", "на")]),
+    "forest": ([("Шепчущ", SB), ("Тёмн", H), ("Стар", H), ("Мшист", H), ("Спутанн", H), ("Веков", HO), ("Совин", H)],
+               [RN("леса", "лесов", "лесах", "pl"), RN("лес", "леса", "лесу", "m"), RN("чаща", "чащи", "чаще", "f", "в", "чащу"),
+                RN("роща", "рощи", "роще", "f", "в", "рощу"), RN("дубрава", "дубравы", "дубраве", "f", "в", "дубраву")]),
+    "swamp": ([("Камышов", H), ("Туманн", H), ("Кисл", H), ("Лягушач", P), ("Сер", H)],
+              [RN("болото", "болота", "болоте", "n", "на"), RN("трясина", "трясины", "трясине", "f", "в", "трясину"),
+               RN("топь", "топи", "топи", "f"), RN("мшара", "мшары", "мшаре", "f", "на", "мшару")]),
+    "lake": ([("Стеклянн", H), ("Зеркальн", H), ("Серебрян", H), ("Тих", V), ("Холодн", H), ("Журавлин", H)],
+             [RN("озеро", "озера", "озере", "n", "на"), RN("плёс", "плёса", "плёсе", "m", "на"),
+              RN("пруд", "пруда", "пруду", "m", "на"), RN("заводь", "заводи", "заводи", "f")]),
+    "hills": ([("Ветрен", H), ("Каменн", H), ("Рыж", SB), ("Сед", HO), ("Глух", VO), ("Коз", P)],
+              [RN("холмы", "холмов", "холмах", "pl", "на"), RN("взгорье", "взгорья", "взгорье", "n", "на"),
+               RN("бугры", "бугров", "буграх", "pl", "на"), RN("скалы", "скал", "скалах", "pl"),
+               RN("высоты", "высот", "высотах", "pl", "на")]),
+    "ruins": ([("Стар", H), ("Павш", SB), ("Забыт", H), ("Разрушенн", H), ("Безмолвн", H)],
+              [RN("руины", "руин", "руинах", "pl"), RN("твердыня", "твердыни", "твердыне", "f", "в", "твердыню"),
+               RN("стены", "стен", "стенах", "pl"), RN("аббатство", "аббатства", "аббатстве", "n")]),
+    "tower": ([("Звёздн", H), ("Лунн", H), ("Затопленн", H), ("Крив", H)],
+              [RN("башня", "башни", "башне", "f", "в", "башню")]),
+    # villages: a proper name after the word "село", which is what gets declined
+    "village": (["Мельниковка", "Ясеновка", "Терновка", "Вязовка", "Дубовка"], [RN("село", "села", "селе", "n")]),
+}
+
+# item -> (nom, acc, gen)
+RU_ITEMS = {
+    "axe": ("топор", "топор", "топора"), "sword": ("меч", "меч", "меча"),
+    "torch": ("факел", "факел", "факела"), "lantern": ("фонарь", "фонарь", "фонаря"),
+    "bucket of water": ("ведро воды", "ведро воды", "ведра воды"), "bread": ("хлеб", "хлеб", "хлеба"),
+    "apple": ("яблоко", "яблоко", "яблока"), "shovel": ("лопата", "лопату", "лопаты"),
+    "rope": ("верёвка", "верёвку", "верёвки"), "flute": ("дудочка", "дудочку", "дудочки"),
+    "purse of gold": ("кошель с золотом", "кошель с золотом", "кошеля с золотом"),
+    "stick": ("палка", "палку", "палки"), "rag": ("тряпка", "тряпку", "тряпки"),
+    "bucket": ("ведро", "ведро", "ведра"), "flour": ("мука", "муку", "муки"),
+}
+
+# obstacle -> (nom, acc, gen, gender)
+RU_OBSTACLES = {
+    "fallen tree": ("поваленное дерево", "поваленное дерево", "поваленного дерева", "n"),
+    "bramble thicket": ("колючий кустарник", "колючий кустарник", "колючего кустарника", "m"),
+    "giant cobweb": ("огромная паутина", "огромную паутину", "огромной паутины", "f"),
+    "dark tunnel": ("тёмный туннель", "тёмный туннель", "тёмного туннеля", "m"),
+    "roaring bonfire": ("ревущий костёр", "ревущий костёр", "ревущего костра", "m"),
+    "hungry troll": ("голодный тролль", "голодного тролля", "голодного тролля", "m"),
+    "rockfall": ("каменный завал", "каменный завал", "каменного завала", "m"),
+    "sheer cliff": ("отвесная скала", "отвесную скалу", "отвесной скалы", "f"),
+    "sleeping giant": ("спящий великан", "спящего великана", "спящего великана", "m"),
+    "greedy guard": ("жадный стражник", "жадного стражника", "жадного стражника", "m"),
+    "locked gate": ("запертые ворота", "запертые ворота", "запертых ворот", "pl"),
+}
+
+# Present tense, so the verb agrees only in number; the obstacle is the object wherever it
+# may be plural (the gate only unlocks).
+RU_REACTIONS = {
+    "Choppable": "Вы разрубаете {acc} и откатываете брёвна в сторону.",
+    "Burnable": "Вы поджигаете {acc}, и огонь съедает всё дотла.",
+    "Cuttable": "Вы прорубаете проход сквозь {acc}.",
+    "Dark": "Свет показывает дорогу сквозь {acc}.",
+    "Douseable": "Вы заливаете {acc} водой: шипение, пар, и огня больше нет.",
+    "Hungry": "{Nom} жадно всё съедает и, довольно урча, уходит прочь.",
+    "Diggable": "Вы прокапываете проход сквозь {acc}.",
+    "Climbable": "Вы привязываете верёвку и взбираетесь на {acc}.",
+    "Sleepy": "{Nom} вздыхает под мелодию и, не просыпаясь, откатывается в сторону.",
+    "Bribable": "{Nom} прячет золото и смотрит в другую сторону.",
+    "Unlockable": "Ключ поворачивается в замке, и путь свободен.",
+}
+
+# message -> infinitive ("it can be ...")
+RU_WAYS = {"FIRE": "сжечь", "CUT": "прорубить", "CHOP": "изрубить", "LIGHT": "осветить",
+           "WATER": "залить водой", "FOOD": "накормить", "DIG": "раскопать",
+           "CLIMB": "одолеть с верёвкой", "MUSIC": "усыпить музыкой", "GOLD": "подкупить"}
+RU_STATIONS = {"water": "у любого озера или болота", "oven": "у деревенской печи"}
+
+# job -> (for a man, for a woman)
+RU_KINDS = {
+    "baker": ("пекарь", "пекарша"), "farmer": ("крестьянин", "крестьянка"), "old woman": ("старик", "старуха"),
+    "blacksmith": ("кузнец", "кузнечиха"), "shepherd": ("пастух", "пастушка"),
+    "beekeeper": ("пасечник", "пасечница"), "woodcutter": ("дровосек", "дровосечка"),
+    "hunter": ("охотник", "охотница"), "charcoal burner": ("угольщик", "угольщица"),
+    "herb witch": ("травник", "травница"), "frog catcher": ("лягушатник", "лягушатница"),
+    "fisher": ("рыбак", "рыбачка"), "ferryman": ("перевозчик", "перевозчица"),
+    "goatherd": ("козопас", "козопаска"), "hermit": ("отшельник", "отшельница"),
+    "miner": ("рудокоп", "рудокопка"), "scholar": ("учёный", "учёная"),
+    "treasure hunter": ("искатель сокровищ", "искательница сокровищ"), "ghost": ("призрак", "призрак"),
+}
+# first name -> Russian spelling (whether it is a woman: UK_NAMES)
+RU_NAMES = {
+    "Ada": "Ада", "Bram": "Брам", "Cora": "Кора", "Dunstan": "Данстан", "Edda": "Эдда", "Finn": "Финн",
+    "Greta": "Грета", "Hob": "Хоб", "Ivo": "Иво", "Jory": "Джори", "Kett": "Кетт", "Lise": "Лиза",
+    "Mott": "Мотт", "Nell": "Нелл", "Oswin": "Освин", "Pip": "Пип", "Rook": "Рук", "Sabe": "Сейба",
+    "Tamsin": "Тамсин", "Wyn": "Винн",
+}
+
+# spot -> (what it is, where: "в лодке")
+RU_SPOTS = {
+    "shed": ("сарай", "в сарае"), "barn": ("амбар", "в амбаре"), "smithy": ("кузница", "в кузнице"),
+    "kitchen": ("кухня", "на кухне"), "cellar": ("погреб", "в погребе"), "well": ("колодец", "у колодца"),
+    "inn": ("трактир", "в трактире"), "attic": ("чердак", "на чердаке"), "garden": ("огород", "в огороде"),
+    "market_stall": ("лавка", "в лавке"), "chicken_coop": ("курятник", "в курятнике"),
+    "chapel": ("часовня", "в часовне"), "stable": ("конюшня", "в конюшне"),
+    "workshop": ("плотницкая мастерская", "в плотницкой мастерской"), "orchard": ("сад", "в саду"),
+    "haystack": ("стог сена", "в стоге сена"), "apiary": ("пасека", "на пасеке"),
+    "scarecrow": ("пугало", "на пугале"), "shepherd_hut": ("пастуший шалаш", "в пастушьем шалаше"),
+    "windmill": ("мельница", "на мельнице"),
+    "shrine": ("придорожная часовенка", "у придорожной часовенки"), "field_edge": ("межа", "на меже"),
+    "old_cart": ("старая телега", "на старой телеге"), "flower_patch": ("цветы", "среди цветов"),
+    "hollow_tree": ("дупло", "в дупле"), "stump": ("старый пень", "у старого пня"),
+    "hunter_lodge": ("охотничья избушка", "в охотничьей избушке"),
+    "woodcutter_camp": ("лагерь лесорубов", "в лагере лесорубов"),
+    "charcoal_pit": ("угольная яма", "у угольной ямы"), "bird_nest": ("птичье гнездо", "в птичьем гнезде"),
+    "mushroom_ring": ("ведьмин круг", "в ведьмином круге"), "fox_den": ("лисья нора", "в лисьей норе"),
+    "old_campfire": ("старое кострище", "у старого кострища"), "berry_bushes": ("ягодник", "в ягоднике"),
+    "witch_hut": ("избушка травницы", "в избушке травницы"),
+    "sunken_cart": ("увязшая телега", "в увязшей телеге"), "tussock": ("кочка", "на кочке"),
+    "rotten_log": ("трухлявое бревно", "под трухлявым бревном"), "reed_bed": ("камыши", "в камышах"),
+    "walkway": ("мостки", "на мостках"), "boat": ("лодка", "в лодке"), "pier": ("причал", "на причале"),
+    "fisher_hut": ("рыбацкая хижина", "в рыбацкой хижине"), "shore": ("берег", "на берегу"),
+    "net_racks": ("шесты с сетями", "на шестах с сетями"), "shallows": ("отмель", "на отмели"),
+    "mine": ("рудник", "в руднике"), "cave": ("пещера", "в пещере"), "goat_pen": ("козий загон", "в козьем загоне"),
+    "hermit_cell": ("келья отшельника", "в келье отшельника"), "cairn": ("каменная горка", "под каменной горкой"),
+    "quarry": ("каменоломня", "в каменоломне"), "eagle_nest": ("орлиное гнездо", "в орлином гнезде"),
+    "spring": ("родник", "у родника"), "crypt": ("склеп", "в склепе"),
+    "collapsed_cellar": ("заваленный погреб", "в заваленном погребе"),
+    "old_library": ("старая библиотека", "в старой библиотеке"), "armory": ("оружейная", "в оружейной"),
+    "altar": ("алтарь", "на алтаре"), "dry_well": ("сухой колодец", "в сухом колодце"),
+    "rubble": ("груда обломков", "среди обломков"), "chest": ("старый сундук", "в старом сундуке"),
+}
+
+
+def in_(prep, word):
+    """"в" before a word, "во" before в / ф plus a consonant (во Вторых...); "на" as is."""
+    if prep == "в" and len(word) > 1 and word[0].lower() in "вф" and word[1].lower() not in "аеёиоуыэюя":
+        prep = "во"
+    return f"{prep} {word}"
+
+
+class Russian(Text):
+    title = "Странник"
+    controls = "Q/E предмет   C сделать   M карта   J дневник   Space говорить/действовать"
+    journal = "Дневник"
+    journal_empty = "Пока здесь пусто. Поговорите с людьми!"
+    journal_updated = "Записано в дневник (J)."
+    journal_keys = "Up/Down листать   J / Esc закрыть"
+    new_world = "(Enter: новый мир)"
+    more = "Space"
+    seed = "мир"
+
+    # --- names, declined -----------------------------------------------------------
+    def region(self, r, case="nom"):
+        biome, a, n = self.w.name_parts[r]
+        adjs, nouns = RU_NAME_PARTS[biome]
+        noun = nouns[n]
+        if biome == "village":
+            return f"{noun[case]} {adjs[a]}"                 # "в селе Дубовка"
+        return f"{ru_adj(adjs[a], case, noun['g'])} {noun[case]}"
+
+    def in_region(self, r):
+        """"на Золотом лугу", "в Тёмном лесу", "в селе Дубовка"."""
+        biome, a, n = self.w.name_parts[r]
+        return in_(RU_NAME_PARTS[biome][1][n]["prep"], self.region(r, "loc"))
+
+    def item(self, name, case=0):
+        if name.startswith("key "):
+            return ("ключ", "ключ", "ключа")[case] + " " + name[4:]      # the font has no "№"
+        return RU_ITEMS[name][case]
+
+    def obstacle(self, obstacle, case=0):
+        return RU_OBSTACLES[obstacle.name][case]
+
+    def _verb(self, obstacle, one, many):
+        return many if RU_OBSTACLES[obstacle.name][3] == "pl" else one
+
+    def npc(self, npc):
+        woman = UK_NAMES[npc.name][1]
+        return f"{RU_NAMES[npc.name]}, {RU_KINDS[npc.kind][woman]}"
+
+    # --- lines --------------------------------------------------------------------------
+    def intro(self):
+        return f"Вы выходите в путь из {self.region(self.w.start, 'gen')}. Где-то впереди — {self.region(self.w.finish)}."
+
+    def won(self):
+        return f"Вы добрались до {self.region(self.w.finish, 'gen')}! Конец."
+
+    def found(self, item):
+        return f"Вы нашли {self.item(item, 1)}!"
+
+    def found_in(self, spot, item):
+        return f"{cap(RU_SPOTS[spot.name][1])} вы находите {self.item(item, 1)}!"
+
+    def nothing_in(self, spot):
+        return f"{cap(RU_SPOTS[spot.name][1])} ничего нет."
+
+    def searched_already(self, spot):
+        return "Здесь вы уже искали."
+
+    def spot(self, spot):
+        return RU_SPOTS[spot.name][0]
+
+    def made(self, item, ingredients):
+        parts = " и ".join(self.item(i, 2) for i in ingredients)
+        return f"Вы сделали {self.item(item, 1)} из {parts}."
+
+    def need_station(self, item, station):
+        return f"Чтобы сделать {self.item(item, 1)}, нужно быть {RU_STATIONS[station]}."
+
+    def nothing_to_craft(self):
+        return "Вам не из чего что-нибудь сделать."
+
+    def reaction(self, behaviour, obstacle):
+        return RU_REACTIONS[behaviour.__name__].format(
+            Nom=cap(self.obstacle(obstacle)), acc=self.obstacle(obstacle, 1))
+
+    def no_effect(self, item, obstacle):
+        return f"{cap(self.item(item))} не помогает против {self.obstacle(obstacle, 2)}."
+
+    def nothing_to_use_on(self):
+        return "Здесь не на чем это применить."
+
+    def blocks(self, obstacle, have_items=True):
+        head = f"{cap(self.obstacle(obstacle))} {self._verb(obstacle, 'преграждает', 'преграждают')} путь."
+        if have_items:
+            return f"{head} (Space: применить выбранный предмет)"
+        return f"{head} Пока вам нечем тут помочь."
+
+    def gate_this_side(self):
+        return "Ворота, запертые на засов с этой стороны. (Space: открыть)"
+
+    def gate_other_side(self):
+        return "Ворота заперты с другой стороны."
+
+    def gate_opened(self):
+        return "Вы отодвигаете засов. Ворота открываются."
+
+    def greeting(self, npc):
+        return "Добрый день! Чем могу помочь?"
+
+    def fact(self, fact):
+        d = fact.data
+        if fact.kind == "obstacle":
+            o = self.w.edges[d["edge"]].obstacle
+            ways = [RU_WAYS[m] for m in sorted(o.handles) if m in RU_WAYS] or ["отпереть нужным ключом"]
+            it = {"f": "Её", "pl": "Их"}.get(RU_OBSTACLES[o.name][3], "Его")
+            return (f"{cap(self.obstacle(o))} {self._verb(o, 'преграждает', 'преграждают')} путь "
+                    f"из {self.region(d['near'], 'gen')} до {self.region(d['far'], 'gen')}. "
+                    f"{it} можно {' или '.join(ways)}.")
+        if fact.kind == "item":
+            spot = self.w.spot_of(d["item"])
+            if spot is not None:
+                return f"{cap(self.in_region(d['region']))} {self.item(d['item'])} лежит {RU_SPOTS[spot.name][1]}."
+            return f"Где-то {self.in_region(d['region'])} есть {self.item(d['item'])}."
+        r = self.w.crafted[d["item"]]
+        parts = " и ".join(self.item(i, 2) for i in r.ingredients)
+        where = f" {RU_STATIONS[r.station]}" if r.station else ""
+        return f"{cap(self.item(d['item']))} можно сделать из {parts}{where}."
+
+    # --- talking ---------------------------------------------------------------------------
+    COMPASS = ["на востоке", "на северо-востоке", "на севере", "на северо-западе",
+               "на западе", "на юго-западе", "на юге", "на юго-востоке"]
+
+    def topic_who(self):
+        return "Кто ты?"
+
+    def topic_way(self):
+        return "Куда мне идти?"
+
+    def topic_bye(self):
+        return "Прощай."
+
+    def topic_fact(self, fact):
+        d = fact.data
+        if fact.kind == "obstacle":
+            return f"Про {self.obstacle(self.w.edges[d['edge']].obstacle, 1)}"
+        if fact.kind == "item":
+            return f"Где найти {self.item(d['item'], 1)}?"
+        return f"Как сделать {self.item(d['item'], 1)}?"
+
+    def who(self, npc):
+        woman = UK_NAMES[npc.name][1]
+        return f"Я {RU_KINDS[npc.kind][woman]}, живу здесь, {self.in_region(npc.region)}."
+
+    def way(self, npc, compass, hops, next_region):
+        if next_region is None:
+            return f"Ты уже здесь — это {self.region(self.w.finish)}!"
+        far = "совсем недалеко" if hops <= 2 else "далеко" if hops >= 6 else "не так уж далеко"
+        return (f"{cap(self.region(self.w.finish))} — {far}, {self.COMPASS[compass]} отсюда. "
+                f"Дорога туда идёт через {self.region(next_region, 'acc')}.")
+
+
 # --- tactical battles (game/battle.py) -------------------------------------------------------
 class BattleText:
     """English. Unit and ability names come from tactics/data/*.json (`name: {uk, en}`); events
@@ -763,10 +1089,13 @@ class UkrainianBattle(BattleText):
 BATTLE_LANGUAGES = {"en": BattleText, "uk": UkrainianBattle}
 
 
-LANGUAGES = {"en": Text, "uk": Ukrainian}
+LANGUAGES = {"en": Text, "uk": Ukrainian, "ru": Russian}
 DEFAULT = "uk"
 
 # Every English word above must have a Ukrainian form (tests check the tables are complete).
 assert all(len(UK_NAME_PARTS[b][0]) == len(a) and len(UK_NAME_PARTS[b][1]) == len(n)
            for b, (a, n) in NAME_PARTS.items())
 assert set(UK_WAYS) == set(VERBS)
+assert all(len(RU_NAME_PARTS[b][0]) == len(a) and len(RU_NAME_PARTS[b][1]) == len(n)
+           for b, (a, n) in NAME_PARTS.items())
+assert set(RU_WAYS) == set(VERBS)

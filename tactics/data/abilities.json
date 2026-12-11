@@ -1,30 +1,30 @@
 {
   "sword": {
-    "name": {"uk": "меч", "en": "sword"},
+    "name": {"uk": "меч", "en": "sword", "ru": "меч"},
     "damage": 24,
     "exposes": true
   },
   "blade": {
-    "name": {"uk": "клинок", "en": "blade"},
+    "name": {"uk": "клинок", "en": "blade", "ru": "клинок"},
     "damage": 20
   },
   "club": {
-    "name": {"uk": "дубина", "en": "club"},
+    "name": {"uk": "дубина", "en": "club", "ru": "дубина"},
     "damage": 10
   },
   "bow": {
-    "name": {"uk": "лук", "en": "bow"},
+    "name": {"uk": "лук", "en": "bow", "ru": "лук"},
     "damage": 10,
     "range": 5
   },
   "dagger": {
-    "name": {"uk": "кинджал", "en": "dagger"},
+    "name": {"uk": "кинджал", "en": "dagger", "ru": "кинжал"},
     "about": "Two quick blows.",
     "damage": 10,
     "hits": 2
   },
   "backstab": {
-    "name": {"uk": "удар у спину", "en": "backstab"},
+    "name": {"uk": "удар у спину", "en": "backstab", "ru": "удар в спину"},
     "about": "Only from the cell right behind the target; knowing its weak spots, also from the rear diagonals for 3/4 damage. Once per enemy: after it the enemy watches its back. The target turns to the rogue.",
     "damage": 40,
     "requires": "behind",
@@ -33,40 +33,40 @@
     "turns": true
   },
   "challenge": {
-    "name": {"uk": "виклик", "en": "challenge"},
+    "name": {"uk": "виклик", "en": "challenge", "ru": "вызов"},
     "about": "The knight takes the attack stance (at level 1 from no stance or the defense; in attack his blow level stays as it is, and the turn loses none) and every enemy within 2 that is open to a challenge turns to him and is open no more; his sword opens them again.",
     "target": "self",
     "stance": "attack",
     "taunt": 2
   },
   "wait": {
-    "name": {"uk": "вичікувати", "en": "wait"},
+    "name": {"uk": "вичікувати", "en": "wait", "ru": "выжидать"},
     "about": "A trick: Rhen gives his place, he moves at the end of this round and in his own place again the next. Only before doing anything this turn.",
     "target": "self",
     "wait": true,
     "group": "trick"
   },
   "slip": {
-    "name": {"uk": "вислизнути", "en": "slip"},
+    "name": {"uk": "вислизнути", "en": "slip", "ru": "ускользнуть"},
     "about": "A trick: a dash (the action, as many moves again), and nobody hits Rhen as he leaves for the rest of the turn.",
     "target": "self",
     "slip": true,
     "group": "trick"
   },
   "block": {
-    "name": {"uk": "блок", "en": "block"},
+    "name": {"uk": "блок", "en": "block", "ru": "блок"},
     "about": "The defense stance: every blow on the knight is halved while he stays behind the shield. It burns his blow level; a blow from behind the shield is a plain one and leaves him with no stance.",
     "target": "self",
     "stance": "defense"
   },
   "defend": {
-    "name": {"uk": "захист", "en": "defend"},
+    "name": {"uk": "захист", "en": "defend", "ru": "защита"},
     "about": "Half damage until your next turn.",
     "target": "self",
     "guard": true
   },
   "calm": {
-    "name": {"uk": "заспокоїти", "en": "calm"},
+    "name": {"uk": "заспокоїти", "en": "calm", "ru": "успокоить"},
     "about": "No damage: the target loses 30 x its fear of spirit, 10 less for every earlier calm on it (30, 20, 10, 10...). Only on someone looking at you (you are in front of it: straight ahead or a front diagonal).",
     "range": 3,
     "requires": "seen",
@@ -74,21 +74,21 @@
     "fade": 10
   },
   "sermon": {
-    "name": {"uk": "проповідь", "en": "sermon"},
+    "name": {"uk": "проповідь", "en": "sermon", "ru": "проповедь"},
     "about": "Every enemy within 2 that hasn't heard one yet sits down to listen: it turns to the monk, sits out its next turn (no step, no blow) and goes last in the round after. A blow that hurts it gets it up. Once per enemy per battle.",
     "target": "self",
     "hold": 2
   },
   "paw": {
-    "name": {"uk": "лапа", "en": "paw"},
+    "name": {"uk": "лапа", "en": "paw", "ru": "лапа"},
     "damage": 20
   },
   "bite": {
-    "name": {"uk": "укус", "en": "bite"},
+    "name": {"uk": "укус", "en": "bite", "ru": "укус"},
     "damage": 10
   },
   "lightning": {
-    "name": {"uk": "блискавка", "en": "lightning"},
+    "name": {"uk": "блискавка", "en": "lightning", "ru": "молния"},
     "about": "A quick bolt, like an arrow; stronger where the place is strong (+5 per point of power).",
     "magic": true,
     "damage": 10,
@@ -96,7 +96,7 @@
     "surge": 5
   },
   "thunderstorm": {
-    "name": {"uk": "гроза", "en": "thunderstorm"},
+    "name": {"uk": "гроза", "en": "thunderstorm", "ru": "гроза"},
     "about": "Kael's quick wave: cast on any cell in range, lands on everyone within 1 of it (3x3), allies too, at the start of his next turn or at the end of a chosen ally's turn once ready. A blow that hurts him breaks it. After a wave lands his next turn is without waves (a bolt is fine).",
     "target": "cell",
     "magic": true,
@@ -107,7 +107,7 @@
     "cooldown": 1
   },
   "storm": {
-    "name": {"uk": "шторм", "en": "storm"},
+    "name": {"uk": "шторм", "en": "storm", "ru": "шторм"},
     "about": "The wave gathered a turn longer: lands at the start of Kael's second turn from now. On the turn in between he may walk and does nothing else, no dash either.",
     "target": "cell",
     "magic": true,
@@ -118,7 +118,7 @@
     "cooldown": 1
   },
   "typhoon": {
-    "name": {"uk": "тайфун", "en": "typhoon"},
+    "name": {"uk": "тайфун", "en": "typhoon", "ru": "тайфун"},
     "about": "The wave gathered two turns longer: lands at the start of Kael's third turn from now. On the turns in between he may walk and does nothing else, no dash either.",
     "target": "cell",
     "magic": true,
@@ -129,7 +129,7 @@
     "cooldown": 1
   },
   "fire_wave": {
-    "name": {"uk": "вогняна хвиля", "en": "fire wave"},
+    "name": {"uk": "вогняна хвиля", "en": "fire wave", "ru": "огненная волна"},
     "about": "Cast on any cell in range; lands on everyone within 1 of it (3x3), allies too, at the start of the mage's next turn or at the end of a chosen ally's turn once ready. A blow that hurts the mage breaks it. After it lands the mage's next turn is without it (a bolt is fine). +10 per point of power.",
     "target": "cell",
     "magic": true,

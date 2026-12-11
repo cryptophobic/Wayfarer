@@ -82,11 +82,11 @@ def test_rules_and_dialogue_are_enough_to_play(worlds):
 def test_manifest_lists_every_document_it_writes(tmp_path):
     docs = export(generate(42))
     write(docs, tmp_path)
-    manifest = json.loads((tmp_path / "manifest.json").read_text())
+    manifest = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
     kinds = {f["kind"] for f in manifest["files"]}
     assert kinds == set(docs) - {"manifest"}
     for f in manifest["files"]:
-        assert json.loads((tmp_path / f["path"]).read_text())["format"] == f"wayfarer-{f['kind']}"
+        assert json.loads((tmp_path / f["path"]).read_text(encoding="utf-8"))["format"] == f"wayfarer-{f['kind']}"
 
 
 def test_items_say_what_they_can_do():

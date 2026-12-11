@@ -227,7 +227,7 @@ def test_every_scenario_builds_with_words_in_both_languages():
         b = build(CFG, name, 0)
         assert b.units and b.active is not None
     for key in list(CFG.abilities) + list(CFG.units):
-        assert CFG.names[key].get("uk") and CFG.names[key].get("en"), key
+        assert CFG.names[key].get("uk") and CFG.names[key].get("en") and CFG.names[key].get("ru"), key
 
 
 def test_fixed_positions_and_overrides():

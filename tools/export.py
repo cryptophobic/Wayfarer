@@ -83,6 +83,11 @@ dialogue.json       what people and the game say, ready-made in both languages
   facts once one of that NPC's obstacle facts has been asked; then bye. Asking a fact writes it in the
   journal; asking the way and the facts names regions (wayNext and the finish, near/far/region).
 
+Russian: every field with "Uk" (or a "uk" key) has a "Ru" ("ru") twin (regions nameRu; doors obstacleRu; items, npcs nameRu; spots nameRu, whereRu; rules
+items nameRu, foundRu, usesRu; reactions and noEffect ru; locks blocksRu, blocksEmptyRu; recipes
+madeRu, needStationRu; dialogue lines ru; npcs nameRu, greetingRu, whoRu, wayRu; facts topicRu,
+textRu; spots foundRu, emptyRu).
+
 Every world is solvable by construction (worldgen/verify.py); the export changes nothing in it.
 """
 import argparse
@@ -95,7 +100,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from game.text import LANGUAGES  # noqa: E402
 from worldgen import generate, solve  # noqa: E402
 from worldgen.rules import STATIONS, send  # noqa: E402
-from game.text import UK_WAYS  # noqa: E402
+from game.text import RU_SPOTS, RU_WAYS, UK_WAYS  # noqa: E402
 from worldgen.regions import WALL  # noqa: E402
 from worldgen.catalog import SPOTS  # noqa: E402
 from worldgen.terrain import MATERIALS  # noqa: E402
@@ -107,7 +112,10 @@ EN_WAYS = {"FIRE": "burn", "CUT": "cut through", "CHOP": "chop", "LIGHT": "light
            "WATER": "put out a fire", "FOOD": "feed", "DIG": "dig", "CLIMB": "climb",
            "MUSIC": "lull to sleep", "GOLD": "bribe", "HIT": "hit"}
 UK_MORE = {"HIT": "вдарити"}
+RU_MORE = {"HIT": "ударить"}
 VERSIONS = {"manifest": 1, "geometry": 1, "entities": 1, "rules": 1, "dialogue": 1}
+# Russian came later as fields beside the Ukrainian ones ("nameRu", "ru"...): readers that don't
+# know them skip them, so the versions stay.
 
 
 def header(kind, seed):
@@ -116,7 +124,7 @@ def header(kind, seed):
 
 def export(w):
     """The world's documents: {"manifest": ..., "geometry": ..., "entities": ...}."""
-    en, uk = LANGUAGES["en"](w), LANGUAGES["uk"](w)
+    en, uk, ru = LANGUAGES["en"](w), LANGUAGES["uk"](w), LANGUAGES["ru"](w)
 
     def cell_xy(c):
         return {"x": c % w.width * CELL, "y": c // w.width * CELL}
@@ -128,7 +136,7 @@ def export(w):
     for r, cells in enumerate(w.regions):
         xs = [c % w.width * CELL + 1 for c in cells]
         ys = [c // w.width * CELL + 1 for c in cells]
-        regions.append({"id": r, "biome": w.biomes[r], "nameEn": en.region(r), "nameUk": uk.region(r),
+        regions.append({"id": r, "biome": w.biomes[r], "nameEn": en.region(r), "nameUk": uk.region(r), "nameRu": ru.region(r),
                         "cells": len(cells), "centerX": round(sum(xs) / len(xs)),
                         "centerY": round(sum(ys) / len(ys))})
     geometry = {
@@ -149,19 +157,21 @@ def export(w):
         doors.append({"id": e.id, "a": e.a, "b": e.b, "kind": e.kind, **tile_xy(top),
                       "obstacle": e.obstacle.name if e.obstacle else "",
                       "obstacleUk": uk.obstacle(e.obstacle) if e.obstacle else "",
+                      "obstacleRu": ru.obstacle(e.obstacle) if e.obstacle else "",
                       "opensFrom": -1 if e.opens_from is None else e.opens_from})
     entities = {
         **header("entities", w.seed),
         "startRegion": w.start, "finishRegion": w.finish,
         "spawn": tile_xy(w.spawn), "goal": tile_xy(w.goal),
         "doors": doors,
-        "items": [{"name": name, "nameUk": uk.item(name), "region": r, **cell_xy(c),
+        "items": [{"name": name, "nameUk": uk.item(name), "nameRu": ru.item(name), "region": r, **cell_xy(c),
                    "spot": (w.spot_of(name).name if w.spot_of(name) else "")}
                   for name, (r, c) in sorted(w.items.items())],
-        "npcs": [{"name": n.name, "nameUk": uk.npc(n), "kind": n.kind, "region": n.region, **cell_xy(n.cell)}
+        "npcs": [{"name": n.name, "nameUk": uk.npc(n), "nameRu": ru.npc(n), "kind": n.kind, "region": n.region, **cell_xy(n.cell)}
                  for n in w.npcs],
-        "spots": [{"name": s.name, "nameUk": SPOTS[s.name].uk, "whereEn": SPOTS[s.name].where,
-                   "whereUk": SPOTS[s.name].uk_where, "region": s.region, **cell_xy(s.cell), "item": s.item}
+        "spots": [{"name": s.name, "nameUk": SPOTS[s.name].uk, "nameRu": RU_SPOTS[s.name][0],
+                   "whereEn": SPOTS[s.name].where, "whereUk": SPOTS[s.name].uk_where,
+                   "whereRu": RU_SPOTS[s.name][1], "region": s.region, **cell_xy(s.cell), "item": s.item}
                   for s in w.spots],
     }
 
@@ -173,19 +183,21 @@ def export(w):
                   {"kind": "dialogue", "path": "dialogue.json"}],
     }
     return {"manifest": manifest, "geometry": geometry, "entities": entities,
-            "rules": rules(w, en, uk), "dialogue": dialogue(w, en, uk)}
+            "rules": rules(w, en, uk, ru), "dialogue": dialogue(w, en, uk, ru)}
 
 
-def rules(w, en, uk):
-    """rules.json: the rules of this world with every sentence they say, both languages."""
+def rules(w, en, uk, ru):
+    """rules.json: the rules of this world with every sentence they say, in every language."""
     names = set(w.items) | set(w.crafted)
     for r in w.crafted.values():
         names |= set(r.ingredients)
     def uses(n, table, unlock):   # a key's per-world UNLOCK_n opens a gate
         return [unlock if m.startswith("UNLOCK") else table.get(m, m.lower()) for m in sorted(w.item_types[n].emits)]
-    items = [{"name": n, "nameEn": en.item(n), "nameUk": uk.item(n), "emits": sorted(w.item_types[n].emits),
-              "foundEn": en.found(n), "foundUk": uk.found(n),
-              "usesEn": uses(n, EN_WAYS, "unlock a gate"), "usesUk": uses(n, {**UK_WAYS, **UK_MORE}, "відімкнути браму")}
+    items = [{"name": n, "nameEn": en.item(n), "nameUk": uk.item(n), "nameRu": ru.item(n),
+              "emits": sorted(w.item_types[n].emits),
+              "foundEn": en.found(n), "foundUk": uk.found(n), "foundRu": ru.found(n),
+              "usesEn": uses(n, EN_WAYS, "unlock a gate"), "usesUk": uses(n, {**UK_WAYS, **UK_MORE}, "відімкнути браму"),
+              "usesRu": uses(n, {**RU_WAYS, **RU_MORE}, "отпереть ворота")}
              for n in sorted(names)]
     locks, no_effect = [], []
     for e in w.edges:
@@ -196,18 +208,23 @@ def rules(w, en, uk):
         for b in list(o.type.behaviours) + ([None] if o.extra_handles else []):
             msgs = sorted(b.handles if b is not None else o.extra_handles)
             handler = send(o, frozenset(msgs))
-            reactions.append({"messages": msgs, "en": en.reaction(handler, o), "uk": uk.reaction(handler, o)})
+            reactions.append({"messages": msgs, "en": en.reaction(handler, o), "uk": uk.reaction(handler, o),
+                              "ru": ru.reaction(handler, o)})
         locks.append({"door": e.id, "obstacle": o.name, "handles": sorted(o.handles), "reactions": reactions,
                       "blocksEn": en.blocks(o), "blocksUk": uk.blocks(o),
-                      "blocksEmptyEn": en.blocks(o, have_items=False), "blocksEmptyUk": uk.blocks(o, have_items=False)})
+                      "blocksEmptyEn": en.blocks(o, have_items=False), "blocksEmptyUk": uk.blocks(o, have_items=False),
+                      "blocksRu": ru.blocks(o), "blocksEmptyRu": ru.blocks(o, have_items=False)})
         for n in sorted(names):
             if not w.item_types[n].emits & o.handles:
-                no_effect.append({"item": n, "door": e.id, "en": en.no_effect(n, o), "uk": uk.no_effect(n, o)})
+                no_effect.append({"item": n, "door": e.id, "en": en.no_effect(n, o), "uk": uk.no_effect(n, o),
+                                  "ru": ru.no_effect(n, o)})
     recipes = [{"item": n, "ingredients": list(r.ingredients), "station": r.station or "",
                 "stationBiomes": sorted(STATIONS[r.station]) if r.station else [],
                 "madeEn": en.made(n, r.ingredients), "madeUk": uk.made(n, r.ingredients),
                 "needStationEn": en.need_station(n, r.station) if r.station else "",
-                "needStationUk": uk.need_station(n, r.station) if r.station else ""}
+                "needStationUk": uk.need_station(n, r.station) if r.station else "",
+                "madeRu": ru.made(n, r.ingredients),
+                "needStationRu": ru.need_station(n, r.station) if r.station else ""}
                for n, r in sorted(w.crafted.items())]
     walkthrough = []
     for ev in solve(w).events:
@@ -224,10 +241,10 @@ def rules(w, en, uk):
             "recipes": recipes, "walkthrough": walkthrough}
 
 
-def dialogue(w, en, uk):
-    """dialogue.json: what the people and the game say, both languages."""
+def dialogue(w, en, uk, ru):
+    """dialogue.json: what the people and the game say, in every language."""
     from game.state import GameState
-    lines = [{"key": k, "en": f(en), "uk": f(uk)} for k, f in (
+    lines = [{"key": k, "en": f(en), "uk": f(uk), "ru": f(ru)} for k, f in (
         ("intro", lambda t: t.intro()), ("won", lambda t: t.won()),
         ("searchedAlready", lambda t: t.searched_already(None)), ("nothingToUseOn", lambda t: t.nothing_to_use_on()),
         ("gateThisSide", lambda t: t.gate_this_side()), ("gateOtherSide", lambda t: t.gate_other_side()),
@@ -244,15 +261,20 @@ def dialogue(w, en, uk):
             facts.append({"kind": f.kind, "item": d.get("item", ""), "region": d.get("region", -1),
                           "door": d.get("edge", -1), "near": d.get("near", -1), "far": d.get("far", -1),
                           "topicEn": en.topic_fact(f), "topicUk": uk.topic_fact(f),
-                          "textEn": en.fact(f), "textUk": uk.fact(f)})
+                          "textEn": en.fact(f), "textUk": uk.fact(f),
+                          "topicRu": ru.topic_fact(f), "textRu": ru.fact(f)})
         npcs.append({"npc": i, "nameEn": en.npc(n), "nameUk": uk.npc(n),
                      "greetingEn": en.greeting(n), "greetingUk": uk.greeting(n),
                      "whoEn": en.who(n), "whoUk": uk.who(n),
                      "wayEn": en.way(n, compass, hops, nxt), "wayUk": uk.way(n, compass, hops, nxt),
-                     "wayNext": -1 if nxt is None else nxt, "facts": facts})
+                     "wayNext": -1 if nxt is None else nxt,
+                     "nameRu": ru.npc(n), "greetingRu": ru.greeting(n), "whoRu": ru.who(n),
+                     "wayRu": ru.way(n, compass, hops, nxt), "facts": facts})
     spots = [{"spot": i,
               "foundEn": en.found_in(s, s.item) if s.item else "", "foundUk": uk.found_in(s, s.item) if s.item else "",
-              "emptyEn": en.nothing_in(s), "emptyUk": uk.nothing_in(s)} for i, s in enumerate(w.spots)]
+              "emptyEn": en.nothing_in(s), "emptyUk": uk.nothing_in(s),
+              "foundRu": ru.found_in(s, s.item) if s.item else "", "emptyRu": ru.nothing_in(s)}
+             for i, s in enumerate(w.spots)]
     return {**header("dialogue", w.seed), "lines": lines, "npcs": npcs, "spots": spots}
 
 
@@ -273,9 +295,9 @@ def dumps(data):
 def write(docs, out):
     """Write the documents into the folder `out`, at the paths the manifest names."""
     out.mkdir(parents=True, exist_ok=True)
-    (out / "manifest.json").write_text(dumps(docs["manifest"]))
+    (out / "manifest.json").write_text(dumps(docs["manifest"]), encoding="utf-8", newline="\n")
     for f in docs["manifest"]["files"]:
-        (out / f["path"]).write_text(dumps(docs[f["kind"]]))
+        (out / f["path"]).write_text(dumps(docs[f["kind"]]), encoding="utf-8", newline="\n")
 
 
 def main():

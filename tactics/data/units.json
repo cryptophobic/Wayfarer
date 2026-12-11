@@ -1,6 +1,6 @@
 {
   "knight": {
-    "name": {"uk": "Гарт", "en": "Gart"},
+    "name": {"uk": "Гарт", "en": "Gart", "ru": "Гарт"},
     "about": "Stances (game_system/tactics/rules/gart_stances.md): behind the shield every blow on him is halved; in attack each blow is 1 + bonus x the level strong, up to `levels`; a turn with no blow takes a level off, the block burns it.",
     "hp": 60,
     "move": 3,
@@ -11,14 +11,14 @@
     "bonus": 0.25
   },
   "rogue": {
-    "name": {"uk": "Рен", "en": "Rhen"},
+    "name": {"uk": "Рен", "en": "Rhen", "ru": "Рен"},
     "hp": 30,
     "move": 5,
     "initiative": 15,
     "abilities": ["bow", "backstab", "dagger", "wait", "slip"]
   },
   "troll": {
-    "name": {"uk": "Троль", "en": "Troll"},
+    "name": {"uk": "Троль", "en": "Troll", "ru": "Тролль"},
     "about": "Scripted: finishes off the weakest in reach, else goes for whoever it is looking at.",
     "hp": 260,
     "move": 3,
@@ -27,7 +27,7 @@
     "script": "finisher"
   },
   "monk": {
-    "name": {"uk": "Елі", "en": "Eli"},
+    "name": {"uk": "Елі", "en": "Eli", "ru": "Эли"},
     "about": "Never strikes: draws attention, calms, shields himself.",
     "hp": 50,
     "move": 3,
@@ -35,7 +35,7 @@
     "abilities": ["calm", "sermon", "defend"]
   },
   "wolf": {
-    "name": {"uk": "Вовк", "en": "Wolf"},
+    "name": {"uk": "Вовк", "en": "Wolf", "ru": "Волк"},
     "about": "The pack wolf every pair fights (RULES_HISTORY finding 29): walks up and bites rather than dashing (steady), loses heart as fast as it loses health (fear 1.0, since 2026-12-10: RULES_HISTORY §22), mourns a fallen packmate less than a man would (grief 10).",
     "hp": 50,
     "move": 4,
@@ -46,7 +46,7 @@
     "grief": 10
   },
   "brigand": {
-    "name": {"uk": "Грабіжник", "en": "Brigand"},
+    "name": {"uk": "Грабіжник", "en": "Brigand", "ru": "Грабитель"},
     "about": "Prudent: gives up when the fight turns (fear 1.5).",
     "hp": 80,
     "move": 3,
@@ -56,7 +56,7 @@
     "fear": 1.5
   },
   "bear": {
-    "name": {"uk": "Ведмідь", "en": "Bear"},
+    "name": {"uk": "Ведмідь", "en": "Bear", "ru": "Медведь"},
     "about": "A big beast: twice a wolf's body and blow, but less spirit than body (spirit 80), so it can be talked or frightened off before it is killed; it doesn't mourn the wolves (grief 0). Walks up like the pack (steady).",
     "hp": 120,
     "move": 4,
@@ -68,7 +68,7 @@
     "spirit": 80
   },
   "watchman": {
-    "name": {"uk": "Вартовий", "en": "Watchman"},
+    "name": {"uk": "Вартовий", "en": "Watchman", "ru": "Стражник"},
     "about": "A man-at-arms with a blade: goes for whoever he is looking at (a challenge turns him), gives up like a man (fear 1.0).",
     "hp": 80,
     "move": 3,
@@ -78,7 +78,7 @@
     "fear": 1.0
   },
   "cutthroat": {
-    "name": {"uk": "Головоріз", "en": "Cutthroat"},
+    "name": {"uk": "Головоріз", "en": "Cutthroat", "ru": "Головорез"},
     "about": "A robber with a knife: quick, finishes the weakest in reach, gives up like a man (fear 1.0).",
     "hp": 60,
     "move": 4,
@@ -88,7 +88,7 @@
     "fear": 1.0
   },
   "bowman": {
-    "name": {"uk": "Лучник", "en": "Bowman"},
+    "name": {"uk": "Лучник", "en": "Bowman", "ru": "Лучник"},
     "about": "A robber with a bow: shoots whoever he is looking at (a challenge draws his arrows), else the nearest; gives up like a man (fear 1.0).",
     "hp": 50,
     "move": 3,
@@ -98,7 +98,7 @@
     "fear": 1.0
   },
   "mage": {
-    "name": {"uk": "Каел", "en": "Kael"},
+    "name": {"uk": "Каел", "en": "Kael", "ru": "Каэл"},
     "about": "Fragile and slow; draws on the strength of the place. His waves take one, two or three turns to land (40 / 75 / 110), and a blow on him breaks them.",
     "hp": 30,
     "move": 3,
