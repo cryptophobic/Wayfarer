@@ -7,8 +7,10 @@
     "street (0), front (the house's or smithy's front), yard (the house's back, where the yard starts),",
     "back (the end of the yard: the byre's or barn's front). The first spot that is free is taken.",
     "look: street, back (away from it), along, against (along the street, either way).",
-    "herd: beasts loose in the yard, at a random tile of along x away (or or_shift tiles over), facing along or against.",
-    "one_in_village: only the first that goes in the whole village (a bull, the cowherd); with: placed next if it went.",
+    "herd: beasts loose in the yard, at a random tile of along x away (or or_shift tiles over), facing along or against;",
+    "weights of kinds: one drawn a yard (cows, pigs or sheep, not mixed).",
+    "one_in_village: only the first that goes in the whole village (a bull, the cowherd; among: only in that herd);",
+    "with: placed next if it went.",
     "A thing: kind (or weights of kinds, one drawn), chance (default 1), spots, look, and more fields",
     "written to it as they are (use, breed...). A person: role instead of kind (Unity picks the model).",
     "Things stand on 'prop' tiles no one walks through; never on a door path or a find-spot's cell."
@@ -50,8 +52,8 @@
       {"kind": "bucket", "chance": 0.2, "spots": [[-2, -1, "front", -1, 0], [1, 2, "front", -1, 0]], "look": "street"}
     ],
     "byre": [
-      {"herd": "cow", "more_chance": 0.6, "along": [-5, 4], "away": [["yard", 1], ["back", -1]], "size": [2, 1], "or_shift": -3,
-       "one_in_village": {"kind": "bull", "chance": 0.3}},
+      {"herd": {"cow": 0.5, "pig": 0.3, "sheep": 0.2}, "more_chance": 0.6, "along": [-5, 4], "away": [["yard", 1], ["back", -1]],
+       "size": [2, 1], "or_shift": -3, "one_in_village": {"kind": "bull", "chance": 0.3, "among": "cow"}},
       {"kind": "bucket", "chance": 0.6, "spots": [[1, 2, "back", -1, 0], [-5, -4, "back", -1, 0]], "look": "street"},
       {"role": "cowherd", "one_in_village": true, "spots": [[4, 5, "yard", 0, 1], [-6, -5, "yard", 0, 1]], "look": "back",
        "with": {"kind": "dog", "breed": {"husky": 0.5, "shiba": 0.5},

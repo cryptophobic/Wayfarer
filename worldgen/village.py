@@ -448,8 +448,9 @@ class VillagePlanner:
 
     def _herd(self, item, frame, lines, done):
         """Beasts loose in the yard: one, or two by `more_chance`; the first may be the village's
-        one of a kind (the bull)."""
+        one of a kind (the bull, only `among` its own herd). The herd is one kind a yard, drawn once."""
         rng = self.rng
+        herd = self._draw(item["herd"])
         (a0, a1), ((l0, o0), (l1, o1)) = item["along"], item["away"]
         w, h = item["size"]
         shift = item.get("or_shift", 0)
@@ -459,11 +460,11 @@ class VillagePlanner:
             dd = rng.randrange(lines[l0] + o0, lines[l1] + o1)
             look = LOOKS["along"] if rng.random() < 0.5 else LOOKS["against"]
             spots = [[a, a + w, "street", dd, dd + h], [a + shift, a + shift + w, "street", dd, dd + h]]
-            if one and one["kind"] not in done and rng.random() < one["chance"]:
+            if one and one.get("among", herd) == herd and one["kind"] not in done and rng.random() < one["chance"]:
                 if any(self._spot(one["kind"], frame, lines, s, look) for s in spots):
                     done.add(one["kind"])
                 continue
-            any(self._spot(item["herd"], frame, lines, s, look) for s in spots)
+            any(self._spot(herd, frame, lines, s, look) for s in spots)
 
     def _furnish(self):
         M = self.M
