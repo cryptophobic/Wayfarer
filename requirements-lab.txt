@@ -1,0 +1,4 @@
+torch
+sb3-contrib
+gymnasium
+pytest

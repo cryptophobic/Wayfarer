@@ -1,0 +1,4564 @@
+{
+  "knight_wolf": {
+    "about": "Step 1, calibration: Gart against one wolf on an open 7x5 field.",
+    "board": {
+      "width": 7,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          1,
+          2
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          5,
+          2
+        ]
+      }
+    ]
+  },
+  "rogue_wolf": {
+    "about": "Step 1, calibration: Rhen against one wolf. Three bites kill him, so he has to use what he has: the bow on the way in, the back, the trick.",
+    "board": {
+      "width": 7,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "rogue",
+        "at": [
+          1,
+          2
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          5,
+          2
+        ]
+      }
+    ]
+  },
+  "knight_wolves2": {
+    "about": "Step 2, one mechanic: the shield and the blow from behind it against two wolves.",
+    "board": {
+      "width": 7,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          1,
+          2
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          5,
+          1
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          5,
+          3
+        ]
+      }
+    ]
+  },
+  "rogue_wolves2": {
+    "about": "Step 2, one mechanic: Rhen alone against two wolves, with a rock to run around.",
+    "board": {
+      "width": 7,
+      "height": 5,
+      "blocked": [
+        [
+          3,
+          2
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "rogue",
+        "at": [
+          1,
+          2
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          5,
+          1
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          5,
+          3
+        ]
+      }
+    ]
+  },
+  "knight_rogue_wolves2": {
+    "about": "A first pair: the challenge turns the wolves to Gart and shows Rhen their backs.",
+    "board": {
+      "width": 7,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          1,
+          1
+        ]
+      },
+      {
+        "unit": "rogue",
+        "at": [
+          1,
+          3
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          5,
+          1
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          5,
+          3
+        ]
+      }
+    ]
+  },
+  "kael_rhen_wolves": {
+    "about": "Step 3, the trap: the game's wolf_gate arena as the kael_rhen_wolves preset plays it. Rhen lures the pack, Kael's fire wave waits on its way (RULES_HISTORY findings 25, 28).",
+    "power": 1,
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          1,
+          6
+        ]
+      },
+      {
+        "unit": "rogue",
+        "at": [
+          5,
+          5
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          14,
+          3
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          16,
+          6
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          14,
+          9
+        ]
+      }
+    ]
+  },
+  "kael_rhen_wolves2": {
+    "about": "The trap in small: Kael and Rhen against two wolves on 9x7, a place of the same strength as the gate (power 1), small enough to solve exactly.",
+    "power": 1,
+    "board": {
+      "width": 9,
+      "height": 7
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          0,
+          3
+        ]
+      },
+      {
+        "unit": "rogue",
+        "at": [
+          2,
+          3
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          7,
+          2
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          7,
+          4
+        ]
+      }
+    ]
+  },
+  "duel3": {
+    "about": "Step 0 of the ladder: a plain warrior against a plain raider, 3 cells apart on an open 9x5 field.",
+    "board": {
+      "width": 9,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "warrior",
+        "at": [
+          1,
+          2
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          4,
+          2
+        ]
+      }
+    ]
+  },
+  "duel5": {
+    "about": "Step 0 of the ladder: a plain warrior against a plain raider, 5 cells apart on an open 9x5 field.",
+    "board": {
+      "width": 9,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "warrior",
+        "at": [
+          1,
+          2
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          6,
+          2
+        ]
+      }
+    ]
+  },
+  "duel7": {
+    "about": "Step 0 of the ladder: a plain warrior against a plain raider, 7 cells apart on an open 9x5 field.",
+    "board": {
+      "width": 9,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "warrior",
+        "at": [
+          1,
+          2
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          8,
+          2
+        ]
+      }
+    ]
+  },
+  "duel_slant": {
+    "about": "The plain duel off the line: the raider 4 across and 2 down, 9x5.",
+    "board": {
+      "width": 9,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "warrior",
+        "at": [
+          2,
+          1
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          6,
+          3
+        ]
+      }
+    ]
+  },
+  "duel_wide": {
+    "about": "The plain duel with room to back off: 6 apart in the middle of 13x7.",
+    "board": {
+      "width": 13,
+      "height": 7
+    },
+    "heroes": [
+      {
+        "unit": "warrior",
+        "at": [
+          3,
+          3
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          9,
+          3
+        ]
+      }
+    ]
+  },
+  "duel_corner": {
+    "about": "The plain duel almost along a diagonal: 5 across and 3 down on 8x6.",
+    "board": {
+      "width": 8,
+      "height": 6
+    },
+    "heroes": [
+      {
+        "unit": "warrior",
+        "at": [
+          1,
+          1
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          6,
+          4
+        ]
+      }
+    ]
+  },
+  "duel_tall": {
+    "about": "The plain duel down a narrow field: 1 across and 6 down on 6x9.",
+    "board": {
+      "width": 6,
+      "height": 9
+    },
+    "heroes": [
+      {
+        "unit": "warrior",
+        "at": [
+          2,
+          1
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          3,
+          7
+        ]
+      }
+    ]
+  },
+  "duel_diag": {
+    "about": "The plain duel along a pure diagonal: 4 across and 4 up on 7x7.",
+    "board": {
+      "width": 7,
+      "height": 7
+    },
+    "heroes": [
+      {
+        "unit": "warrior",
+        "at": [
+          1,
+          5
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          1
+        ]
+      }
+    ]
+  },
+  "duel_long": {
+    "about": "The plain duel on a long low field: 7 across and 2 up on 10x4.",
+    "board": {
+      "width": 10,
+      "height": 4
+    },
+    "heroes": [
+      {
+        "unit": "warrior",
+        "at": [
+          1,
+          3
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          8,
+          1
+        ]
+      }
+    ]
+  },
+  "shoot5": {
+    "about": "Step 1 of the ladder: a plain archer against a plain raider, 5 apart on an open 9x5 field.",
+    "board": {
+      "width": 9,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "archer",
+        "at": [
+          1,
+          2
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          6,
+          2
+        ]
+      }
+    ]
+  },
+  "shoot_wide": {
+    "about": "The archer with room to back off: 6 apart in the middle of 13x7.",
+    "board": {
+      "width": 13,
+      "height": 7
+    },
+    "heroes": [
+      {
+        "unit": "archer",
+        "at": [
+          3,
+          3
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          9,
+          3
+        ]
+      }
+    ]
+  },
+  "shoot_square": {
+    "about": "The archer on a square field, the raider askew: 5 across and 5 up on 9x9.",
+    "board": {
+      "width": 9,
+      "height": 9
+    },
+    "heroes": [
+      {
+        "unit": "archer",
+        "at": [
+          1,
+          7
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          6,
+          2
+        ]
+      }
+    ]
+  },
+  "shoot_low": {
+    "about": "The archer on a long low field: 6 across and 2 down on 11x5.",
+    "board": {
+      "width": 11,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "archer",
+        "at": [
+          2,
+          1
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          8,
+          3
+        ]
+      }
+    ]
+  },
+  "pair_ww": {
+    "about": "Step 2 of the ladder: two warriors against two raiders on an open 9x5 field.",
+    "board": {
+      "width": 9,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "warrior",
+        "at": [
+          1,
+          1
+        ]
+      },
+      {
+        "unit": "warrior",
+        "at": [
+          1,
+          3
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          7,
+          1
+        ]
+      },
+      {
+        "unit": "raider",
+        "at": [
+          7,
+          3
+        ]
+      }
+    ]
+  },
+  "pair_wa": {
+    "about": "Step 2 of the ladder: a warrior and an archer against two raiders on an open 9x5 field.",
+    "board": {
+      "width": 9,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "warrior",
+        "at": [
+          1,
+          1
+        ]
+      },
+      {
+        "unit": "archer",
+        "at": [
+          1,
+          3
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          7,
+          1
+        ]
+      },
+      {
+        "unit": "raider",
+        "at": [
+          7,
+          3
+        ]
+      }
+    ]
+  },
+  "pair_aa": {
+    "about": "Step 2 of the ladder: two archers against two raiders on an open 9x5 field.",
+    "board": {
+      "width": 9,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "archer",
+        "at": [
+          1,
+          1
+        ]
+      },
+      {
+        "unit": "archer",
+        "at": [
+          1,
+          3
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          7,
+          1
+        ]
+      },
+      {
+        "unit": "raider",
+        "at": [
+          7,
+          3
+        ]
+      }
+    ]
+  },
+  "solo_w2": {
+    "about": "The measure for the pairs: one warrior against the same two raiders.",
+    "board": {
+      "width": 9,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "warrior",
+        "at": [
+          1,
+          2
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          7,
+          1
+        ]
+      },
+      {
+        "unit": "raider",
+        "at": [
+          7,
+          3
+        ]
+      }
+    ]
+  },
+  "solo_a2": {
+    "about": "The measure for the pairs: one archer against the same two raiders.",
+    "board": {
+      "width": 9,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "archer",
+        "at": [
+          1,
+          2
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          7,
+          1
+        ]
+      },
+      {
+        "unit": "raider",
+        "at": [
+          7,
+          3
+        ]
+      }
+    ]
+  },
+  "small_ww": {
+    "about": "Step 2 in small, so it can be solved: the pair against two raiders on 7x5.",
+    "board": {
+      "width": 7,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "warrior",
+        "at": [
+          1,
+          1
+        ]
+      },
+      {
+        "unit": "warrior",
+        "at": [
+          1,
+          3
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          1
+        ]
+      },
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          3
+        ]
+      }
+    ]
+  },
+  "small_wa": {
+    "about": "Step 2 in small, so it can be solved: the pair against two raiders on 7x5.",
+    "board": {
+      "width": 7,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "warrior",
+        "at": [
+          1,
+          1
+        ]
+      },
+      {
+        "unit": "archer",
+        "at": [
+          1,
+          3
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          1
+        ]
+      },
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          3
+        ]
+      }
+    ]
+  },
+  "small_aa": {
+    "about": "Step 2 in small, so it can be solved: the pair against two raiders on 7x5.",
+    "board": {
+      "width": 7,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "archer",
+        "at": [
+          1,
+          1
+        ]
+      },
+      {
+        "unit": "archer",
+        "at": [
+          1,
+          3
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          1
+        ]
+      },
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          3
+        ]
+      }
+    ]
+  },
+  "small_w2": {
+    "about": "The measure for the small pairs: one warrior against the same two raiders.",
+    "board": {
+      "width": 7,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "warrior",
+        "at": [
+          1,
+          2
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          1
+        ]
+      },
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          3
+        ]
+      }
+    ]
+  },
+  "small_a2": {
+    "about": "The measure for the small pairs: one archer against the same two raiders.",
+    "board": {
+      "width": 7,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "archer",
+        "at": [
+          1,
+          2
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          1
+        ]
+      },
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          3
+        ]
+      }
+    ]
+  },
+  "vet1": {
+    "about": "Step 3, the shield and the blow levels alone: the veteran against 1 raider(s) on 7x5.",
+    "board": {
+      "width": 7,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "veteran",
+        "at": [
+          1,
+          2
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          2
+        ]
+      }
+    ]
+  },
+  "vet2": {
+    "about": "Step 3, the shield and the blow levels alone: the veteran against 2 raider(s) on 7x5.",
+    "board": {
+      "width": 7,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "veteran",
+        "at": [
+          1,
+          2
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          1
+        ]
+      },
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          3
+        ]
+      }
+    ]
+  },
+  "vet3": {
+    "about": "Step 3, the shield and the blow levels alone: the veteran against 3 raider(s) on 7x5.",
+    "board": {
+      "width": 7,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "veteran",
+        "at": [
+          1,
+          2
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          1
+        ]
+      },
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          2
+        ]
+      },
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          3
+        ]
+      }
+    ]
+  },
+  "vet_w2": {
+    "about": "Step 3 in a pair: the veteran and a warrior against 2 raiders.",
+    "board": {
+      "width": 7,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "veteran",
+        "at": [
+          1,
+          1
+        ]
+      },
+      {
+        "unit": "warrior",
+        "at": [
+          1,
+          3
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          1
+        ]
+      },
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          3
+        ]
+      }
+    ]
+  },
+  "vet_a2": {
+    "about": "Step 3 in a pair: the veteran and an archer against 2 raiders.",
+    "board": {
+      "width": 7,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "veteran",
+        "at": [
+          1,
+          1
+        ]
+      },
+      {
+        "unit": "archer",
+        "at": [
+          1,
+          3
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          1
+        ]
+      },
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          3
+        ]
+      }
+    ]
+  },
+  "vet_w3": {
+    "about": "Step 3 in a pair: the veteran and a warrior against 3 raiders.",
+    "board": {
+      "width": 7,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "veteran",
+        "at": [
+          1,
+          1
+        ]
+      },
+      {
+        "unit": "warrior",
+        "at": [
+          1,
+          3
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          1
+        ]
+      },
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          2
+        ]
+      },
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          3
+        ]
+      }
+    ]
+  },
+  "vet_a3": {
+    "about": "Step 3 in a pair: the veteran and an archer against 3 raiders.",
+    "board": {
+      "width": 7,
+      "height": 5
+    },
+    "heroes": [
+      {
+        "unit": "veteran",
+        "at": [
+          1,
+          1
+        ]
+      },
+      {
+        "unit": "archer",
+        "at": [
+          1,
+          3
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          1
+        ]
+      },
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          2
+        ]
+      },
+      {
+        "unit": "raider",
+        "at": [
+          5,
+          3
+        ]
+      }
+    ]
+  },
+  "yardstick_rhen": {
+    "about": "The game's yardstick for a hero alone, as an exam: Rhen against a watchman with 100 HP who never yields (the user won it in round 8 by kiting; the game's MCTS deals 70).",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "set": {
+      "watchman.hp": 100,
+      "watchman.fear": 0
+    },
+    "heroes": [
+      {
+        "unit": "rogue",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "watchman",
+        "at": [
+          9,
+          4
+        ]
+      }
+    ]
+  },
+  "rhen_wolf": {
+    "about": "An exam for Rhen's tactic (lab/author.py), written after it: Rhen alone on the yardstick field against the game's own wolf.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "rogue",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          9,
+          4
+        ]
+      }
+    ]
+  },
+  "rhen_wolves2": {
+    "about": "An exam for Rhen's tactic (lab/author.py), written after it: Rhen alone on the yardstick field against the game's own wolf, wolf.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "rogue",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          9,
+          3
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          9,
+          5
+        ]
+      }
+    ]
+  },
+  "rhen_wolves3": {
+    "about": "An exam for Rhen's tactic (lab/author.py), written after it: Rhen alone on the yardstick field against the game's own wolf, wolf, wolf.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "rogue",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          9,
+          2
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          9,
+          4
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          9,
+          6
+        ]
+      }
+    ]
+  },
+  "rhen_cutthroat": {
+    "about": "An exam for Rhen's tactic (lab/author.py), written after it: Rhen alone on the yardstick field against the game's own cutthroat.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "rogue",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "cutthroat",
+        "at": [
+          9,
+          4
+        ]
+      }
+    ]
+  },
+  "rhen_bowman": {
+    "about": "An exam for Rhen's tactic (lab/author.py), written after it: Rhen alone on the yardstick field against the game's own bowman.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "rogue",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "bowman",
+        "at": [
+          9,
+          4
+        ]
+      }
+    ]
+  },
+  "rhen_robbers": {
+    "about": "An exam for Rhen's tactic (lab/author.py), written after it: Rhen alone on the yardstick field against the game's own cutthroat, bowman.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "rogue",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "cutthroat",
+        "at": [
+          9,
+          3
+        ]
+      },
+      {
+        "unit": "bowman",
+        "at": [
+          9,
+          5
+        ]
+      }
+    ]
+  },
+  "rhen_watchman": {
+    "about": "An exam for Rhen's tactic (lab/author.py), written after it: Rhen alone on the yardstick field against the game's own watchman.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "rogue",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "watchman",
+        "at": [
+          9,
+          4
+        ]
+      }
+    ]
+  },
+  "rhen_watchmen2": {
+    "about": "An exam for Rhen's tactic (lab/author.py), written after it: Rhen alone on the yardstick field against the game's own watchman, watchman.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "rogue",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "watchman",
+        "at": [
+          9,
+          3
+        ]
+      },
+      {
+        "unit": "watchman",
+        "at": [
+          9,
+          5
+        ]
+      }
+    ]
+  },
+  "rhen_brigand": {
+    "about": "An exam for Rhen's tactic (lab/author.py), written after it: Rhen alone on the yardstick field against the game's own brigand.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "rogue",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "brigand",
+        "at": [
+          9,
+          4
+        ]
+      }
+    ]
+  },
+  "rhen_bear": {
+    "about": "An exam for Rhen's tactic (lab/author.py), written after it: Rhen alone on the yardstick field against the game's own bear.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "rogue",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "bear",
+        "at": [
+          9,
+          4
+        ]
+      }
+    ]
+  },
+  "gart_rhen_wolves": {
+    "about": "The game's arena wolf_gate_gart_rhen as a scene: Gart and Rhen against the pack: the wolf_gate field (18x13, diagonals, a wall with a three-cell gap), the same wolves in the same places as every pair.",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          5,
+          6
+        ]
+      },
+      {
+        "unit": "rogue",
+        "at": [
+          3,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          14,
+          3
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          16,
+          6
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          14,
+          9
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    }
+  },
+  "gart_rhen_robbers": {
+    "about": "The game's arena robbers_gate_gart_rhen as a scene: Gart and Rhen against two robbers, a cutthroat with a knife and a bowman behind him: the wolf_gate field (18x13, diagonals, a wall with a three-cell gap), the same enemies in the same places for every pair.",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          5,
+          6
+        ]
+      },
+      {
+        "unit": "rogue",
+        "at": [
+          3,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "cutthroat",
+        "at": [
+          13,
+          6
+        ]
+      },
+      {
+        "unit": "bowman",
+        "at": [
+          16,
+          5
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    }
+  },
+  "gart_rhen_guards": {
+    "about": "The game's arena guards_gate_gart_rhen as a scene: Gart and Rhen against two watchmen with swords: the wolf_gate field (18x13, diagonals, a wall with a three-cell gap), the same enemies in the same places for every pair.",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          5,
+          6
+        ]
+      },
+      {
+        "unit": "rogue",
+        "at": [
+          3,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "watchman",
+        "at": [
+          14,
+          5
+        ]
+      },
+      {
+        "unit": "watchman",
+        "at": [
+          14,
+          7
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    }
+  },
+  "gart_rhen_yardstick": {
+    "about": "The game's arena yardstick_gart_rhen as a scene: Gart and Rhen against two yardstick foes: what the pair adds to the two alone.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          2,
+          3
+        ]
+      },
+      {
+        "unit": "rogue",
+        "at": [
+          2,
+          5
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "watchman",
+        "at": [
+          9,
+          3
+        ]
+      },
+      {
+        "unit": "watchman",
+        "at": [
+          9,
+          5
+        ]
+      }
+    ],
+    "rules": {
+      "diagonal": true
+    },
+    "set": {
+      "watchman.hp": 100,
+      "watchman.fear": 0
+    }
+  },
+  "yardstick_gart": {
+    "about": "The game's yardstick for Gart alone: Gart alone against the yardstick foe: what a hero is worth with no partner (rules/facing.md, RULES_HISTORY §21).",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "set": {
+      "watchman.hp": 100,
+      "watchman.fear": 0
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "watchman",
+        "at": [
+          9,
+          4
+        ]
+      }
+    ]
+  },
+  "gart_wolf": {
+    "about": "An exam for Gart's tactic (lab/author.py), written after it: Gart alone on the yardstick field against the game's own wolf.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          9,
+          4
+        ]
+      }
+    ]
+  },
+  "gart_wolves2": {
+    "about": "An exam for Gart's tactic (lab/author.py), written after it: Gart alone on the yardstick field against the game's own wolf, wolf.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          9,
+          3
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          9,
+          5
+        ]
+      }
+    ]
+  },
+  "gart_wolves3": {
+    "about": "An exam for Gart's tactic (lab/author.py), written after it: Gart alone on the yardstick field against the game's own wolf, wolf, wolf.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          9,
+          2
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          9,
+          4
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          9,
+          6
+        ]
+      }
+    ]
+  },
+  "gart_cutthroat": {
+    "about": "An exam for Gart's tactic (lab/author.py), written after it: Gart alone on the yardstick field against the game's own cutthroat.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "cutthroat",
+        "at": [
+          9,
+          4
+        ]
+      }
+    ]
+  },
+  "gart_bowman": {
+    "about": "An exam for Gart's tactic (lab/author.py), written after it: Gart alone on the yardstick field against the game's own bowman.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "bowman",
+        "at": [
+          9,
+          4
+        ]
+      }
+    ]
+  },
+  "gart_robbers": {
+    "about": "An exam for Gart's tactic (lab/author.py), written after it: Gart alone on the yardstick field against the game's own cutthroat, bowman.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "cutthroat",
+        "at": [
+          9,
+          3
+        ]
+      },
+      {
+        "unit": "bowman",
+        "at": [
+          9,
+          5
+        ]
+      }
+    ]
+  },
+  "gart_watchman": {
+    "about": "An exam for Gart's tactic (lab/author.py), written after it: Gart alone on the yardstick field against the game's own watchman.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "watchman",
+        "at": [
+          9,
+          4
+        ]
+      }
+    ]
+  },
+  "gart_watchmen2": {
+    "about": "An exam for Gart's tactic (lab/author.py), written after it: Gart alone on the yardstick field against the game's own watchman, watchman.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "watchman",
+        "at": [
+          9,
+          3
+        ]
+      },
+      {
+        "unit": "watchman",
+        "at": [
+          9,
+          5
+        ]
+      }
+    ]
+  },
+  "gart_brigand": {
+    "about": "An exam for Gart's tactic (lab/author.py), written after it: Gart alone on the yardstick field against the game's own brigand.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "brigand",
+        "at": [
+          9,
+          4
+        ]
+      }
+    ]
+  },
+  "gart_bear": {
+    "about": "An exam for Gart's tactic (lab/author.py), written after it: Gart alone on the yardstick field against the game's own bear.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "bear",
+        "at": [
+          9,
+          4
+        ]
+      }
+    ]
+  },
+  "yardstick_kael": {
+    "about": "The game's yardstick for Kael alone: Kael alone against his yardstick: three wolves, since his waves cover a square.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          9,
+          2
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          10,
+          4
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          9,
+          6
+        ]
+      }
+    ]
+  },
+  "kael_wolf": {
+    "about": "An exam for Kael's tactic (lab/author.py), written after it: Kael alone on the yardstick field against the game's own wolf.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          9,
+          4
+        ]
+      }
+    ]
+  },
+  "kael_wolves2": {
+    "about": "An exam for Kael's tactic (lab/author.py), written after it: Kael alone on the yardstick field against the game's own wolf, wolf.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          9,
+          3
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          9,
+          5
+        ]
+      }
+    ]
+  },
+  "kael_wolves3": {
+    "about": "An exam for Kael's tactic (lab/author.py), written after it: Kael alone on the yardstick field against the game's own wolf, wolf, wolf.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          9,
+          2
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          9,
+          4
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          9,
+          6
+        ]
+      }
+    ]
+  },
+  "kael_cutthroat": {
+    "about": "An exam for Kael's tactic (lab/author.py), written after it: Kael alone on the yardstick field against the game's own cutthroat.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "cutthroat",
+        "at": [
+          9,
+          4
+        ]
+      }
+    ]
+  },
+  "kael_bowman": {
+    "about": "An exam for Kael's tactic (lab/author.py), written after it: Kael alone on the yardstick field against the game's own bowman.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "bowman",
+        "at": [
+          9,
+          4
+        ]
+      }
+    ]
+  },
+  "kael_robbers": {
+    "about": "An exam for Kael's tactic (lab/author.py), written after it: Kael alone on the yardstick field against the game's own cutthroat, bowman.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "cutthroat",
+        "at": [
+          9,
+          3
+        ]
+      },
+      {
+        "unit": "bowman",
+        "at": [
+          9,
+          5
+        ]
+      }
+    ]
+  },
+  "kael_watchman": {
+    "about": "An exam for Kael's tactic (lab/author.py), written after it: Kael alone on the yardstick field against the game's own watchman.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "watchman",
+        "at": [
+          9,
+          4
+        ]
+      }
+    ]
+  },
+  "kael_watchmen2": {
+    "about": "An exam for Kael's tactic (lab/author.py), written after it: Kael alone on the yardstick field against the game's own watchman, watchman.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "watchman",
+        "at": [
+          9,
+          3
+        ]
+      },
+      {
+        "unit": "watchman",
+        "at": [
+          9,
+          5
+        ]
+      }
+    ]
+  },
+  "kael_brigand": {
+    "about": "An exam for Kael's tactic (lab/author.py), written after it: Kael alone on the yardstick field against the game's own brigand.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "brigand",
+        "at": [
+          9,
+          4
+        ]
+      }
+    ]
+  },
+  "kael_bear": {
+    "about": "An exam for Kael's tactic (lab/author.py), written after it: Kael alone on the yardstick field against the game's own bear.",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          2,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "bear",
+        "at": [
+          9,
+          4
+        ]
+      }
+    ]
+  },
+  "gart_kael_wolves": {
+    "about": "The game's preset gart_kael_wolves as a scene: Gart and Kael against the pack: the wolf_gate field (18x13, diagonals, a wall with a three-cell gap), the same wolves in the same places as every pair.",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          1,
+          6
+        ]
+      },
+      {
+        "unit": "knight",
+        "at": [
+          5,
+          6
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          14,
+          3
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          16,
+          6
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          14,
+          9
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    }
+  },
+  "gart_kael_robbers": {
+    "about": "The game's preset gart_kael_robbers as a scene: Gart and Kael against two robbers, a cutthroat with a knife and a bowman behind him: the wolf_gate field (18x13, diagonals, a wall with a three-cell gap), the same enemies in the same places for every pair.",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          1,
+          6
+        ]
+      },
+      {
+        "unit": "knight",
+        "at": [
+          5,
+          6
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "cutthroat",
+        "at": [
+          13,
+          6
+        ]
+      },
+      {
+        "unit": "bowman",
+        "at": [
+          16,
+          5
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    }
+  },
+  "gart_kael_guards": {
+    "about": "The game's preset gart_kael_guards as a scene: Gart and Kael against two watchmen with swords: the wolf_gate field (18x13, diagonals, a wall with a three-cell gap), the same enemies in the same places for every pair.",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          1,
+          6
+        ]
+      },
+      {
+        "unit": "knight",
+        "at": [
+          5,
+          6
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "watchman",
+        "at": [
+          14,
+          5
+        ]
+      },
+      {
+        "unit": "watchman",
+        "at": [
+          14,
+          7
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    }
+  },
+  "gart_kael_wolves_bear": {
+    "about": "The game's preset gart_kael_wolves_bear as a scene: Gart and Kael against the pack and a bear: the wolf_gate field, the three wolves where they always are and a bear behind the middle one.",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          1,
+          6
+        ]
+      },
+      {
+        "unit": "knight",
+        "at": [
+          5,
+          6
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          14,
+          3
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          16,
+          6
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          14,
+          9
+        ]
+      },
+      {
+        "unit": "bear",
+        "at": [
+          17,
+          6
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    },
+    "set": {
+      "wolf.script": "nearest"
+    }
+  },
+  "gart_kael_wolves_five": {
+    "about": "The game's preset gart_kael_wolves_five as a scene: Gart and Kael against a pack of five: the wolf_gate field (18x13, diagonals, a wall with a three-cell gap). Five wolves don't fit one 3x3 square.",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          1,
+          6
+        ]
+      },
+      {
+        "unit": "knight",
+        "at": [
+          5,
+          6
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          14,
+          3
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          16,
+          6
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          14,
+          9
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          16,
+          4
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          16,
+          8
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    }
+  },
+  "gart_kael_wolves_open": {
+    "about": "The game's preset gart_kael_wolves_open as a scene: Gart and Kael against a pack of four in the open: the same 18x13 field with diagonals but no wall, so nothing funnels the pack into one square or keeps it off the mage.",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": []
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          1,
+          6
+        ]
+      },
+      {
+        "unit": "knight",
+        "at": [
+          5,
+          6
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          14,
+          3
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          16,
+          5
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          16,
+          7
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          14,
+          9
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    }
+  },
+  "gart_kael_yardstick": {
+    "about": "Gart and Kael against two yardstick foes (the gart_rhen_yardstick scene with Kael in Rhen's place; the game has no such arena).",
+    "board": {
+      "width": 12,
+      "height": 9,
+      "blocked": [
+        [
+          6,
+          2
+        ],
+        [
+          5,
+          6
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          2,
+          3
+        ]
+      },
+      {
+        "unit": "mage",
+        "at": [
+          2,
+          5
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "watchman",
+        "at": [
+          9,
+          3
+        ]
+      },
+      {
+        "unit": "watchman",
+        "at": [
+          9,
+          5
+        ]
+      }
+    ],
+    "rules": {
+      "diagonal": true
+    },
+    "set": {
+      "watchman.hp": 100,
+      "watchman.fear": 0
+    }
+  },
+  "gart_kael_guards_yardstick": {
+    "about": "The gart_kael_guards scene with the watchmen made yardstick foes (100 HP, never yield).",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          1,
+          6
+        ]
+      },
+      {
+        "unit": "knight",
+        "at": [
+          5,
+          6
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "watchman",
+        "at": [
+          14,
+          5
+        ]
+      },
+      {
+        "unit": "watchman",
+        "at": [
+          14,
+          7
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    },
+    "set": {
+      "watchman.hp": 100,
+      "watchman.fear": 0
+    }
+  },
+  "gart_eli_wolves": {
+    "about": "The game's preset gart_eli_wolves as a scene: Gart and Eli against the pack: the wolf_gate field (18x13, diagonals, a wall with a three-cell gap), the same wolves in the same places as every pair.",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          5,
+          5
+        ]
+      },
+      {
+        "unit": "monk",
+        "at": [
+          5,
+          7
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          14,
+          3
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          16,
+          6
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          14,
+          9
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    }
+  },
+  "gart_eli_robbers": {
+    "about": "The game's preset gart_eli_robbers as a scene: Gart and Eli against two robbers, a cutthroat with a knife and a bowman behind him: the wolf_gate field (18x13, diagonals, a wall with a three-cell gap), the same enemies in the same places for every pair.",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          5,
+          5
+        ]
+      },
+      {
+        "unit": "monk",
+        "at": [
+          5,
+          7
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "cutthroat",
+        "at": [
+          13,
+          6
+        ]
+      },
+      {
+        "unit": "bowman",
+        "at": [
+          16,
+          5
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    }
+  },
+  "gart_eli_guards": {
+    "about": "The game's preset gart_eli_guards as a scene: Gart and Eli against two watchmen with swords: the wolf_gate field (18x13, diagonals, a wall with a three-cell gap), the same enemies in the same places for every pair.",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "knight",
+        "at": [
+          5,
+          5
+        ]
+      },
+      {
+        "unit": "monk",
+        "at": [
+          5,
+          7
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "watchman",
+        "at": [
+          14,
+          5
+        ]
+      },
+      {
+        "unit": "watchman",
+        "at": [
+          14,
+          7
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    }
+  },
+  "rhen_eli_wolves": {
+    "about": "The game's preset rhen_eli_wolves as a scene: Rhen and Eli against the pack: the wolf_gate field (18x13, diagonals, a wall with a three-cell gap), the same wolves in the same places as every pair.",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "monk",
+        "at": [
+          5,
+          6
+        ]
+      },
+      {
+        "unit": "rogue",
+        "at": [
+          4,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          14,
+          3
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          16,
+          6
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          14,
+          9
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    }
+  },
+  "rhen_eli_robbers": {
+    "about": "The game's preset rhen_eli_robbers as a scene: Rhen and Eli against two robbers, a cutthroat with a knife and a bowman behind him: the wolf_gate field (18x13, diagonals, a wall with a three-cell gap), the same enemies in the same places for every pair.",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "monk",
+        "at": [
+          5,
+          6
+        ]
+      },
+      {
+        "unit": "rogue",
+        "at": [
+          4,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "cutthroat",
+        "at": [
+          13,
+          6
+        ]
+      },
+      {
+        "unit": "bowman",
+        "at": [
+          16,
+          5
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    }
+  },
+  "rhen_eli_guards": {
+    "about": "The game's preset rhen_eli_guards as a scene: Rhen and Eli against two watchmen with swords: the wolf_gate field (18x13, diagonals, a wall with a three-cell gap), the same enemies in the same places for every pair.",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "monk",
+        "at": [
+          5,
+          6
+        ]
+      },
+      {
+        "unit": "rogue",
+        "at": [
+          4,
+          4
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "watchman",
+        "at": [
+          14,
+          5
+        ]
+      },
+      {
+        "unit": "watchman",
+        "at": [
+          14,
+          7
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    }
+  },
+  "eli_kael_wolves": {
+    "about": "The game's preset eli_kael_wolves as a scene: Eli and Kael against a pack: the wolf_gate field (18x13, diagonals, a wall with a three-cell gap). Eli stands in front to be seen and to preach, Kael behind with the wave.",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          1,
+          6
+        ]
+      },
+      {
+        "unit": "monk",
+        "at": [
+          5,
+          6
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          14,
+          3
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          16,
+          6
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          14,
+          9
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    }
+  },
+  "eli_kael_robbers": {
+    "about": "The game's preset eli_kael_robbers as a scene: Eli and Kael against two robbers, a cutthroat with a knife and a bowman behind him: the wolf_gate field (18x13, diagonals, a wall with a three-cell gap), the same enemies in the same places for every pair.",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          1,
+          6
+        ]
+      },
+      {
+        "unit": "monk",
+        "at": [
+          5,
+          6
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "cutthroat",
+        "at": [
+          13,
+          6
+        ]
+      },
+      {
+        "unit": "bowman",
+        "at": [
+          16,
+          5
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    }
+  },
+  "eli_kael_guards": {
+    "about": "The game's preset eli_kael_guards as a scene: Eli and Kael against two watchmen with swords: the wolf_gate field (18x13, diagonals, a wall with a three-cell gap), the same enemies in the same places for every pair.",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          1,
+          6
+        ]
+      },
+      {
+        "unit": "monk",
+        "at": [
+          5,
+          6
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "watchman",
+        "at": [
+          14,
+          5
+        ]
+      },
+      {
+        "unit": "watchman",
+        "at": [
+          14,
+          7
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    }
+  },
+  "pair_kael_rhen_wolves": {
+    "about": "The game's preset kael_rhen_wolves as a scene: Kael and Rhen against a pack on a bigger field (18x13) with diagonal steps (1.5 a step): a wall across it with one gap of three cells in the middle. The pack must come through the gate, and the gate is where a fire wave goes.",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          1,
+          6
+        ]
+      },
+      {
+        "unit": "rogue",
+        "at": [
+          5,
+          5
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "wolf",
+        "at": [
+          14,
+          3
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          16,
+          6
+        ]
+      },
+      {
+        "unit": "wolf",
+        "at": [
+          14,
+          9
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    }
+  },
+  "kael_rhen_robbers": {
+    "about": "The game's preset kael_rhen_robbers as a scene: Kael and Rhen against two robbers, a cutthroat with a knife and a bowman behind him: the wolf_gate field (18x13, diagonals, a wall with a three-cell gap), the same enemies in the same places for every pair.",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          1,
+          6
+        ]
+      },
+      {
+        "unit": "rogue",
+        "at": [
+          5,
+          5
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "cutthroat",
+        "at": [
+          13,
+          6
+        ]
+      },
+      {
+        "unit": "bowman",
+        "at": [
+          16,
+          5
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    }
+  },
+  "kael_rhen_guards": {
+    "about": "The game's preset kael_rhen_guards as a scene: Kael and Rhen against two watchmen with swords: the wolf_gate field (18x13, diagonals, a wall with a three-cell gap), the same enemies in the same places for every pair.",
+    "board": {
+      "width": 18,
+      "height": 13,
+      "blocked": [
+        [
+          8,
+          0
+        ],
+        [
+          8,
+          1
+        ],
+        [
+          8,
+          2
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          12
+        ]
+      ]
+    },
+    "heroes": [
+      {
+        "unit": "mage",
+        "at": [
+          1,
+          6
+        ]
+      },
+      {
+        "unit": "rogue",
+        "at": [
+          5,
+          5
+        ]
+      }
+    ],
+    "enemies": [
+      {
+        "unit": "watchman",
+        "at": [
+          14,
+          5
+        ]
+      },
+      {
+        "unit": "watchman",
+        "at": [
+          14,
+          7
+        ]
+      }
+    ],
+    "power": 1,
+    "rules": {
+      "diagonal": true
+    }
+  }
+}

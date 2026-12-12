@@ -1,0 +1,20 @@
+{
+  "strike": {
+    "about": "The plain warrior's blow: damage next to the target, nothing else.",
+    "damage": 20
+  },
+  "hack": {
+    "about": "The same blow in the enemy's hands, so the two can be changed apart.",
+    "damage": 20
+  },
+  "shot": {
+    "about": "The plain archer's blow: damage from afar, nothing else.",
+    "damage": 10,
+    "range": 4
+  },
+  "ward": {
+    "about": "The shield alone, on the plain warrior: the defense stance, every blow on the unit halved.",
+    "target": "self",
+    "stance": "defense"
+  }
+}

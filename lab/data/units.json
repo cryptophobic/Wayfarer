@@ -1,0 +1,43 @@
+{
+  "warrior": {
+    "about": "The unit with nothing but a body, legs and a blow (the ladder's step 0). Never breaks (no fear).",
+    "hp": 60,
+    "move": 3,
+    "initiative": 10,
+    "abilities": [
+      "strike"
+    ]
+  },
+  "raider": {
+    "about": "The warrior on the other side, played by the simplest script: walk up and hit.",
+    "hp": 60,
+    "move": 3,
+    "initiative": 10,
+    "abilities": [
+      "hack"
+    ],
+    "script": "brute"
+  },
+  "archer": {
+    "about": "The warrior with a shot instead of a blow (the ladder's step 1): what reach is worth.",
+    "hp": 40,
+    "move": 3,
+    "initiative": 10,
+    "abilities": [
+      "shot"
+    ]
+  },
+  "veteran": {
+    "about": "The warrior with stances (the ladder's step 3): the shield (ward) and the blow levels. -ward leaves the levels alone, +veteran.bonus=0 the shield alone, both the plain warrior.",
+    "hp": 60,
+    "move": 3,
+    "initiative": 10,
+    "abilities": [
+      "strike",
+      "ward"
+    ],
+    "stances": true,
+    "levels": 3,
+    "bonus": 0.25
+  }
+}
