@@ -78,6 +78,7 @@ class VillagePlanner:
         self.props = self.w.props           # what was placed by hand is there already
         self.buildings = self.w.buildings
         self.taken_by_props = set()
+        self.field_wagons = []              # (x0, y0, x1, y1) of the fields that get a wagon at a corner
 
     # --- helpers ---------------------------------------------------------------
     def _edge_distance(self):
@@ -417,14 +418,30 @@ class VillagePlanner:
                 break
             tiles = [y * tw + x for y in range(y0, y1 + 1) for x in range(x0, x1 + 1)]
             kind = "field" if w * h >= F["field_area"] else "garden"
-            if kind == "field" and len(plots) % F["orchard_of"] == F["orchard_of"] - 1 and min(w, h) >= 5:
-                kind = "orchard"   # every so many plots: fruit trees in rows on the grass
+            orchards = sum(1 for k, _ in plots if k == "orchard")
+            fields_so_far = sum(1 for k, _ in plots if k == "field")
+            # the biggest plot stays a field; then the wide ones are orchards until there are
+            # `orchards`, and after that every orchard_of-th
+            if (kind == "field" and min(w, h) >= F["orchard_min_side"] and fields_so_far >= 1
+                    and (orchards < F["orchards"] or len(plots) % F["orchard_of"] == F["orchard_of"] - 1)):
+                kind = "orchard"   # fruit trees in rows on the grass, no longer than orchard_max_long
+                if w >= h:
+                    x1 = min(x1, x0 + F["orchard_max_long"] - 1)
+                else:
+                    y1 = min(y1, y0 + F["orchard_max_long"] - 1)
+                tiles = [y * tw + x for y in range(y0, y1 + 1) for x in range(x0, x1 + 1)]
+                # edge to edge: trees `orchard_every` apart along the long side, rows two tiles apart
+                # across it, every other row shifted by one into the gaps of its neighbours
                 k = F["orchard_every"]
-                for y in range(y0 + 1, y1, k):
-                    for x in range(x0 + 1, x1, k):
-                        self._tree(y * tw + x)
+                along_x = w >= h
+                a0, a1, c0, c1 = (x0, x1, y0, y1) if along_x else (y0, y1, x0, x1)
+                for row, c in enumerate(range(c0, c1 + 1, 2)):
+                    for a in range(a0 + row % 2, a1 + 1, k):
+                        self._tree(c * tw + a if along_x else a * tw + c)
             else:
                 self.put(tiles, kind, block=False)
+                if kind == "field" and fields_so_far < F["wagons"]:
+                    self.field_wagons.append((x0, y0, x1, y1))
             plots.append((kind, tiles))
             land -= {y * tw + x for y in range(y0 - 1, y1 + 2) for x in range(x0 - 1, x1 + 2)}
         fields = [t for kind, tiles in plots if kind == "field" for t in tiles]
@@ -433,6 +450,19 @@ class VillagePlanner:
         for kind, tiles in plots:
             if kind == "garden":
                 self.anchor("garden", tiles[len(tiles) // 2])
+
+    def _field_wagon(self, x0, y0, x1, y1):
+        """A wagon at a field's corner, along its long side, loaded from the harvest."""
+        tw, F = self.tw, self.R["fields"]
+        load = self._draw(F["wagon_load"])
+        if x1 - x0 >= y1 - y0:   # long east-west: the wagon lies along it, at either end
+            spots = [((x0, y0), (x0 + 3, y0 + 1), "e"), ((x1 - 3, y1 - 1), (x1, y1), "w")]
+        else:
+            spots = [((x0, y0), (x0 + 1, y0 + 3), "s"), ((x1 - 1, y1 - 3), (x1, y1), "n")]
+        for (ax, ay), (bx, by), facing in spots:
+            tiles = [y * tw + x for y in range(ay, by + 1) for x in range(ax, bx + 1)]
+            if self._tiles_thing("wagon", tiles, facing, load=load):
+                return
 
     def _tree(self, t):
         """A fruit tree on its tile (no one walks through it)."""
@@ -567,13 +597,54 @@ class VillagePlanner:
                 for t in tiles:
                     self.keep.update(cell(t))
         self._furnish_all()
+        self._groves()
         for kind in wide:
             if kind in self.anchors:
                 self.anchors[kind] = [t for t in self.anchors[kind] if not cell(t) & self.taken_by_props]
 
+    def _groves(self):
+        """Clumps of trees and bushes on the village's bare grass, the open stretches nothing else
+        took: a clump's middle at least `clear` tiles from anything, clumps `apart` tiles apart,
+        each thing with all eight tiles round it free, so the way past it stays open."""
+        G = self.R.get("groves")
+        if not G:
+            return
+        tb, tw, rng = self.tb, self.tw, self.rng
+        th = len(tb.tiles) // tw
+        grass = (self.M["grass"], self.M["flowers"])
+
+        def bare(x, y):
+            if not (0 <= x < tw and 0 <= y < th):
+                return False
+            t = y * tw + x
+            return self._open(t) and tb.tiles[t] in grass
+
+        def roomy(x, y, k):
+            return all(bare(x + dx, y + dy) for dy in range(-k, k + 1) for dx in range(-k, k + 1))
+
+        cands = [t for t in range(len(tb.tiles)) if tb.region[t] == self.r and roomy(t % tw, t // tw, G["clear"])]
+        rng.shuffle(cands)
+        centres = []
+        for t in cands:
+            cx, cy = t % tw, t // tw
+            if any(abs(cx - x) < G["apart"] and abs(cy - y) < G["apart"] for x, y in centres):
+                continue
+            if not roomy(cx, cy, G["clear"]):   # an earlier clump may have taken its room
+                continue
+            centres.append((cx, cy))
+            n = rng.randint(*G["size"])
+            for _ in range(n * 6):
+                if n <= 0:
+                    break
+                x, y = cx + rng.randint(-2, 2), cy + rng.randint(-2, 2)
+                if roomy(x, y, 1) and self._tiles_thing(self._draw(G["kind"]), [y * tw + x], rng.choice("nesw")):
+                    n -= 1
+
     def _furnish_all(self):
         rng, M, F = self.rng, self.M, self.R["furnish"]
         done = set()   # the one-in-a-village things that went already
+        for rect in self.field_wagons:
+            self._field_wagon(*rect)
         for frame, lines, out, shed, inn in self.homes:
             for group in ("inn" if inn else "house", out) + (("shed",) if shed else ()):
                 for item in F[group]:
