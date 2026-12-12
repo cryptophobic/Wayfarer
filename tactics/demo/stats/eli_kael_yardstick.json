@@ -1,0 +1,8 @@
+{
+  "about": "Eli and Kael against two yardstick foes: watchmen with 100 HP who never yield (blade 20). A sermon still seats them; a calm does nothing to the fearless.",
+  "arena": "yardstick_eli_kael",
+  "set": {
+    "watchman.hp": 100,
+    "watchman.fear": 0
+  }
+}

@@ -82,9 +82,10 @@
   },
   "sermon": {
     "name": {"uk": "проповідь", "en": "sermon", "ru": "проповедь"},
-    "about": "Every enemy within 2 that hasn't heard one yet sits down to listen: it turns to the monk, sits out its next turn (no step, no blow) and goes last in the round after. A blow that hurts it gets it up. Once per enemy per battle.",
+    "about": "Every enemy within 2 that hasn't heard one yet sits down to listen: it turns to the monk, sits out its next turn (no step, no blow) and goes last in the round after. A blow that hurts it gets it up. It hears no second sermon until a weapon's blow lands on it after that (a spell doesn't count).",
     "target": "self",
-    "hold": 2
+    "hold": 2,
+    "renew": 1
   },
   "paw": {
     "name": {"uk": "лапа", "en": "paw", "ru": "лапа"},

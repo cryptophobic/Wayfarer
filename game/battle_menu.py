@@ -19,7 +19,7 @@ from .text import BATTLE_LANGUAGES, DEFAULT
 PAIRS = (("gart_rhen", ("knight", "rogue")), ("gart_eli", ("knight", "monk")),
          ("gart_kael", ("knight", "mage")), ("rhen_eli", ("rogue", "monk")),
          ("kael_rhen", ("mage", "rogue")), ("eli_kael", ("monk", "mage")))
-FOES = ("wolves", "wolves_open", "wolves_five", "wolves_bear", "guards", "robbers", "brigands")   # the order offered
+FOES = ("wolves", "wolves_open", "wolves_five", "wolves_bear", "guards", "robbers", "brigands", "wolves_four", "yardstick")   # the order offered
 UNIT_FIELDS = ("hp", "spirit", "move", "initiative", "levels", "bonus", "fear", "grief", "script")
 STANCE_FIELDS = ("levels", "bonus")                # only for a unit with stances
 TENS = {"hp", "spirit", "grief", "damage", "calm", "fade"}   # numbers kept in tens: a press is 10
