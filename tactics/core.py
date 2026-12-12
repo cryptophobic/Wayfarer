@@ -210,6 +210,7 @@ class Rules:
     behind: str = "facing"               # "facing" | "any"
     dash: bool = True
     diagonal: bool = False               # diagonal steps (1.5 a step, no cutting a wall's corner)
+    line_of_sight: bool = False          # a blocked cell between stops a shot or a spell (clear_line)
 
 
 @dataclass(frozen=True)
@@ -453,6 +454,32 @@ def free(b, cell):
             and all(u.pos != cell for u in b.units))
 
 
+def clear_line(b, a, c):
+    """Nothing blocked between cells a and c: the line from centre to centre crosses no blocked
+    cell. Grazing a blocked cell's corner is fine (the line must pass inside it, a little in from
+    its edges); a and c themselves don't count."""
+    (ax, ay), (cx, cy) = a, c
+    lo_x, hi_x, lo_y, hi_y = min(ax, cx), max(ax, cx), min(ay, cy), max(ay, cy)
+    dx, dy = cx - ax, cy - ay
+    inner = 0.45                         # half a cell, less a sliver: corners don't block
+    for bx, by in b.blocked:
+        if not (lo_x <= bx <= hi_x and lo_y <= by <= hi_y) or (bx, by) in (a, c):
+            continue
+        # the segment against the square round (bx, by): slab clipping
+        t0, t1 = 0.0, 1.0
+        for p, d, m in ((ax, dx, bx), (ay, dy, by)):
+            if d == 0:
+                if abs(p - m) > inner:
+                    break
+                continue
+            e0, e1 = (m - inner - p) / d, (m + inner - p) / d
+            t0, t1 = max(t0, min(e0, e1)), min(t1, max(e0, e1))
+        else:
+            if t0 <= t1:
+                return False
+    return True
+
+
 def aim(ability, unit):
     """What an action names as the target when it means this unit: its cell for a cell ability."""
     return unit.pos if ability.target == "cell" else unit.id
@@ -466,7 +493,8 @@ def can_use(b, user, ability, target):
         return False
     if ability.target == "cell":
         x, y = target if isinstance(target, tuple) else target.pos
-        return 0 <= x < b.width and 0 <= y < b.height and range_dist(b, user.pos, (x, y)) <= ability.range
+        return (0 <= x < b.width and 0 <= y < b.height and range_dist(b, user.pos, (x, y)) <= ability.range
+                and (not b.rules.line_of_sight or clear_line(b, user.pos, (x, y))))
     if ability.wait or ability.slip:     # a trick: one at hand, back after a melee blow
         if target.id != user.id or not user.trick or b.acted:
             return False
@@ -486,6 +514,8 @@ def can_use(b, user, ability, target):
                 and target.hp < target.spec.hp and not (ability.once and target.healed))
     if target.side == user.side or range_dist(b, user.pos, target.pos) > ability.range:
         return False
+    if b.rules.line_of_sight and ability.range > 1 and not clear_line(b, user.pos, target.pos):
+        return False                     # a tree or a wall between: no shot
     if ability.once and target.stabbed:  # it has had this blow once and watches for it now
         return False
     if ability.requires == "behind":

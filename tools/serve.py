@@ -15,10 +15,12 @@ EVENT, action and step), so the engine plays a live battle with the code that pl
      "board"}                                   biome goes to board.biome for the scenery)
                                                board (optional): a patch of the world's map to fight
                                                on, {"width", "height", "occupied": [{"x", "y"}],
-                                               "heroes": {"x", "y"}, "enemies": {"x", "y"}}: each side
-                                               stands on the free cells nearest its point. For now the
-                                               occupied cells only keep the units off them; the rules
-                                               don't know them yet (no blocked cells on the board)
+                                               "heroes": {"x", "y"}, "enemies": {"x", "y"}}: the occupied
+                                               cells are the board's blocked ones (no one walks through
+                                               or onto them); everyone stands in the biggest connected
+                                               patch of free cells, so the sides can always reach each
+                                               other, each side on the cells nearest its point; and
+                                               they stop shots and spells (rules.line_of_sight)
                                                played so far (the enemies' turns before a hero's),
                                                "legal": [action], "result"}
     {"cmd": "act", "action": action}       -> {"steps": [step], "legal", "result"}: the hero's
@@ -66,12 +68,14 @@ def parse_action(d):
 
 
 def on_map(scenario, board):
-    """A battle on a patch of the world's map: the board's size, and each side's units on the
-    free cells nearest its point (nearest first; ties by row, then column). The occupied cells
-    only keep units off them for now: the board itself has none blocked."""
+    """A battle on a patch of the world's map: the occupied cells (a tree, a fence, water, a house
+    on them) are the board's blocked ones. Everyone stands in the biggest connected patch of free
+    cells (a walk joins them: steps across, and diagonals never cut a blocked corner), so neither
+    side is shut off from the other; each side on the cells nearest its point (nearest first;
+    ties by row, then column)."""
     w, h = board["width"], board["height"]
     occupied = {(c["x"], c["y"]) for c in board.get("occupied", [])}
-    free = [(x, y) for y in range(h) for x in range(w) if (x, y) not in occupied]
+    free = biggest_patch(w, h, occupied)
     for side in ("heroes", "enemies"):
         px, py = board[side]["x"], board[side]["y"]
         near = sorted(free, key=lambda c: ((c[0] - px) ** 2 + (c[1] - py) ** 2, c[1], c[0]))
@@ -81,7 +85,29 @@ def on_map(scenario, board):
         for e, cell in zip(team, near):
             e["at"] = list(cell)
             free.remove(cell)
-    scenario["board"] = {"width": w, "height": h, "blocked": []}
+    scenario["board"] = {"width": w, "height": h, "blocked": sorted(map(list, occupied))}
+    scenario["rules"] = {**scenario.get("rules", {}), "line_of_sight": True}   # trees and walls stop shots
+
+
+def biggest_patch(w, h, occupied):
+    """The largest set of free cells joined by steps across (row by row, the first found of equal ones)."""
+    seen, best = set(), []
+    for y in range(h):
+        for x in range(w):
+            if (x, y) in occupied or (x, y) in seen:
+                continue
+            patch, todo = [], [(x, y)]
+            seen.add((x, y))
+            while todo:
+                c = todo.pop()
+                patch.append(c)
+                for n in ((c[0] + 1, c[1]), (c[0] - 1, c[1]), (c[0], c[1] + 1), (c[0], c[1] - 1)):
+                    if 0 <= n[0] < w and 0 <= n[1] < h and n not in occupied and n not in seen:
+                        seen.add(n)
+                        todo.append(n)
+            if len(patch) > len(best):
+                best = patch
+    return sorted(best, key=lambda c: (c[1], c[0]))
 
 
 class Session:

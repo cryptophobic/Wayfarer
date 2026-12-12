@@ -199,12 +199,19 @@ class TerrainBuilder:
         return dist
 
     def _borders(self):
-        """Each wall tile takes the border material of the region on its side of the cell."""
+        """Each wall tile takes the border material of the region on its side of the cell; a fat
+        world's village is fenced all round: a wall tile beside any of its tiles is fence (else the
+        fence broke off where the border steps, the gaps filled with the neighbour's bushes)."""
         cw, own, biomes = self.w.width, self.w.owner, self.w.biomes
+        tw, reg = self.tw, self.region
         for t, r in enumerate(self.region):
             if r != WALL:
                 continue
             tx, ty = t % self.tw, t // self.tw
+            if self.w.fat and any(0 <= n < len(reg) and reg[n] != WALL and biomes[reg[n]] == "village"
+                                for n in ((t - 1) if tx > 0 else -1, (t + 1) if tx < tw - 1 else -1, t - tw, t + tw)):
+                self.tiles[t] = M["fence"]
+                continue
             c = ty // 2 * cw + tx // 2
             dx, dy = (1 if tx % 2 else -1), (1 if ty % 2 else -1)
             near = []

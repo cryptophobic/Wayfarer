@@ -7,11 +7,17 @@
     "street (0), front (the house's or smithy's front), yard (the house's back, where the yard starts),",
     "back (the end of the yard: the byre's or barn's front). The first spot that is free is taken.",
     "look: street, back (away from it), along, against (along the street, either way).",
-    "herd: beasts loose in the yard, at a random tile of along x away (or or_shift tiles over), facing along or against.",
-    "one_in_village: only the first that goes in the whole village (a bull, the cowherd); with: placed next if it went.",
+    "herd: beasts loose in the yard, at a random tile of along x away (or or_shift tiles over), facing along or against;",
+    "weights of kinds: one drawn a yard (only cows now: sheep graze on the meadow, swine in the wood, both out of the gates).",
+    "anchor: a find-spot's kind recorded in front of the thing (the chicken coop's spot by its door).",
+    "one_in_village: only the first that goes in the whole village (a bull, the cowherd; among: only in that herd);",
+    "with: placed next if it went.",
     "A thing: kind (or weights of kinds, one drawn), chance (default 1), spots, look, and more fields",
-    "written to it as they are (use, breed...). A person: role instead of kind (Unity picks the model).",
-    "Things stand on 'prop' tiles no one walks through; never on a door path or a find-spot's cell."
+    "written to it as they are (use, breed, a wagon's load...). A person: role instead of kind (Unity picks the model).",
+    "Things stand on 'prop' tiles no one walks through; never on a door path or a find-spot's cell.",
+    "fields: the open land far from the houses cut into plots, the biggest first (sides up to max_long by",
+    "max_short): a field from field_area tiles (every orchard_of-th one an orchard, a fruit tree every",
+    "orchard_every tiles), a kitchen garden below; a grass balk round each."
   ],
 
   "streets": {"min_length": 9, "track_from_edge": 8, "track_beyond": 30},
@@ -19,7 +25,7 @@
   "households": {
     "max": 14, "every": 2, "from_street_end": 3,
     "barn_every": 3,
-    "setback": 3, "inn_setback": 3,
+    "setback": 3, "inn_setback": 3, "apart": 2,
     "house":    {"size": [6, 4], "along": -3},
     "yard": 6,
     "byre":     {"size": [6, 4], "along": -5},
@@ -32,7 +38,8 @@
   },
   "smithy": {"size": [6, 4], "along": -3, "street_from": 6, "street_to": 30, "every": 2},
   "pond": {"rx": [4, 1.5], "ry": [3, 1], "from_edge": 3, "shore": 2},
-  "fields": {"clear_of": 3, "from_green": 18, "from_edge": 2, "anchors": 12},
+  "fields": {"clear_of": 3, "from_green": 18, "from_edge": 2, "anchors": 12,
+             "max_long": 22, "max_short": 9, "min_side": 3, "min_area": 15, "field_area": 50, "orchard_every": 3, "orchard_of": 2},
 
   "furnish": {
     "inn": [
@@ -50,15 +57,18 @@
       {"kind": "bucket", "chance": 0.2, "spots": [[-2, -1, "front", -1, 0], [1, 2, "front", -1, 0]], "look": "street"}
     ],
     "byre": [
-      {"herd": "cow", "more_chance": 0.6, "along": [-5, 4], "away": [["yard", 1], ["back", -1]], "size": [2, 1], "or_shift": -3,
-       "one_in_village": {"kind": "bull", "chance": 0.3}},
+      {"kind": "chicken coop", "chance": 0.6, "anchor": "chicken coop", "look": "street", "spots": [
+        [-6, -4, "back", -3, -1], [4, 6, "back", -3, -1], [-6, -4, "yard", 1, 3], [4, 6, "yard", 1, 3],
+        [-7, -5, "back", -3, -1], [5, 7, "back", -3, -1]]},
+      {"herd": {"cow": 1.0}, "more_chance": 0.6, "along": [-5, 4], "away": [["yard", 1], ["back", -1]],
+       "size": [2, 1], "or_shift": -3, "one_in_village": {"kind": "bull", "chance": 0.3, "among": "cow"}},
       {"kind": "bucket", "chance": 0.6, "spots": [[1, 2, "back", -1, 0], [-5, -4, "back", -1, 0]], "look": "street"},
       {"role": "cowherd", "one_in_village": true, "spots": [[4, 5, "yard", 0, 1], [-6, -5, "yard", 0, 1]], "look": "back",
        "with": {"kind": "dog", "breed": {"husky": 0.5, "shiba": 0.5},
                 "spots": [[5, 6, "yard", 0, 1], [4, 5, "yard", 1, 2], [-5, -4, "yard", 0, 1]], "look": "against"}}
     ],
     "barn": [
-      {"kind": "wagon", "look": "along", "spots": [
+      {"kind": "wagon", "load": {"hay": 0.35, "sacks": 0.2, "crates": 0.15, "barrels": 0.1, "none": 0.2}, "look": "along", "spots": [
         [-5, -1, "yard", 2, 4], [1, 5, "yard", 2, 4], [-6, -2, "yard", 2, 4], [2, 6, "yard", 2, 4],
         [-5, -1, "yard", 1, 3], [1, 5, "yard", 1, 3], [-6, -2, "yard", 1, 3], [2, 6, "yard", 1, 3],
         [-5, -1, "yard", 3, 5], [1, 5, "yard", 3, 5], [-6, -2, "yard", 3, 5], [2, 6, "yard", 3, 5]]},
@@ -84,7 +94,7 @@
     "well": {
       "_about": "Round the well (its top-left tile is 0, 0; x east, y south), in a shuffled order.",
       "around": [[-1, -1], [2, -1], [-1, 2], [2, 2], [2, 0], [-1, 1]],
-      "things": ["bucket", "bucket", "barrel"], "facing": "s",
+      "things": ["bucket", "barrel"], "facing": "s",
       "pair": {"roles": ["woman at the well", "girl with a bucket"],
                "at": [[-4, 1, "e"], [-4, 0, "e"], [3, 0, "e"], [0, 3, "s"], [1, -3, "n"]]}
     },
