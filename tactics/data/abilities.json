@@ -65,6 +65,13 @@
     "target": "self",
     "guard": true
   },
+  "heal": {
+    "name": {"uk": "зцілення", "en": "healing", "ru": "исцеление"},
+    "about": "A hurt friend next to Eli, or Eli himself, gets 20 health back (never above the full). Each of them once a battle.",
+    "target": "ally",
+    "heal": 20,
+    "once": true
+  },
   "calm": {
     "name": {"uk": "заспокоїти", "en": "calm", "ru": "успокоить"},
     "about": "No damage: the target loses 30 x its fear of spirit, 10 less for every earlier calm on it (30, 20, 10, 10...). Only on someone looking at you (you are in front of it: straight ahead or a front diagonal).",

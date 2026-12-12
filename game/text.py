@@ -810,6 +810,9 @@ class BattleText:
                         + " or after an ally, a blow on you breaks it")
         if a.range > 1:
             bits.append(f"range {a.range}")
+        if a.heal:
+            bits.append(f"gives back {a.heal} health to a hurt friend next to you or to yourself"
+                        + (", each once a battle" if a.once else ""))
         if a.target == "self" and not a.group and not a.hold:
             bits.append("on yourself")
         if a.cooldown:
@@ -821,7 +824,7 @@ class BattleText:
             bits.append("only from right behind")
             if a.weak_spot:
                 bits.append(f"knowing weak spots also from the rear diagonals, x{a.weak_spot:g}")
-        if a.once:
+        if a.once and not a.heal:
             bits.append("once per enemy")
         if a.turns:
             bits.append("it turns to you")
@@ -885,6 +888,8 @@ class BattleText:
             return f"{who(e[1])} wavers: {why} (spirit -{e[3]:g})"
         if k == "died":
             return f"{who(e[1])} falls"
+        if k == "healed":
+            return f"{who(e[1])} heals {who(e[2])}: +{e[3]}"
         if k == "calmed":
             return f"{who(e[1])} calms {who(e[2])}"
         if k == "yielded":
@@ -989,6 +994,9 @@ class UkrainianBattle(BattleText):
                         + " або після супутника, удар по тобі збиває")
         if a.range > 1:
             bits.append(f"дальність {a.range}")
+        if a.heal:
+            bits.append(f"повертає {a.heal} здоров'я пораненому супутникові поруч або собі"
+                        + (", кожному раз за бій" if a.once else ""))
         if a.target == "self" and not a.group and not a.hold:
             bits.append("на себе")
         if a.requires == "unseen":
@@ -1000,7 +1008,7 @@ class UkrainianBattle(BattleText):
             bits.append("лише прямо зі спини")
             if a.weak_spot:
                 bits.append(f"знаючи вразливості, і з задніх діагоналей, ×{a.weak_spot:g}")
-        if a.once:
+        if a.once and not a.heal:
             bits.append("раз на ворога")
         if a.turns:
             bits.append("повертає до тебе")
@@ -1065,6 +1073,8 @@ class UkrainianBattle(BattleText):
             return f"{who(e[1])} тремтить: {why} (дух -{e[3]:g})"
         if k == "died":
             return f"{who(e[1])} падає"
+        if k == "healed":
+            return f"{who(e[1])} зцілює: {who(e[2])}, +{e[3]}"
         if k == "calmed":
             return f"{who(e[1])} заспокоює: {who(e[2])}"
         if k == "yielded":

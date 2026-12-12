@@ -13,6 +13,9 @@ corner) and one action: an ability or a dash (the move again). Abilities are dat
   for `weak_spot` x damage (rounded down);
 - once: the blow lands on each enemy once a battle (Rhen's backstab: a crit the enemy then
   watches for, `Unit.stabbed`, event `wary`); the user's other blows are not touched;
+- heal N (target "ally": a friend in range or the user itself, only one who is hurt): the
+  target gets N health back, never above its full; with `once` each of them once a battle
+  (Eli's healing; `Unit.healed`, event `healed`; RULES_HISTORY §23);
 - turns: the target turns its attention (and its face) to the user;
 - guard: the user takes half damage until its next turn;
 - calm N: the target loses N x its `fear` spirit (no damage); requires "seen": only on a target
@@ -134,6 +137,8 @@ class Ability:
     hits: int = 1                        # blows per use, each `damage`
     range: int = 1                       # Chebyshev distance; 1 = melee, 8 directions
     target: str = "enemy"                # "enemy" | "self" | "cell" (any cell in range: an area)
+                                         # | "ally" (a friend in range or the user itself)
+    heal: int = 0                        # gives the target this much health back, up to its full
     requires: str | None = None          # "unseen" | "behind" | "seen"
     weak_spot: float = 0.0               # "behind": damage factor from the rear diagonals if known
     once: bool = False                   # lands on each enemy once a battle (`Unit.stabbed`)
@@ -232,6 +237,7 @@ class Unit:
                                          # of an ability that `exposes` (the sword) opens it again
     rallied: int = 0                     # extra Initiative for the next round's order
     stabbed: bool = False                # has taken a blow that lands `once`: no second one
+    healed: bool = False                 # has been healed by an ability that works `once`
     heard: int = 0                       # has heard a sermon and won't sit for another (2: until a
                                          # weapon's blow after its repentance, `renew`)
     repents: int = 0                     # 2 from the sermon, 1 in the round it goes last (or was
@@ -503,6 +509,9 @@ def can_use(b, user, ability, target):
                                              for e in b.units)
     if ability.target == "self":
         return target.id == user.id
+    if ability.target == "ally":         # a friend in reach (or the user) who is hurt
+        return (target.side == user.side and range_dist(b, user.pos, target.pos) <= ability.range
+                and target.hp < target.spec.hp and not (ability.once and target.healed))
     if target.side == user.side or range_dist(b, user.pos, target.pos) > ability.range:
         return False
     if b.rules.line_of_sight and ability.range > 1 and not clear_line(b, user.pos, target.pos):
@@ -603,6 +612,15 @@ def step(b, action, check=True):
         if a.slip:                                  # a dash, and nobody hits him as he goes
             events.append(("used", u.id, a.name, u.id))
             b = replace(_set(b, u.id, trick=False), mp=b.mp + full_move(u), acted=True, slip=True)
+            return b, events
+        if a.target == "ally":                      # healing: nobody's attention moves
+            b = replace(b, acted=True)
+            events.append(("used", u.id, a.name, t.id))
+            if t.id != u.id:
+                b = _set(b, u.id, facing=facing_to(u.pos, t.pos))
+            amount = min(a.heal, t.spec.hp - t.hp)
+            b = _set(b, t.id, hp=t.hp + amount, healed=t.healed or a.once)
+            events.append(("healed", u.id, t.id, amount))
             return b, events
         factor = damage_factor(b, u, a, t) * stance_factor(u, a)
         b = replace(b, acted=True)
