@@ -31,7 +31,35 @@ RECIPE = json.loads((Path(__file__).parent / "data" / "village.json").read_text(
 
 LOOKS = {"street": (0, -1), "back": (0, 1), "along": (1, 0), "against": (-1, 0)}
 # fields of a recipe's thing that say how to place it; the rest are written onto it as they are
-HOW = {"kind", "role", "chance", "spots", "look", "one_in_village", "with", "on_wall"}
+HOW = {"kind", "role", "chance", "spots", "look", "one_in_village", "with", "on_wall", "anchor"}
+
+
+def _largest_rect(tiles, tw, long, short):
+    """The largest rectangle (x0, y0, x1, y1) wholly in a set of tiles, its sides at most long
+    and short (either way round); None if the set is empty."""
+    if not tiles:
+        return None
+    xs, ys = [t % tw for t in tiles], [t // tw for t in tiles]
+    gx0, gy0, gx1, gy1 = min(xs), min(ys), max(xs), max(ys)
+    best, rect = 0, None
+    heights = [0] * (gx1 - gx0 + 1)
+    for y in range(gy0, gy1 + 1):
+        for i in range(len(heights)):
+            heights[i] = heights[i] + 1 if y * tw + gx0 + i in tiles else 0
+        # every run of columns: the lowest height over it (capped), the widest it may be
+        for i in range(len(heights)):
+            hmin = 10 ** 9
+            for j in range(i, min(len(heights), i + long)):
+                hmin = min(hmin, heights[j])
+                if hmin == 0:
+                    break
+                wdt = j - i + 1
+                hgt = min(hmin, long if wdt <= short else short)
+                if wdt > short and hgt > short:
+                    hgt = short
+                if wdt * hgt > best:
+                    best, rect = wdt * hgt, (gx0 + i, y - hgt + 1, gx0 + j, y)
+    return rect
 
 
 class VillagePlanner:
@@ -89,6 +117,17 @@ class VillagePlanner:
         xs, ys = [t % tw for t in tiles], [t // tw for t in tiles]
         self.buildings.append({"kind": kind, "x": min(xs), "y": min(ys), "w": max(xs) - min(xs) + 1,
                                "h": max(ys) - min(ys) + 1, "facing": facing, **more})
+
+    def _apart(self, tiles, gap):
+        """No other building within `gap` tiles (roofs overhang their walls: with one tile
+        between them two eaves all but touch)."""
+        tw = self.tw
+        for b in self.buildings:
+            for t in tiles:
+                x, y = t % tw, t // tw
+                if b["x"] - gap <= x < b["x"] + b["w"] + gap and b["y"] - gap <= y < b["y"] + b["h"] + gap:
+                    return False
+        return True
 
     def ring_free(self, tiles, ring=1):
         """The tiles, and a ring round them, all free (buildings never touch)."""
@@ -264,7 +303,7 @@ class VillagePlanner:
         g0, g1 = H["garden"]["along"]
         garden = R(x, y, horiz, side, g0, g1, back, back + H["garden"]["deep"])
         parts = [p for p in (house, out, hay, shed) if p is not None]
-        if any(p is None for p in (house, out)) or not all(self.ring_free(p) for p in parts):
+        if any(p is None for p in (house, out)) or not all(self.ring_free(p) and self._apart(p, H["apart"]) for p in parts):
             return False
         # all four buildings apart from each other as well as from the rest
         if len({t for p in parts for t in p}) != sum(len(p) for p in parts):
@@ -363,11 +402,45 @@ class VillagePlanner:
                     seen.add(n)
                     q.append((n, d + 1))
         hx, hy = hub % tw, hub // tw
-        field = [t for t, e in self.edge.items()
-                 if e >= F["from_edge"] and t not in near and math.hypot(t % tw - hx, t // tw - hy) > F["from_green"]]
-        self.put(field, "field", block=False)
-        for t in field[::max(1, len(field) // F["anchors"])]:
+        land = {t for t, e in self.edge.items()
+                if e >= F["from_edge"] and t not in near and math.hypot(t % tw - hx, t // tw - hy) > F["from_green"]}
+        # the land cut into plots, the biggest first: a long strip of field, or a kitchen garden
+        # where only a small one fits; a grass balk a tile wide round each
+        plots = []
+        while True:
+            rect = _largest_rect(land, tw, F["max_long"], F["max_short"])
+            if not rect:
+                break
+            x0, y0, x1, y1 = rect
+            w, h = x1 - x0 + 1, y1 - y0 + 1
+            if min(w, h) < F["min_side"] or w * h < F["min_area"]:
+                break
+            tiles = [y * tw + x for y in range(y0, y1 + 1) for x in range(x0, x1 + 1)]
+            kind = "field" if w * h >= F["field_area"] else "garden"
+            if kind == "field" and len(plots) % F["orchard_of"] == F["orchard_of"] - 1 and min(w, h) >= 5:
+                kind = "orchard"   # every so many plots: fruit trees in rows on the grass
+                k = F["orchard_every"]
+                for y in range(y0 + 1, y1, k):
+                    for x in range(x0 + 1, x1, k):
+                        self._tree(y * tw + x)
+            else:
+                self.put(tiles, kind, block=False)
+            plots.append((kind, tiles))
+            land -= {y * tw + x for y in range(y0 - 1, y1 + 2) for x in range(x0 - 1, x1 + 2)}
+        fields = [t for kind, tiles in plots if kind == "field" for t in tiles]
+        for t in fields[::max(1, len(fields) // F["anchors"])]:
             self.anchor("field", t)
+        for kind, tiles in plots:
+            if kind == "garden":
+                self.anchor("garden", tiles[len(tiles) // 2])
+
+    def _tree(self, t):
+        """A fruit tree on its tile (no one walks through it)."""
+        self.tb.tiles[t] = self.M["prop"]
+        self.taken_by_props.add(t)
+        self.tb.forbidden.add(t)
+        self.taken.add(t)
+        self.props.append({"kind": "fruit tree", "x": t % self.tw, "y": t // self.tw, "w": 1, "h": 1, "facing": "s"})
 
     # --- the furnishing ---------------------------------------------------------
     def _open(self, t):
@@ -405,6 +478,17 @@ class VillagePlanner:
         tiles = self._rect(x, y, horiz, side, a0, a1, base + d0, base + d1)
         return self._tiles_thing(kind, tiles, self._facing(frame, *look), **more)
 
+    def _anchor_before(self, prop, kind):
+        """A find-spot's place in front of a thing (the coop's door): the tiles one to three out
+        from the middle of the side it faces (spots.py keeps those whose cell stays clear)."""
+        dx, dy = {"n": (0, -1), "s": (0, 1), "e": (1, 0), "w": (-1, 0)}[prop["facing"]]
+        cx = prop["x"] + (prop["w"] - 1) // 2 if dx == 0 else (prop["x"] + prop["w"] - 1 if dx > 0 else prop["x"])
+        cy = prop["y"] + (prop["h"] - 1) // 2 if dy == 0 else (prop["y"] + prop["h"] - 1 if dy > 0 else prop["y"])
+        for k in (1, 2, 3):
+            x, y = cx + dx * k, cy + dy * k
+            if 0 <= x < self.tw and 0 <= y < len(self.tb.tiles) // self.tw:
+                self.anchor(kind, y * self.tw + x)
+
     def _draw(self, value):
         """A recipe value as it is, or one of {choice: weight} drawn (weights in order, summing to 1)."""
         if not isinstance(value, dict):
@@ -440,6 +524,8 @@ class VillagePlanner:
             kind, more = self._draw(item["kind"]), {}
         more.update({k: self._draw(v) for k, v in item.items() if k not in HOW and not k.startswith("_")})
         went = any(self._spot(kind, frame, lines, s, look, **more) for s in item["spots"])
+        if went and "anchor" in item:
+            self._anchor_before(self.props[-1], item["anchor"])
         if went and once:
             done.add(key)
         if went and "with" in item:

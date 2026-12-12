@@ -17,7 +17,7 @@ DECOYS = (0, 1, 1, 2)   # empty spots per region, one of these at random
 
 # a fat world's village (village.py): where each spot belongs, by what was built there
 AT = {"shed": ("shed",), "workshop": ("shed",), "barn": ("barn",), "stable": ("barn", "byre"),
-      "chicken_coop": ("byre", "shed"), "smithy": ("smithy",), "kitchen": ("house",), "cellar": ("house",),
+      "chicken_coop": ("chicken coop",), "smithy": ("smithy",), "kitchen": ("house",), "cellar": ("house",),
       "attic": ("house",), "inn": ("inn", "house"), "well": ("well",), "garden": ("garden",),
       "orchard": ("garden",), "scarecrow": ("field", "garden"), "market_stall": ("green",),
       "old_cart": ("barn", "field")}

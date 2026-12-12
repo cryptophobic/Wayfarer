@@ -243,12 +243,12 @@ def test_things_placed_by_hand_block_and_the_village_grows_round_them(tmp_path, 
     from worldgen.terrain import M
     monkeypatch.setattr(places, "FOLDER", tmp_path)
     w0 = generate(3, 180, 132, fat=True)
-    # a 6 x 4 patch of field and a 2 x 1 one next to it (fields are never on anything reserved)
+    # a 6 x 4 patch of field or garden and a 2 x 1 one next to it (plots are never on anything reserved)
     def patch(ww, hh, skip=()):
         for t, m in enumerate(w0.tiles):
             x, y = t % w0.tw, t // w0.tw
             tiles = [(y + dy) * w0.tw + x + dx for dy in range(hh) for dx in range(ww)]
-            if x + ww < w0.tw and all(w0.tiles[n] == M["field"] and n not in skip for n in tiles):
+            if x + ww < w0.tw and all(w0.tiles[n] in (M["field"], M["garden"]) and n not in skip for n in tiles):
                 return x, y, tiles
     hx, hy, house = patch(6, 4)
     bx, by, bench = patch(2, 1, skip={n + d for n in house for d in (-2, -1, 0, 1, 2)})
