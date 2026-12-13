@@ -5,7 +5,7 @@ Guidance for Claude Code when working in this repository.
 ## What this is
 
 **Wayfarer**: a top-down adventure game with procedurally generated worlds. A
-hobby project, vibe-coded for fun, in Python 3.14 + pygame-ce. The world is
+real project meant to be released (see Goals below), in Python 3.14 + pygame-ce, with Unity drawing it. The world is
 split into organic regions joined by small doors. Item puzzles are placed
 backward from the finish, NPCs know the hints, and every generated world is
 **solvable by construction**, with a checker that proves it.
@@ -13,6 +13,13 @@ backward from the finish, NPCs know the hints, and every generated world is
 Ideas come from two earlier projects by the user (reference only, don't import from them):
 - `~/PycharmProjects/adventure`: the two-conqueror region generator and the design notes (`README.md`, `adventure_project_summary.md`).
 - `~/PycharmProjects/OrenPrototype`: actors built from behaviours that react to messages. Keep the idea and drop the machinery (promise broker, command pipeline, retries, a Protocol per class).
+
+## Goals (the user, 2026-12-13)
+
+This is not a hobby project. In order:
+1. Go the whole way from building to a release.
+2. Earn from it (sales, ads and so on); with no experience behind it, not paying off is acceptable.
+3. Release with no stupid bugs: this one is not negotiable.
 
 ## Commands
 
@@ -143,6 +150,6 @@ Known gaps:
 ## Conventions
 
 - Talk with the user and write design docs (`game_system/`: `design_notes.md`, `RULES_HISTORY.md`, `lore/`, `tactics/`; `hypothesis/`; the project README, in English, is `game_system/README.md`) in Ukrainian; code, comments, commit messages and this file stay in English.
-- Keep it simple and readable; this is a fun project, not an engine. Use plain functions and dataclasses, and no Protocol for every class.
+- Keep it simple and readable; this is a game to be shipped, not an engine. Use plain functions and dataclasses, and no Protocol for every class.
 - Use dataclasses for data, keep the rules as data in `rules.py`, and keep randomness seeded.
 - Show visual changes by rendering a PNG headlessly (`tools/view.py --png`) and looking at it.
