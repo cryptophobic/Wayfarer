@@ -752,7 +752,7 @@ class BattleText:
     menu_keys = "Keyboard: arrows, Q / E a page, S the numbers back, Enter start, Esc quit. In a battle Esc (Share) comes back here."
     menu_pair, menu_foe, menu_other, menu_plays = "Pair", "Against", "Or another preset", "The heroes are played by"
     menu_and, menu_none, menu_you, menu_agent = " and ", "-", "you", "the agent"
-    menu_foes = {"wolves": "three wolves", "wolves_four": "four wolves", "yardstick": "two fearless watchmen, 100 HP", "wolves_open": "four wolves, open field", "wolves_five": "five wolves",
+    menu_foes = {"wolves": "three wolves", "wolves_four": "four wolves", "wolves_split": "four wolves, two run ahead", "yardstick": "two fearless watchmen, 100 HP", "wolves_open": "four wolves, open field", "wolves_five": "five wolves",
                  "wolves_bear": "three wolves and a bear",
                  "guards": "two watchmen", "robbers": "two robbers (knife and bow)", "brigands": "two brigands"}
     menu_was, menu_place = "(was {})", "the place"
@@ -936,7 +936,7 @@ class UkrainianBattle(BattleText):
     menu_keys = "Клавіатура: стрілки, Q / E — сторінка, S — числа як були, Enter — почати, Esc — вийти. У бою Esc (Share) повертає сюди."
     menu_pair, menu_foe, menu_other, menu_plays = "Пара", "Проти кого", "Або інший пресет", "За героїв грає"
     menu_and, menu_none, menu_you, menu_agent = " і ", "—", "ти", "агент"
-    menu_foes = {"wolves": "троє вовків", "wolves_four": "четверо вовків", "yardstick": "двоє безстрашних вартових по 100", "wolves_open": "четверо вовків у полі", "wolves_five": "п'ятеро вовків",
+    menu_foes = {"wolves": "троє вовків", "wolves_four": "четверо вовків", "wolves_split": "четверо вовків, двоє біжать уперед", "yardstick": "двоє безстрашних вартових по 100", "wolves_open": "четверо вовків у полі", "wolves_five": "п'ятеро вовків",
                  "wolves_bear": "троє вовків і ведмідь",
                  "guards": "двоє вартових", "robbers": "двоє розбійників (ніж і лук)", "brigands": "двоє грабіжників"}
     menu_was, menu_place = "(було {})", "місце"
