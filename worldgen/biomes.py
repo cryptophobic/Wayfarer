@@ -54,16 +54,19 @@ VILLAGE_NEIGHBOURS = ["meadow", "forest", "lake", "meadow"]
 
 
 def assign_biomes_fat(world, rng):
-    """As assign_biomes, but swamp and ruins only in the small regions (the ruins next to the
-    tower, the swamp the small one farthest from it), and the village's neighbours given to
-    farmland, woods and water first."""
+    """As assign_biomes, but swamp and ruins only in the small regions (the ruins near the
+    tower but not against it: the tower stands on a plateau, and its neighbour is all slope,
+    where no ruin reads; the swamp the small one farthest from it), and the village's
+    neighbours given to farmland, woods and water first."""
     n = len(world.regions)
     biomes = [None] * n
     biomes[world.start], biomes[world.finish] = "village", "tower"
     hops = world.hops_from(world.finish)
     small = sorted((r for r in world.small if r != world.finish), key=lambda r: (hops[r], r))
     if small:
-        biomes[small[0]] = "ruins"
+        biomes[small[0]] = "ruins"   # for now: the draws below stay as they always were
+    clear = [r for r in small[:-1] if not _touches(world, r, world.finish)]
+    ruins = clear[0] if clear else (small[0] if small else None)
     if len(small) > 1:
         biomes[small[-1]] = "swamp"
     adj = world.adjacency(("tree", "shortcut", "closed"))
@@ -92,7 +95,22 @@ def assign_biomes_fat(world, rng):
             if pick not in near:
                 break
         biomes[r] = pick
+    if ruins is not None and ruins != small[0]:   # the ruins move off the tower's slope; what was drawn there goes next door
+        biomes[small[0]], biomes[ruins] = biomes[ruins], "ruins"
     world.biomes = biomes
+
+
+def _touches(world, r, other, reach=2):
+    """Whether region r comes within `reach` cells of region `other` (across the wall between)."""
+    w, own, n = world.width, world.owner, len(world.owner)
+    for c in world.regions[r]:
+        x, y = c % w, c // w
+        for dy in range(-reach, reach + 1):
+            for dx in range(-reach, reach + 1):
+                i = (y + dy) * w + x + dx
+                if 0 <= x + dx < w and 0 <= i < n and own[i] == other:
+                    return True
+    return False
 
 
 def name_regions(world, rng):
