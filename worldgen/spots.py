@@ -21,7 +21,7 @@ AT = {"shed": ("shed",), "workshop": ("shed",), "barn": ("barn",), "stable": ("b
       "attic": ("house",), "inn": ("inn", "house"), "well": ("well",), "garden": ("garden",),
       "orchard": ("garden",), "scarecrow": ("field", "garden"), "market_stall": ("green",),
       "old_cart": ("barn", "field"),
-      "altar": ("altar",)}   # the ruins (ruins.py): before the altar that looks at the sealed spring
+      "altar": ("altar",), "chapel": ("chapel",)}   # the ruins (ruins.py): before the altar that looks at the sealed spring
 
 
 def place_spots(w):

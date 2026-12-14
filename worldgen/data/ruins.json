@@ -7,8 +7,155 @@
     "spring: the dry basin with the Church's seal in it (size x size tiles), on the free square nearest",
     "the region's middle (within `search` tiles of it), `ring` free tiles round it, never on the middle itself.",
     "altar: before the spring on the side toward the middle, `gap` tiles from the basin, size [along, deep],",
-    "looking at the spring; the find-spot 'altar' (if this world has one) is laid in front of it."
+    "looking at the spring; the find-spot 'altar' (if this world has one) is laid in front of it.",
+    "groups: who lives in the ruins now, each a little layout of props (dx dy from the group's corner,",
+    "as if the group looks south; it is turned whichever way fits). Placed in order, each on the free",
+    "spot whose distance from the spring comes nearest `distance` [least, best, most] tiles, a free tile",
+    "round every group; `wall`: rather where old walls stand near (a scholar reads their inscriptions).",
+    "`count` copies of it, at least `apart` tiles from each other. A villager whose `facing` is",
+    "\"spring\" looks at the seal.",
+    "`clear`: old walls and heaps of rubble this many tiles round a group are cleared to the floor",
+    "(the folk made room for themselves); a spot needing less clearing is liked better.",
+    "`turn`: false keeps a group as laid out (its front to the camera, to the south).",
+    "An item's `anchor` names a find-spot that goes just before its front (the chapel's spot before its ruin)."
   ],
-  "spring": {"kind": "sealed spring", "size": 4, "search": 12, "ring": 2},
-  "altar": {"kind": "altar", "size": [2, 1], "gap": 2}
+  "spring": {
+    "kind": "sealed spring",
+    "size": 4,
+    "search": 12,
+    "ring": 2
+  },
+  "altar": {
+    "kind": "altar",
+    "size": [
+      2,
+      1
+    ],
+    "gap": 2
+  },
+  "groups": [
+    {
+      "name": "church guard's camp",
+      "distance": [
+        4,
+        6,
+        10
+      ],
+      "count": 1,
+      "items": [
+        {
+          "kind": "guard tent",
+          "dx": 0,
+          "dy": 0,
+          "w": 3,
+          "h": 2,
+          "facing": "s"
+        },
+        {
+          "kind": "campfire",
+          "dx": 1,
+          "dy": 4
+        },
+        {
+          "kind": "villager",
+          "role": "church guard",
+          "dx": 3,
+          "dy": 4,
+          "facing": "spring"
+        }
+      ],
+      "clear": 2
+    },
+    {
+      "name": "chapel",
+      "distance": [
+        6,
+        10,
+        22
+      ],
+      "count": 1,
+      "clear": 2,
+      "turn": false,
+      "items": [
+        {
+          "kind": "chapel ruin",
+          "dx": 0,
+          "dy": 0,
+          "w": 3,
+          "h": 2,
+          "facing": "s",
+          "anchor": "chapel"
+        }
+      ]
+    },
+    {
+      "name": "scholar's table",
+      "distance": [
+        5,
+        9,
+        16
+      ],
+      "count": 1,
+      "wall": true,
+      "items": [
+        {
+          "kind": "scholar table",
+          "dx": 0,
+          "dy": 1,
+          "w": 2,
+          "h": 1,
+          "facing": "s"
+        },
+        {
+          "kind": "villager",
+          "role": "scholar",
+          "dx": 1,
+          "dy": 0,
+          "facing": "s"
+        }
+      ],
+      "clear": 2
+    },
+    {
+      "name": "treasure hunters' pit",
+      "distance": [
+        7,
+        12,
+        24
+      ],
+      "count": 3,
+      "apart": 6,
+      "items": [
+        {
+          "kind": "dig pit",
+          "dx": 0,
+          "dy": 0,
+          "w": 3,
+          "h": 2,
+          "facing": "s"
+        }
+      ],
+      "clear": 2
+    },
+    {
+      "name": "treasure hunter",
+      "distance": [
+        7,
+        12,
+        24
+      ],
+      "count": 1,
+      "near": "dig pit",
+      "items": [
+        {
+          "kind": "villager",
+          "role": "treasure hunter",
+          "dx": 0,
+          "dy": 0,
+          "facing": "n"
+        }
+      ],
+      "clear": 2
+    }
+  ]
 }
