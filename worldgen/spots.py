@@ -20,7 +20,8 @@ AT = {"shed": ("shed",), "workshop": ("shed",), "barn": ("barn",), "stable": ("b
       "chicken_coop": ("chicken coop",), "smithy": ("smithy",), "kitchen": ("house",), "cellar": ("house",),
       "attic": ("house",), "inn": ("inn", "house"), "well": ("well",), "garden": ("garden",),
       "orchard": ("garden",), "scarecrow": ("field", "garden"), "market_stall": ("green",),
-      "old_cart": ("barn", "field")}
+      "old_cart": ("barn", "field"),
+      "altar": ("altar",)}   # the ruins (ruins.py): before the altar that looks at the sealed spring
 
 
 def place_spots(w):
@@ -80,18 +81,23 @@ def place_spots(w):
                 break
             cell = rng.choice(free)
             spot = options.pop(rng.randrange(len(options)))
+            laid_here = _anchor_cells(w, spot.name, used, region) if laid else []
+            if laid_here:   # laid out (the ruins' altar): where its thing is
+                cell = laid_here[0]
             used.add(cell)
             free = [c for c in free if _apart(w, c, cell)]
             w.spots.append(PlacedSpot(spot.name, region, cell, ""))
 
 
-def _anchor_cells(w, name, used):
-    """Cells where a spot of this name fits in a fat village: by a thing of its kind, all four
-    tiles walkable and reachable, away from what is placed already."""
-    tiles = [t for kind in AT.get(name, ()) for t in w.anchors.get(kind, ())]
+def _anchor_cells(w, name, used, region=None):
+    """Cells where a spot of this name fits in a fat world's laid-out region (the village by
+    default, or the ruins): by a thing of its kind, all four tiles walkable and reachable, away
+    from what is placed already."""
+    region = w.start if region is None else region
+    tiles = [t for kind in AT.get(name, ()) for t in w.anchors.get(kind, ()) if w.owner[_cell_of(w, t)] == region]
     if not tiles:
         return []
-    reach = _reachable_tiles(w, w.start)
+    reach = _reachable_tiles(w, region)
     cells = sorted({_cell_of(w, t) for t in tiles})
     return [c for c in cells
             if all(_apart(w, c, u) for u in used)

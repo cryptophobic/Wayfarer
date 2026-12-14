@@ -19,6 +19,7 @@ from dataclasses import dataclass
 
 from .regions import WALL
 from .places import place_by_hand
+from .ruins import plan_ruins
 from .village import plan_village
 
 
@@ -156,6 +157,9 @@ class TerrainBuilder:
         place_by_hand(self, M)
         if w.fat:
             plan_village(self, w.start, M, doors)
+            for r, biome in enumerate(w.biomes):
+                if biome == "ruins":
+                    plan_ruins(self, r, M, hubs[r])
         for r in range(len(w.regions)):
             self._carve_region(r, hubs[r], targets[r])
         self._houses()

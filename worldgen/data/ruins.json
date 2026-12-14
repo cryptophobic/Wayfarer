@@ -1,0 +1,14 @@
+{
+  "_about": [
+    "A fat world's ruins laid out as what they were (worldgen/ruins.py): a sanctuary round a spring",
+    "that the Church sealed. The water went, the place died, the folk left; the walls fell in.",
+    "Tiles are about a metre; x east, y south. Everything here is a prop: it blocks the way, and the",
+    "paths are carved round it afterwards (as for the village and the hand placements).",
+    "spring: the dry basin with the Church's seal in it (size x size tiles), on the free square nearest",
+    "the region's middle (within `search` tiles of it), `ring` free tiles round it, never on the middle itself.",
+    "altar: before the spring on the side toward the middle, `gap` tiles from the basin, size [along, deep],",
+    "looking at the spring; the find-spot 'altar' (if this world has one) is laid in front of it."
+  ],
+  "spring": {"kind": "sealed spring", "size": 4, "search": 12, "ring": 2},
+  "altar": {"kind": "altar", "size": [2, 1], "gap": 2}
+}

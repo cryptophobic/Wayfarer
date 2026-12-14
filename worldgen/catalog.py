@@ -151,7 +151,7 @@ SPOTS = dict([
     _s("hunter_lodge", "forest hills", "in a hunter's lodge", "мисливська хатина", "у мисливській хатині"),
     _s("woodcutter_camp", "forest", "in the woodcutters' camp", "табір дроворубів", "у таборі дроворубів"),
     _s("charcoal_pit", "forest", "by the charcoal pit", "вугільна яма", "біля вугільної ями"),
-    _s("bird_nest", "forest ruins", "in a bird's nest", "пташине гніздо", "у пташиному гнізді"),
+    _s("bird_nest", "forest", "in a bird's nest", "пташине гніздо", "у пташиному гнізді"),
     _s("mushroom_ring", "forest swamp", "in a ring of mushrooms", "відьмине коло", "у відьминому колі"),
     _s("fox_den", "forest hills", "in a fox's den", "лисяча нора", "у лисячій норі"),
     _s("old_campfire", "forest hills ruins", "by an old campfire", "старе кострище", "біля старого кострища"),
