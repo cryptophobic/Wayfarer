@@ -8,8 +8,9 @@
     "back (the end of the yard: the byre's or barn's front). The first spot that is free is taken.",
     "look: street, back (away from it), along, against (along the street, either way).",
     "herd: beasts loose in the yard, at a random tile of along x away (or or_shift tiles over), facing along or against;",
-    "weights of kinds: one drawn a yard (only cows now: sheep graze on the meadow, swine in the wood, both out of the gates).",
+    "weights of kinds: one drawn a yard (none now: the cows go out with the village herd, the sheep and swine too; Unity puts the herds out of the gates).",
     "anchor: a find-spot's kind recorded in front of the thing (the chicken coop's spot by its door).",
+    "apart: that many tiles clear of every building, eaves and all (the privy is not stood under a roof).",
     "one_in_village: only the first that goes in the whole village (a bull, the cowherd; among: only in that herd);",
     "with: placed next if it went.",
     "A thing: kind (or weights of kinds, one drawn), chance (default 1), spots, look, and more fields",
@@ -34,7 +35,7 @@
     "byre":     {"size": [6, 4], "along": -5},
     "barn":     {"size": [8, 6], "along": -6},
     "haystack": {"size": [2, 2], "along": 3, "away": 1},
-    "shed":     {"size": [3, 3], "along": 2, "chance": 0.7},
+    "shed":     {"size": [3, 3], "along": 3, "chance": 0.7},
     "garden":   {"along": [-6, 6], "deep": 8},
     "side_lane": [3, -5],
     "trodden_yard": [-5, 5]
@@ -71,12 +72,10 @@
       {"kind": "chicken coop", "chance": 0.6, "anchor": "chicken coop", "look": "street", "spots": [
         [-6, -4, "back", -3, -1], [4, 6, "back", -3, -1], [-6, -4, "yard", 1, 3], [4, 6, "yard", 1, 3],
         [-7, -5, "back", -3, -1], [5, 7, "back", -3, -1]]},
-      {"herd": {"cow": 1.0}, "more_chance": 0.6, "along": [-5, 4], "away": [["yard", 1], ["back", -1]],
-       "size": [2, 1], "or_shift": -3, "one_in_village": {"kind": "bull", "chance": 0.3, "among": "cow"}},
-      {"kind": "bucket", "chance": 0.6, "spots": [[1, 2, "back", -1, 0], [-5, -4, "back", -1, 0]], "look": "street"},
-      {"role": "cowherd", "one_in_village": true, "spots": [[4, 5, "yard", 0, 1], [-6, -5, "yard", 0, 1]], "look": "back",
-       "with": {"kind": "dog", "breed": {"husky": 0.5, "shiba": 0.5},
-                "spots": [[5, 6, "yard", 0, 1], [4, 5, "yard", 1, 2], [-5, -4, "yard", 0, 1]], "look": "against"}}
+      {"kind": "dung heap", "chance": 0.75, "look": "street", "spots": [[-4, -2, "back", 4, 5], [-2, 0, "back", 4, 5], [-8, -7, "back", 1, 3]]},
+      {"kind": "cow", "use": "tethered", "chance": 0.3, "look": "along", "spots": [[-1, 1, "back", -1, 0], [0, 2, "back", -1, 0]]},
+      {"kind": "bucket", "chance": 0.6, "spots": [[1, 2, "back", -1, 0], [-2, -1, "back", -1, 0], [-5, -4, "back", -1, 0]], "look": "street"},
+      {"kind": "outhouse", "chance": 0.6, "apart": 1, "look": "street", "spots": [[-7, -6, "back", 1, 2], [8, 9, "back", 1, 2], [-7, -6, "back", 2, 3], [8, 9, "back", 2, 3]]}
     ],
     "barn": [
       {"kind": "wagon", "load": {"hay": 0.35, "sacks": 0.2, "crates": 0.15, "barrels": 0.1, "none": 0.2}, "look": "along", "spots": [
@@ -88,7 +87,9 @@
         [3, 5, "yard", 1, 2], [3, 5, "back", -2, -1], [3, 5, "yard", 2, 3],
         [-4, -2, "yard", 1, 2], [-4, -2, "back", -2, -1], [-4, -2, "yard", 2, 3],
         [-6, -4, "yard", 1, 2], [-6, -4, "back", -2, -1], [-6, -4, "yard", 2, 3]]},
-      {"kind": "crate", "spots": [[1, 2, "back", -1, 0], [-6, -5, "back", -1, 0]], "look": "street"}
+      {"kind": "crate", "spots": [[1, 2, "back", -2, -1], [-6, -5, "back", -2, -1]], "look": "street"},
+      {"kind": "outhouse", "chance": 0.6, "apart": 1, "look": "street", "spots": [[3, 4, "back", 1, 2], [3, 4, "back", 2, 3], [-8, -7, "back", 1, 2], [-8, -7, "back", 2, 3]]},
+      {"kind": "dung heap", "chance": 0.6, "look": "street", "spots": [[-4, -2, "back", 6, 7], [-1, 1, "back", 6, 7]]}
     ],
     "shed": [
       {"kind": {"crate": 0.5, "carrot crate": 0.5}, "spots": [[2, 3, "back", -1, 0], [4, 5, "back", -1, 0]], "look": "street"},

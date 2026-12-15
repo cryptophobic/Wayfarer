@@ -215,7 +215,8 @@ def test_a_fat_world_has_big_regions_a_small_tower_and_a_laid_out_village():
             assert any(_cell_of(w, t) == s.cell for kind in AT[s.name] for t in w.anchors.get(kind, ())), s.name
     # furnished: folk, beasts and things, each on its own "prop" tiles, none on a find-spot's cell
     kinds = Counter(p["kind"] for p in w.props)
-    assert kinds["villager"] >= 6 and kinds["cow"] > 0 and kinds["wagon"] > 0
+    # (the cows graze out on the meadow by day, so the yards have a dung heap rather than a herd)
+    assert kinds["villager"] >= 6 and kinds["dung heap"] > 0 and kinds["wagon"] > 0
     for p in w.props:
         for y in range(p["y"], p["y"] + p["h"]):
             for x in range(p["x"], p["x"] + p["w"]):

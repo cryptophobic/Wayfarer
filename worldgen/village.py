@@ -31,7 +31,7 @@ RECIPE = json.loads((Path(__file__).parent / "data" / "village.json").read_text(
 
 LOOKS = {"street": (0, -1), "back": (0, 1), "along": (1, 0), "against": (-1, 0)}
 # fields of a recipe's thing that say how to place it; the rest are written onto it as they are
-HOW = {"kind", "role", "chance", "spots", "look", "one_in_village", "with", "on_wall", "anchor"}
+HOW = {"kind", "role", "chance", "spots", "look", "one_in_village", "with", "on_wall", "anchor", "apart"}
 
 
 def _largest_rect(tiles, tw, long, short):
@@ -553,7 +553,14 @@ class VillagePlanner:
         else:
             kind, more = self._draw(item["kind"]), {}
         more.update({k: self._draw(v) for k, v in item.items() if k not in HOW and not k.startswith("_")})
-        went = any(self._spot(kind, frame, lines, s, look, **more) for s in item["spots"])
+        def clear(s):
+            """With "apart": n, a spot n tiles off every building (eaves overhang their walls)."""
+            if "apart" not in item:
+                return True
+            a0, a1, line, d0, d1 = s
+            tiles = self._rect(*frame, a0, a1, lines[line] + d0, lines[line] + d1)
+            return bool(tiles) and self._apart(tiles, item["apart"])
+        went = any(clear(s) and self._spot(kind, frame, lines, s, look, **more) for s in item["spots"])
         if went and "anchor" in item:
             self._anchor_before(self.props[-1], item["anchor"])
         if went and once:
