@@ -569,6 +569,60 @@ class VillagePlanner:
             self._item(item["with"], frame, lines, done)
         return went
 
+    def _fair(self, R):
+        """A small fair round the well: stalls facing it, a trader behind each, goods at one end,
+        a buyer or two before them. Whatever has no room is left out."""
+        rng, tw = self.rng, self.tw
+        cx, cy = self.well % tw + 1, self.well // tw + 1          # the well's middle (it is 2 x 2)
+        lo, hi = R["from_well"]
+        ring = [(cx + dx, cy + dy) for dy in range(-hi, hi + 1) for dx in range(-hi, hi + 1)
+                if lo * lo <= dx * dx + dy * dy <= hi * hi]
+        rng.shuffle(ring)
+        # the widest open grass first: a fair spreads where the green is broad, not in a yard
+
+        grass = {self.M[m] for m in R["on"]}
+
+        def room(x, y):
+            return sum(1 for dy in range(-3, 4) for dx in range(-3, 4)
+                       if 0 <= x + dx < tw and self._open((y + dy) * tw + x + dx)
+                       and self.tb.tiles[(y + dy) * tw + x + dx] in grass)
+        ring.sort(key=lambda t: -room(*t))
+        step = {"e": (1, 0), "w": (-1, 0), "n": (0, -1), "s": (0, 1)}
+        placed, buyers = [], list(R["buyers"])
+        rng.shuffle(buyers)
+        for stall in R["stalls"]:
+            length = stall["length"]
+            for x, y in ring:
+                dx, dy = cx - x, cy - y
+                look = ("e" if dx > 0 else "w") if abs(dx) >= abs(dy) else ("s" if dy > 0 else "n")
+                fx, fy = step[look]
+                ax, ay = (0, 1) if fx else (1, 0)                   # along the stall's length
+                tiles = [(x + ax * i, y + ay * i) for i in range(length)]
+                # behind it the trader, or two (man and wife) at its two ends
+                traders = stall.get("traders", [R["trader"]])
+                at = [length // 2] if len(traders) == 1 else [0, length - 1]
+                behinds = [(x + ax * i - fx, y + ay * i - fy) for i in at]
+                end = (x + ax * length, y + ay * length)
+                front = [(tx + fx, ty + fy) for tx, ty in tiles]
+                need = tiles + behinds + [end] + front
+                if any(abs(tx - px) <= R["apart"] and abs(ty - py) <= R["apart"]
+                       for tx, ty in need for px, py in placed):
+                    continue
+                if not all(0 <= tx < tw and self._open(ty * tw + tx) for tx, ty in tiles + behinds + [end]):
+                    continue
+                if not all(0 <= tx < tw and (self._open(ty * tw + tx) or ty * tw + tx in self.tb.path) for tx, ty in front):
+                    continue   # room before it for the buyers: open ground, or the road
+                self._tiles_thing(stall["kind"], [ty * tw + tx for tx, ty in tiles], look)
+                for (bx, by), role in zip(behinds, traders):
+                    self._tiles_thing("villager", [by * tw + bx], look, role=role)
+                self._tiles_thing(self._draw(R["goods"]), [end[1] * tw + end[0]], look)
+                if buyers and rng.random() < R["buyer_chance"]:
+                    bx, by = front[length // 2]
+                    back = {"e": "w", "w": "e", "n": "s", "s": "n"}[look]
+                    self._tiles_thing("villager", [by * tw + bx], back, role=buyers.pop())
+                placed += need
+                break
+
     def _herd(self, item, frame, lines, done):
         """Beasts loose in the yard: one, or two by `more_chance`; the first may be the village's
         one of a kind (the bull, only `among` its own herd). The herd is one kind a yard, drawn once."""
@@ -682,6 +736,8 @@ class VillagePlanner:
                     self._tiles_thing("villager", [y * tw + x], look, role=first)
                     self._tiles_thing("villager", [y2 * tw + x2], back[look], role=second)
                     break
+        if self.well is not None and "fair" in F:
+            self._fair(F["fair"])
         # in the gardens and fields, and a few at their doors
         for group in F["scattered"]:
             tiles = [t for t in self.edge if self.tb.tiles[t] == M[group["on"]]]

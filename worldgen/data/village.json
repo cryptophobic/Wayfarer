@@ -103,6 +103,14 @@
       {"kind": "barrel", "spots": [[-3, -2, "front", -2, -1], [2, 3, "front", -2, -1]], "look": "street"},
       {"role": "smith", "spots": [[1, 2, "front", -1, 0], [1, 2, "front", -2, -1]], "look": "along"}
     ],
+    "fair": {
+      "_about": "A small fair round the well: stalls (length in tiles, one deep) facing it from_well tiles off, on the broadest grass (on) first, a tile of room in front, a trader behind (or traders: two at its ends, man and wife), goods at one end (kind wares: Unity picks a crate, sack or barrel to suit the stall), now and then a buyer before it; apart: tiles between stalls.",
+      "from_well": [4, 11], "apart": 2, "on": ["grass", "flowers"],
+      "stalls": [{"kind": "market stall", "length": 2}, {"kind": "market cart", "length": 3, "traders": ["stallholder", "stallholder's wife"]}, {"kind": "market stall", "length": 2}],
+      "trader": "stallholder",
+      "goods": "wares",
+      "buyers": ["buyer", "buyer woman"], "buyer_chance": 0.6
+    },
     "well": {
       "_about": "Round the well (its top-left tile is 0, 0; x east, y south), in a shuffled order.",
       "around": [[-1, -1], [2, -1], [-1, 2], [2, 2], [2, 0], [-1, 1]],
