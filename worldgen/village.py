@@ -657,11 +657,105 @@ class VillagePlanner:
             if kind not in wide:
                 for t in tiles:
                     self.keep.update(cell(t))
+        self._windmill()
         self._furnish_all()
         self._groves()
         for kind in wide:
             if kind in self.anchors:
                 self.anchors[kind] = [t for t in self.anchors[kind] if not cell(t) & self.taken_by_props]
+
+    def _windmill(self):
+        """The windmill out past the fields, as far from the green as there is room, open to the
+        wind (nothing standing round it), a field close by to bring the grain from; its door
+        toward the village, a wagon of sacks before it and the miller by the wagon."""
+        W = self.R.get("windmill")
+        if not W:
+            return
+        tw, hub, tb, n = self.tw, self.w.spawn, self.tb, W["size"]
+        hx, hy = hub % tw, hub // tw
+        fields = [t for t in self.edge if tb.tiles[t] == self.M["field"]]
+        if not fields:
+            return
+        best = None
+        for t, e in self.edge.items():
+            x, y = t % tw, t // tw
+            if e < W["from_edge"]:
+                continue
+            tiles = [(y + j) * tw + x + i for j in range(n) for i in range(n)]
+            cx, cy = x + (n - 1) / 2, y + (n - 1) / 2
+            far = math.hypot(cx - hx, cy - hy)
+            if best and far <= best[0]:
+                continue
+            if not all(self._open(u) and tb.tiles[u] != self.M["field"] for u in tiles):
+                continue
+            if not self._apart(tiles, W["apart"]):   # its knoll clear of the houses
+                continue
+            # open round about: `open` tiles of nothing standing (fields are fine, they are low)
+            o = W["open"]
+            ring = [(y + j) * tw + x + i for j in range(-o, n + o) for i in range(-o, n + o)]
+            if not all(u in self.edge and u not in self.taken_by_props and tb.tiles[u] in self.soft for u in ring):
+                continue
+            if min(abs(f % tw - cx) + abs(f // tw - cy) for f in fields) > W["field_within"] + n / 2:
+                continue
+            best = (far, x, y, tiles)
+        if not best:
+            return
+        _, x, y, tiles = best
+        # the door to the village: the side the green is on
+        dx, dy = hx - (x + (n - 1) / 2), hy - (y + (n - 1) / 2)
+        facing = ("e" if dx > 0 else "w") if abs(dx) >= abs(dy) else ("s" if dy > 0 else "n")
+        if not self._tiles_thing("windmill", tiles, facing):
+            return
+        # before the door: a lane of trodden ground kept clear, then the wagon across it, the miller by it
+        fx, fy = {"n": (0, -1), "s": (0, 1), "e": (1, 0), "w": (-1, 0)}[facing]
+        mx, my = x + n // 2, y + n // 2
+        door = [(my + fy * k) * tw + mx + fx * k for k in range(n // 2 + 1, n // 2 + 2)]
+        self.keep.update(door)
+        self._footpath(door[0])
+        for side in (1, -1):
+            # the wagon two tiles out, alongside the wall, its load sacks of grain
+            if fx:
+                ax = mx + fx * (n // 2 + 2)
+                wt = [(yy) * tw + xx for yy in range(my + side, my + side * 5, side) for xx in (ax, ax + fx)]
+                wfacing = "s" if side > 0 else "n"
+            else:
+                ay = my + fy * (n // 2 + 2)
+                wt = [yy * tw + xx for xx in range(mx + side, mx + side * 5, side) for yy in (ay, ay + fy)]
+                wfacing = "e" if side > 0 else "w"
+            if self._tiles_thing("wagon", wt, wfacing, load=W["wagon_load"]):
+                break
+        for k in (1, -1, 2, -2):
+            t = (my + fy * (n // 2 + 1) + (k if fx else 0)) * tw + mx + fx * (n // 2 + 1) + (0 if fx else k)
+            if t not in self.keep and self._tiles_thing("villager", [t], facing, role=W["role"]):
+                break
+
+    def _footpath(self, start):
+        """A trodden footpath, a tile wide, from a door to the nearest street or path: the
+        shortest way over grass (round fields and whatever stands), kept clear."""
+        tb, tw, soft = self.tb, self.tw, (self.M["grass"], self.M["flowers"])
+        dirt = self.M["dirt"]
+        prev, q = {start: None}, deque([start])
+        end = None
+        while q:
+            t = q.popleft()
+            if t != start and (t in tb.path or tb.tiles[t] == dirt):
+                end = t
+                break
+            for nb in (t - 1, t + 1, t - tw, t + tw):
+                if nb in prev or tb.region[nb] != self.r:
+                    continue
+                if nb in tb.path or tb.tiles[nb] == dirt or (tb.tiles[nb] in soft and nb not in tb.forbidden
+                                                              and nb not in self.taken_by_props):
+                    prev[nb] = t
+                    q.append(nb)
+        if end is None:
+            return
+        way, t = [], prev[end]
+        while t is not None:
+            way.append(t)
+            t = prev[t]
+        self._trodden(way)
+        self.keep.update(way)
 
     def _groves(self):
         """Clumps of trees and bushes on the village's bare grass, the open stretches nothing else

@@ -47,6 +47,9 @@
              "orchards": 2, "orchard_min_side": 5, "orchard_max_long": 12,
              "wagons": 2, "wagon_load": {"hay": 0.5, "sacks": 0.35, "none": 0.15}},
 
+  "windmill": {"_about": "One windmill out past the fields (worldgen/village.py _windmill): size tiles square, from_edge tiles off the village's edge, nothing standing within open tiles of it, no building within apart tiles (Unity raises a knoll under it), a field within field_within tiles; a wagon of its load before the door, the miller by it.",
+               "size": 4, "from_edge": 3, "open": 2, "apart": 8, "field_within": 6, "wagon_load": "sacks", "role": "miller"},
+
   "groves": {"clear": 2, "apart": 7, "size": [2, 4],
              "kind": {"tree": 0.4, "bush": 0.45, "fruit tree": 0.15}},
   "furnish": {
