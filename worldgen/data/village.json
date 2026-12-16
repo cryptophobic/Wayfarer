@@ -98,10 +98,11 @@
        "spots": [[5, 6, "back", -1, 0], [2, 3, "back", -2, -1]], "look": "street"}
     ],
     "smithy": [
-      {"kind": "cauldron", "spots": [[2, 3, "front", -1, 0]], "look": "street"},
+      {"kind": "anvil", "spots": [[2, 3, "front", -1, 0]], "look": "street"},
       {"kind": "table", "use": "smithy", "spots": [[-3, -1, "front", -1, 0]], "look": "street"},
-      {"kind": "barrel", "spots": [[-3, -2, "front", -2, -1], [2, 3, "front", -2, -1]], "look": "street"},
-      {"role": "smith", "spots": [[1, 2, "front", -1, 0], [1, 2, "front", -2, -1]], "look": "along"}
+      {"kind": "barrel", "spots": [[-3, -2, "front", -2, -1]], "look": "street"},
+      {"role": "smith", "spots": [[1, 2, "front", -1, 0], [1, 2, "front", -2, -1], [0, 1, "front", -1, 0]], "look": "along"},
+      {"kind": "water barrel", "spots": [[3, 4, "front", -1, 0], [-4, -3, "front", -1, 0], [1, 2, "front", -1, 0]], "look": "street"}
     ],
     "fair": {
       "_about": "A small fair round the well: stalls (length in tiles, one deep) facing it from_well tiles off, on the broadest grass (on) first, a tile of room in front, a trader behind (or traders: two at its ends, man and wife), goods at one end (kind wares: Unity picks a crate, sack or barrel to suit the stall), now and then a buyer before it; apart: tiles between stalls.",
