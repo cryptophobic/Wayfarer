@@ -4,8 +4,9 @@ Verbs (pick up, craft, use, open, ask) are discrete calls that return a line of
 text. Using an item sends its messages to the obstacle (rules.send); whatever
 behaviour handles them clears it. Movement and collision only ask `solid(t)`.
 
-Crafting uses up the ingredients. That's safe: the generator gives every placed
-item exactly one purpose (an ingredient is never also a tool for a puzzle).
+Crafting uses up the ingredients, and clearing an obstacle uses up a `spent` item (food,
+gold, a key; tools stay). That's safe: the generator gives every placed item exactly one
+purpose (an ingredient is never also a tool for a puzzle, an item fits one obstacle).
 """
 import math
 from dataclasses import dataclass
@@ -87,13 +88,16 @@ class GameState:
         return self.text.found_in(spot, name)
 
     def use(self, item, e):
-        """Use an inventory item on the obstacle in door e. Returns (cleared, text)."""
+        """Use an inventory item on the obstacle in door e. Returns (cleared, text). An item
+        that is `spent` leaves the inventory, but only when it cleared the obstacle."""
         if not e.obstacle or e.id in self.opened:
             return False, self.text.nothing_to_use_on()
         behaviour = send(e.obstacle, self.w.item_types[item].emits)
         if behaviour is None:
             return False, self.text.no_effect(item, e.obstacle)
         self.opened.add(e.id)
+        if self.w.item_types[item].spent and item in self.inventory:
+            self.inventory.remove(item)
         return True, self.text.reaction(behaviour, e.obstacle)
 
     def open_shortcut(self, e, region):

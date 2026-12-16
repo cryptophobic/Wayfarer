@@ -30,7 +30,8 @@ Items **emit** messages, obstacles are built from **behaviours** that handle the
 (later) the game all read this one table, so they can't disagree.
 
 Design rules:
-- Tools are never used up; sources are unlimited (a bucket refills at any water), so no softlocks.
+- Tools are never used up; a `spent` item (food, gold, a key) goes only with the one obstacle it
+  clears; sources are unlimited (a bucket refills at any water), so no softlocks.
 - No two puzzles in a world share a solution.
 - A shortcut opens only from the side you reach later.
 - Every puzzle has a hint-giver you can reach before it opens.

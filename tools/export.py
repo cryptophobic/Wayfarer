@@ -52,7 +52,8 @@ rules.json          what the game's rules are in this world, so another engine c
                     worldgen/rules.py; every sentence a verb says comes ready-made in both languages
   {"format": "wayfarer-rules", "version": 1, "seed": 42,
    "items": [{"name", "nameEn", "nameUk", "emits": [message], "foundEn", "foundUk",   # every item in this world
-              "usesEn": [way], "usesUk": [way]}],   # what it can do: "burn", "спалити" (one per emit)
+              "usesEn": [way], "usesUk": [way],     # what it can do: "burn", "спалити" (one per emit)
+              "spent": bool}],                      # used up when it clears a lock (optional field)
    "locks": [{"door", "obstacle", "handles": [message],             # a door's obstacle and what clears it
               "reactions": [{"messages": [message], "en", "uk"}],   # said when an item with one of these clears it
               "blocksEn", "blocksUk", "blocksEmptyEn", "blocksEmptyUk"}],   # bumping into it (with / without items)
@@ -66,7 +67,8 @@ rules.json          what the game's rules are in this world, so another engine c
   The rules, as GameState plays them: an item is used on a lock; the first reaction whose messages meet
   the item's emits clears it (else noEffect). Crafting takes the ingredients (used up) and needs, if
   any, to stand in a region of a stationBiome. A shortcut (doors.kind) opens only from doors.opensFrom.
-  Tools are never used up. Items hidden in a spot are found by searching it (dialogue.spots).
+  An item with "spent" leaves the inventory when it clears a lock (a wrong use costs nothing); the
+  others are tools and are never used up. Items hidden in a spot are found by searching it (dialogue.spots).
 
 dialogue.json       what people and the game say, ready-made in both languages
   {"format": "wayfarer-dialogue", "version": 1, "seed": 42,
@@ -200,7 +202,7 @@ def rules(w, en, uk, ru):
     def uses(n, table, unlock):   # a key's per-world UNLOCK_n opens a gate
         return [unlock if m.startswith("UNLOCK") else table.get(m, m.lower()) for m in sorted(w.item_types[n].emits)]
     items = [{"name": n, "nameEn": en.item(n), "nameUk": uk.item(n), "nameRu": ru.item(n),
-              "emits": sorted(w.item_types[n].emits),
+              "emits": sorted(w.item_types[n].emits), "spent": w.item_types[n].spent,
               "foundEn": en.found(n), "foundUk": uk.found(n), "foundRu": ru.found(n),
               "usesEn": uses(n, EN_WAYS, "unlock a gate"), "usesUk": uses(n, {**UK_WAYS, **UK_MORE}, "відімкнути браму"),
               "usesRu": uses(n, {**RU_WAYS, **RU_MORE}, "отпереть ворота")}

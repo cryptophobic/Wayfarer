@@ -1,9 +1,12 @@
 """The checker: simulate an all-knowing player until nothing new happens.
 
 Each round: walk everywhere you can, pick up everything you see, craft whatever
-you can, clear every obstacle you now have a message for. Repeat. Because
-tools are never used up, this simple fixpoint is exact: if it can't reach
-the finish, no player can.
+you can, clear every obstacle you now have a message for. Repeat. Tools are never
+used up; a `spent` item goes with the obstacle it clears. Because an item fits
+at most one obstacle in a world (tests/test_worldgen.py), there is never a choice
+of where to spend it, so this simple fixpoint is exact: if it can't reach the
+finish, no player can. If an item ever fits two, this must become a search over
+game states.
 """
 from collections import deque
 from dataclasses import dataclass, field
@@ -17,13 +20,13 @@ class Solution:
     rounds: int
     region_round: dict              # region -> round it was first reached
     events: list = field(default_factory=list)  # (round, kind, details...)
-    have: set = field(default_factory=set)
+    have: set = field(default_factory=set)      # everything ever held, spent items too
 
 
 def solve(world, shortcuts=True):
     types = world.item_types
     adj = world.adjacency(("tree", "shortcut") if shortcuts else ("tree",))
-    have, opened, events = set(), set(), []
+    have, spent, opened, events = set(), set(), set(), []
     reached = {world.start: 0}
     rnd = 0
     while True:
@@ -59,13 +62,14 @@ def solve(world, shortcuts=True):
                 events.append((rnd, "craft", name, recipe))
                 crafted = True
         # 4. clear obstacles
-        caps = set().union(*(types[h].emits for h in have)) if have else set()
         progress = False
         for e in world.edges:
             if e.obstacle and e.id not in opened and (e.a in reached or e.b in reached):
-                if e.obstacle.handles & caps:
+                used = sorted(h for h in have - spent if types[h].emits & e.obstacle.handles)
+                if used:
                     opened.add(e.id)
-                    used = sorted(h for h in have if types[h].emits & e.obstacle.handles)
+                    if all(types[h].spent for h in used):      # a tool that fits saves the rest
+                        spent.add(used[0])
                     events.append((rnd, "open", e.id, used))
                     progress = True
         if not progress:

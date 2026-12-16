@@ -52,6 +52,7 @@ def test_rules_and_dialogue_are_enough_to_play(worlds):
         emits = {i["name"]: set(i["emits"]) for i in r["items"]}
         locks = {lk["door"]: lk for lk in r["locks"]}
         recipes = {rc["item"]: rc for rc in r["recipes"]}
+        spent = {i["name"] for i in r["items"] if i["spent"]}
         have = set()
         for step in r["walkthrough"]:
             if step["kind"] == "get":
@@ -65,6 +66,7 @@ def test_rules_and_dialogue_are_enough_to_play(worlds):
                 assert using, w.seed
                 hits = [x for x in lock["reactions"] if set(x["messages"]) & emits[using[0]]]
                 assert hits and hits[0]["en"] and hits[0]["uk"], (w.seed, lock["obstacle"])
+                have -= spent & {using[0]}
         for door in locks:   # every item either clears a lock or has its "does nothing" line
             for item in emits:
                 works = any(set(x["messages"]) & emits[item] for x in locks[door]["reactions"])

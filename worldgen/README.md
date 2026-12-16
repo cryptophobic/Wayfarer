@@ -108,8 +108,10 @@ tile by tile. Run them after any change here.
 
 - **Solvable by construction.** A lock's solution is placed where the player can already
   be with every current lock closed (`puzzle.py`), and `verify.solve` proves it afterwards.
-- **No softlocks.** Tools are never used up; sources are unlimited. Ingredients are used
-  up, so a placed item has one purpose: an ingredient never also clears a puzzle.
+- **No softlocks.** Tools are never used up; sources are unlimited. Ingredients are used up
+  by crafting, and a `spent` item (food, gold, a key) by the obstacle it clears, never by a
+  wrong use. So a placed item has one purpose: an ingredient never also clears a puzzle, and
+  an item fits at most one obstacle.
 - No two puzzles in a world share a solution.
 - A shortcut opens only from the side reached later (`opensFrom`), so it never skips a puzzle.
 - Every puzzle has a hint NPC the player can reach before the puzzle opens.

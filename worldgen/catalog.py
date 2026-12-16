@@ -95,6 +95,10 @@ class Spot:
     uk_where: str     # "у човні"
 
 
+# Kinds that are given away, eaten or drunk: used up when they clear an obstacle (ItemType.spent).
+SPENT_KINDS = frozenset({"food", "drink", "gift", "valuable", "potion", "herb"})
+
+
 @dataclass(frozen=True)
 class Item:
     name: str
@@ -108,9 +112,13 @@ class Item:
     def biomes(self):
         return frozenset().union(*(SPOTS[s].biomes for s in self.found))
 
+    @property
+    def spent(self):
+        return self.kind in SPENT_KINDS
+
     def type(self):
         """The same item as rules.py understands it."""
-        return ItemType(self.name, self.emits, self.recipe)
+        return ItemType(self.name, self.emits, self.recipe, self.spent)
 
 
 def _s(name, biomes, where, uk, uk_where):
