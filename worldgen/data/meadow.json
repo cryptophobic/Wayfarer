@@ -1,0 +1,26 @@
+{
+  "_about": [
+    "Haymaking on the meadow outside a fat village's gate (worldgen/meadow.py). Tiles are about a metre.",
+    "field: a box `size` [long, short] on the first meadow by the village (the sheep graze it nearer the",
+    "gate), its middle `beyond` [least, best, most] tiles in from the gate. Its trees and bushes are",
+    "cut; `mown` rows of it across (by its short side, from one long edge) are mown ('hayfield', walkable,",
+    "the paths go round it), the rest still standing grass. The mowers walk along the field, cutting",
+    "swath by swath beside the standing grass: `mowers` of them, `swath` tiles apart across and one",
+    "behind another. `haystacks` stacks of 2 x 2 on the mown ground along its far edge, `apart` tiles",
+    "between them; by each by turns a man pitching hay onto it or a woman raking it up.",
+    "groups: as in ruins.json, laid round the field's middle (distance from it [least, best, most]),",
+    "each item dx dy from the group's corner as if it looks south; `open`: nothing standing",
+    "within two tiles of it (the hives out on the open meadow, in sight of the field)."
+  ],
+  "field": {"size": [18, 11], "beyond": [22, 30, 48], "mown": 6, "mowers": 3, "swath": 2,
+            "haystacks": 3, "apart": 4},
+  "groups": [
+    {"name": "apiary", "distance": [9, 11, 18], "open": true, "items": [
+      {"kind": "beehive", "dx": 0, "dy": 0},
+      {"kind": "beehive", "dx": 2, "dy": 0},
+      {"kind": "beehive", "dx": 4, "dy": 0},
+      {"kind": "beehive", "dx": 6, "dy": 0},
+      {"kind": "villager", "role": "beekeeper", "dx": 3, "dy": 2, "facing": "n"}
+    ]}
+  ]
+}

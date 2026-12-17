@@ -25,6 +25,7 @@ from .ruins import plan_ruins
 from .village import plan_village
 from .woodland import plan_woodland
 from .fishery import plan_fishery
+from .meadow import plan_meadow
 
 
 @dataclass(frozen=True)
@@ -47,6 +48,7 @@ MATERIALS = [
     Material("barn", False), Material("byre", False), Material("shed", False), Material("smithy", False),
     Material("prop", False),   # a yard's thing, beast or villager stands here (world.props says which)
     Material("oak", False),    # a fat world's oak wood at the village gate (TerrainBuilder._oakwood)
+    Material("hayfield", True),   # a meadow's mown ground, haymaking on it (meadow.py)
 ]
 M = {m.name: i for i, m in enumerate(MATERIALS)}
 WALKABLE = [m.walkable for m in MATERIALS]
@@ -137,7 +139,7 @@ class TerrainBuilder:
         self.reserved = set()    # tiles decoration must leave alone
         self.path = set()
         self.clear = set()       # tiles left alone by hand (places.py): nothing is put there
-        self.crops = {M["garden"], M["field"]}   # walkable, but a path goes round them
+        self.crops = {M["garden"], M["field"], M["hayfield"]}   # walkable, but a path goes round them
 
     def cell_tiles(self, c):
         x, y = c % self.w.width * 2, c // self.w.width * 2
@@ -178,6 +180,7 @@ class TerrainBuilder:
                     plan_ruins(self, r, M, hubs[r])
             plan_woodland(self, M, hubs, targets)
             plan_fishery(self, M, hubs, targets)
+            plan_meadow(self, M, hubs, targets)
         for r in range(len(w.regions)):
             self._carve_region(r, hubs[r], targets[r])
         self._houses()

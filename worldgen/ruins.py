@@ -134,6 +134,10 @@ def plan_groups(tb, r, materials, hub, spring, groups=None):
                             continue
                         if not ok(x - 1, y - 1, gw + 2, gh + 2):
                             continue
+                        if g.get("open") and not all(   # out in the open: nothing standing within two tiles
+                                0 <= xx < tw and 0 <= yy < tb.th and tb.tiles[yy * tw + xx] in walkable
+                                for yy in range(y - 2, y + gh + 2) for xx in range(x - 2, x + gw + 2)):
+                            continue
                         # what would be cleared: old walls and rubble on it and `clear` tiles round
                         c = g.get("clear", 0)
                         cleared = [t for t in _box(tb, r, x - c, y - c, gw + 2 * c, gh + 2 * c)
