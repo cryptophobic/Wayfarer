@@ -1,0 +1,28 @@
+{
+  "_about": [
+    "The working wood behind a fat village's oak wood (worldgen/woodland.py): a woodcutters' clearing",
+    "in the dark wood past the oaks, and the charcoal burner's pit nearby. Tiles are about a metre.",
+    "clearing: its middle `beyond` [least, best, most] tiles deeper than where the oaks end (by the way",
+    "in from the village gate), trees felled within `radius` tiles of it; `stumps` of them left as",
+    "stumps (props, they block). A path is carved to its middle.",
+    "groups: as in ruins.json, laid round the clearing's middle (distance from it [least, best, most]),",
+    "each item dx dy from the group's corner as if it looks south; a villager facing \"spring\" looks",
+    "at the clearing's middle."
+  ],
+  "clearing": {"beyond": [6, 12, 24], "radius": 7, "stumps": 9},
+  "groups": [
+    {"name": "woodcutter", "distance": [2, 3, 5], "items": [
+      {"kind": "woodpile", "dx": 0, "dy": 0, "w": 3, "h": 1, "facing": "s"},
+      {"kind": "chopping block", "dx": 1, "dy": 2},
+      {"kind": "villager", "role": "woodcutter", "dx": 1, "dy": 3, "facing": "n"}
+    ]},
+    {"name": "felled tree", "distance": [2, 4, 6], "items": [
+      {"kind": "felled log", "dx": 0, "dy": 0, "w": 4, "h": 1, "facing": "s"}
+    ]},
+    {"name": "charcoal burner", "distance": [4, 6, 9], "items": [
+      {"kind": "charcoal pit", "dx": 0, "dy": 0, "w": 3, "h": 3, "facing": "s"},
+      {"kind": "woodpile", "dx": 4, "dy": 1, "w": 2, "h": 1, "facing": "w"},
+      {"kind": "villager", "role": "charcoal burner", "dx": 1, "dy": 4, "facing": "n"}
+    ]}
+  ]
+}

@@ -91,7 +91,7 @@ def _turn(item, rot, bw, bh):
     return x, y, w, h, facing
 
 
-def plan_groups(tb, r, materials, hub, spring):
+def plan_groups(tb, r, materials, hub, spring, groups=None):
     """Who lives in the ruins now (ruins.json `groups`): each group's props laid where they fit,
     a free tile round each group so a way always goes past it."""
     from .terrain import WALKABLE
@@ -112,7 +112,7 @@ def plan_groups(tb, r, materials, hub, spring):
         return True
 
     laid = {}   # kind -> [(x, y)] middles
-    for g in RECIPE.get("groups", []):
+    for g in (RECIPE.get("groups", []) if groups is None else groups):
         items = g["items"]
         bw = max(i["dx"] + i.get("w", 1) for i in items)
         bh = max(i["dy"] + i.get("h", 1) for i in items)

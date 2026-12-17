@@ -23,6 +23,7 @@ from .regions import WALL
 from .places import place_by_hand
 from .ruins import plan_ruins
 from .village import plan_village
+from .woodland import plan_woodland
 
 
 @dataclass(frozen=True)
@@ -168,6 +169,7 @@ class TerrainBuilder:
             for r, biome in enumerate(w.biomes):
                 if biome == "ruins":
                     plan_ruins(self, r, M, hubs[r])
+            plan_woodland(self, M, hubs, targets)
         for r in range(len(w.regions)):
             self._carve_region(r, hubs[r], targets[r])
         self._houses()
@@ -219,6 +221,7 @@ class TerrainBuilder:
         reach = max(dist.values()) * O["share"]
         depth = {t: d + (n1[t] - 0.5) * O["ragged"] for t, d in dist.items()}
         zone = sorted(t for t, d in depth.items() if d < reach)
+        self.oakwood = (r, depth, reach)   # for the working wood behind it (woodland.py)
         rng = random.Random(w.seed * 7919 + r)
         trees = (M["tree"], M["pine"])
         for t in zone:
