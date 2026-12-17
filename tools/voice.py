@@ -199,7 +199,7 @@ class Cache:
         self.path = path
         self.data = {}
         if path.exists():
-            for row in path.read_text().splitlines():
+            for row in path.read_text(encoding="utf-8").splitlines():
                 r = json.loads(row)
                 self.data[r["key"]] = r
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -210,7 +210,7 @@ class Cache:
     def put(self, key, value):
         r = {"key": json.dumps(key), **value}
         self.data[r["key"]] = r
-        with self.path.open("a") as f:
+        with self.path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
         return r
 
@@ -267,7 +267,7 @@ def main():
     for m, s in stats.items():
         lines.append(f"| `{m}` | {s['n']} | {s['flagged']} | {s['time'] / max(1, s['n']):.1f} |")
     out = OUT / f"world_{args.seed}_{args.lang}.md"
-    out.write_text("\n".join(lines) + "\n")
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"report: {out}")
 
 

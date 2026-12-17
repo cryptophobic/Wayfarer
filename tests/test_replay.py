@@ -21,7 +21,7 @@ def test_a_logged_battle_plays_back_to_the_same_end(tmp_path):
     end, _ = play_battle(build(cfg, key, 3), Planner(1), 30, actions)
     path = replay.save(tmp_path / "x.json", replay.record(cfg, key, 3, note="test"), actions, end)
     assert board(replay.play(path)) == board(end)
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     assert data["result"] == {"winner": end.winner, "round": end.round}
 
 

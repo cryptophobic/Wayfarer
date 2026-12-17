@@ -18,7 +18,7 @@ PRESETS = sorted(p.stem for p in (DEMO / "stats").glob("*.json"))
 @pytest.mark.parametrize("name", ARENAS)
 def test_every_arena_places_every_unit_where_it_says(name):
     cfg, key, _ = load_arena(load(), name)
-    raw = json.loads((DEMO / "arenas" / f"{name}.json").read_text())
+    raw = json.loads((DEMO / "arenas" / f"{name}.json").read_text(encoding="utf-8"))
     b = build(cfg, key, seed=7)
     assert [u.pos for u in b.units] == [tuple(e["at"]) for e in raw["heroes"] + raw["enemies"]]
     assert b.blocked == frozenset(tuple(c) for c in raw["board"]["blocked"])

@@ -234,7 +234,7 @@ def goals_for(sc):
 def read(path):
     out = {}
     if path.exists():
-        for line in path.read_text().splitlines():
+        for line in path.read_text(encoding="utf-8").splitlines():
             r = json.loads(line)
             out[(r["id"], r["agent"])] = r
     return out
@@ -246,7 +246,7 @@ def run_stage(name, tasks, path, workers):
     print(f"stage {name}: {len(tasks)} tasks, {len(tasks) - len(todo)} already done", flush=True)
     if todo:
         start = time.time()
-        with Pool(workers) as pool, path.open("a") as f:
+        with Pool(workers) as pool, path.open("a", encoding="utf-8") as f:
             for i, r in enumerate(pool.imap_unordered(play, todo, chunksize=1), 1):
                 f.write(json.dumps(r) + "\n")
                 f.flush()
@@ -329,7 +329,7 @@ def report(out, preset):
         for key in sorted(good[0]):
             counts = Counter(p[key] for p in good)
             lines.append(f"- {key}: " + ", ".join(f"{k} x{c}" for k, c in sorted(counts.items(), key=str)))
-    (out / "report.md").write_text("\n".join(lines) + "\n")
+    (out / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"report: {out / 'report.md'} ({len(good)} configs meet every goal)")
 
 

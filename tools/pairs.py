@@ -149,7 +149,7 @@ def main():
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     done_path = out / "battles.jsonl"
-    rows = [json.loads(line) for line in done_path.read_text().splitlines()] if done_path.exists() else []
+    rows = [json.loads(line) for line in done_path.read_text(encoding="utf-8").splitlines()] if done_path.exists() else []
     if not args.report:
         done = {(r["preset"], r["agent"], r["seed"]) for r in rows}
         presets = args.only.split(",") if args.only else list(PAIRS)     # any preset by name
@@ -157,7 +157,7 @@ def main():
                  for name, n in (SMOKE if args.smoke else QUICK if args.quick else MEDIUM if args.medium else NIGHT) for seed in range(n) for p in presets
                  if (p, name, seed) not in done]
         print(f"{len(tasks)} battles to play, {len(done)} done", flush=True)
-        with Pool(args.workers) as pool, done_path.open("a") as f:
+        with Pool(args.workers) as pool, done_path.open("a", encoding="utf-8") as f:
             for k, r in enumerate(pool.imap_unordered(battle, tasks), 1):
                 rows.append(r)
                 f.write(json.dumps(r, ensure_ascii=False) + "\n")
