@@ -20,7 +20,7 @@ from dataclasses import dataclass
 
 from .biomes import oakwood_region
 from .regions import WALL
-from .places import place_by_hand
+from .places import place_by_hand, residents_by_hand
 from .ruins import plan_ruins
 from .village import plan_village
 from .woodland import plan_woodland
@@ -156,6 +156,7 @@ class TerrainBuilder:
         hubs[w.finish] = w.goal
         w.spawn = hubs[w.start]
         doors = self._doors()
+        residents_by_hand(w)
         targets = {r: [] for r in range(len(w.regions))}
         for eid, ts in doors.items():
             e = w.edges[eid]

@@ -5,12 +5,16 @@ geometry has them: x east, y south, 0 0 the north-west corner).
     {"buildings": [{"kind": "house", "x": 210, "y": 96, "w": 6, "h": 4, "facing": "s"}],
      "props":     [{"kind": "bench", "x": 200, "y": 90, "w": 2, "h": 1, "facing": "n"},
                    {"kind": "villager", "role": "fiddler", "x": 204, "y": 91, "facing": "w"}],
-     "clear":     [{"x": 180, "y": 80, "w": 10, "h": 6}]}
+     "clear":     [{"x": 180, "y": 80, "w": 10, "h": 6}],
+     "npcs":      [{"kind": "herb witch", "name": "Edda", "x": 264, "y": 238}]}
 
 buildings: a building's material on its tiles (house, barn, byre, shed, smithy, well, haystack),
            its front on a long side (a 6 x 4 house looks n or s); "use": "inn" makes a house the inn;
 props: a thing, beast or villager ("prop" tiles; w h default 1, 0 0 for one on a wall);
 clear: tiles the generator leaves alone (it puts nothing there; paths may still cross them).
+npcs: people who live there whatever the puzzles are (the herb witch at her fire): one you can
+      talk to, with no hint of their own (the hints go to the puzzles' own people); a path is
+      carved to them like to any other.
 Every one of them blocks the way, and they are laid before any path is carved: the paths go
 round them, and if one would cut a door, an item or a person off, generation fails loudly here
 rather than a world coming out that can't be walked. Nothing else changes: a world without a
@@ -25,6 +29,22 @@ BUILDINGS = ("house", "barn", "byre", "shed", "smithy", "well", "haystack")
 
 def places_path(world):
     return FOLDER / f"{world.seed}_{world.width}x{world.height}{'_fat' if world.fat else ''}.json"
+
+
+def residents_by_hand(world):
+    """The world's hand-placed people (its places file's "npcs"), before the paths are planned."""
+    from .world import Npc
+    path = places_path(world)
+    if not path.exists():
+        return
+    for i, n in enumerate(json.loads(path.read_text(encoding="utf-8")).get("npcs", [])):
+        cell = n["y"] // 2 * world.width + n["x"] // 2
+        region = world.owner[cell]
+        if region < 0:
+            raise ValueError(f"{path.name}: npcs[{i}] {n['kind']} stands in a wall between regions")
+        if any(m.cell == cell for m in world.npcs):
+            raise ValueError(f"{path.name}: npcs[{i}] {n['kind']} stands where someone else does")
+        world.npcs.append(Npc(region, cell, n["kind"], n["name"], []))
 
 
 def place_by_hand(tb, materials):
