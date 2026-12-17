@@ -24,6 +24,7 @@ from .places import place_by_hand, residents_by_hand
 from .ruins import plan_ruins
 from .village import plan_village
 from .woodland import plan_woodland
+from .fishery import plan_fishery
 
 
 @dataclass(frozen=True)
@@ -176,6 +177,7 @@ class TerrainBuilder:
                 if biome == "ruins":
                     plan_ruins(self, r, M, hubs[r])
             plan_woodland(self, M, hubs, targets)
+            plan_fishery(self, M, hubs, targets)
         for r in range(len(w.regions)):
             self._carve_region(r, hubs[r], targets[r])
         self._houses()
