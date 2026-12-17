@@ -140,6 +140,14 @@ def test_every_item_has_one_purpose(worlds):
                 assert not w.item_types[ing].emits & handles, (w.seed, ing)
 
 
+def test_an_item_fits_at_most_one_obstacle(worlds):
+    """What makes it safe to use up a key (ItemType.spent), and what makes the checker exact."""
+    for w in worlds:
+        locks = [e.obstacle for e in w.edges if e.obstacle]
+        for name in set(w.items) | set(w.crafted):
+            assert sum(bool(o.handles & w.item_types[name].emits) for o in locks) <= 1, (w.seed, name)
+
+
 def test_every_item_hides_in_one_spot_on_its_cell(worlds):
     """Find-spots (spots.py): each placed item lies in exactly one spot, on the item's own cell,
     of a kind its region's biome has; no two spots share a cell."""

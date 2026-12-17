@@ -8,8 +8,9 @@ The generator asks "which items could clear this?" and the checker simulates
 "what can the player clear now?" using exactly the same data, so they can't
 disagree, and unintended solutions are seen by both.
 
-Design rule: tools are never used up, and sources are unlimited
-(a bucket refills at any water), so the player can't softlock.
+Design rule: nothing is wasted, so the player can't softlock. A tool is never used up; an
+item that `spent` marks (food, gold, a key) goes only when it clears an obstacle, and an item
+fits at most one obstacle in a world; sources are unlimited (a bucket refills at any water).
 """
 from dataclasses import dataclass, field
 
@@ -142,10 +143,11 @@ class ItemType:
     name: str
     emits: frozenset = field(default_factory=frozenset)
     recipe: Recipe | None = None
+    spent: bool = False          # used up when it clears an obstacle (never by a wrong use)
 
 
-def _item(name, *emits, recipe=None):
-    return name, ItemType(name, frozenset(emits), recipe)
+def _item(name, *emits, recipe=None, spent=False):
+    return name, ItemType(name, frozenset(emits), recipe, spent)
 
 
 ITEMS = dict([
@@ -154,12 +156,12 @@ ITEMS = dict([
     _item("torch", "FIRE", "LIGHT", recipe=Recipe(("stick", "rag"))),
     _item("lantern", "LIGHT"),
     _item("bucket of water", "WATER", recipe=Recipe(("bucket",), "water", always=True)),
-    _item("bread", "FOOD", recipe=Recipe(("flour",), "oven")),
-    _item("apple", "FOOD"),
+    _item("bread", "FOOD", recipe=Recipe(("flour",), "oven"), spent=True),
+    _item("apple", "FOOD", spent=True),
     _item("shovel", "DIG"),
     _item("rope", "CLIMB"),
     _item("flute", "MUSIC"),
-    _item("purse of gold", "GOLD"),
+    _item("purse of gold", "GOLD", spent=True),
     # ingredients
     _item("stick", "HIT"),
     _item("rag"),
@@ -175,4 +177,4 @@ STATIONS = {
 
 
 def key_item(n):
-    return ItemType(f"key {n}", frozenset({f"UNLOCK_{n}"}))
+    return ItemType(f"key {n}", frozenset({f"UNLOCK_{n}"}), spent=True)

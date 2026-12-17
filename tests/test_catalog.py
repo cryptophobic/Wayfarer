@@ -9,7 +9,7 @@ from worldgen.biomes import BIOME_WEIGHTS
 def test_the_rulebook_items_are_in_the_catalog_unchanged():
     for name, it in rules.ITEMS.items():
         c = catalog.ITEMS[name]
-        assert c.emits == it.emits, name
+        assert c.emits == it.emits and c.spent == it.spent, name
         assert it.recipe is None or c.recipe == it.recipe, name
         assert c.uk == UK_ITEMS[name], name
     for station, biomes in rules.STATIONS.items():

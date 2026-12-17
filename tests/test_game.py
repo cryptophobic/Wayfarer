@@ -68,6 +68,24 @@ def test_wrong_items_do_nothing(worlds):
                     assert not g.use(name, e)[0], (w.seed, name, e.obstacle.name)
 
 
+def test_a_spent_item_goes_only_with_the_obstacle_it_clears(worlds):
+    """Food, gold and keys are used up by the right use, never by a wrong one; tools stay."""
+    seen = set()
+    for w in worlds[:100]:
+        locks = [w.edges[eid] for eid in w.lock_order]
+        for e in locks:
+            for name in set(w.items) | set(w.crafted):
+                it = w.item_types[name]
+                g = GameState(w)
+                g.inventory = [name]
+                ok = g.use(name, e)[0]
+                assert ok == bool(it.emits & e.obstacle.handles), (w.seed, name)
+                assert g.inventory == ([] if ok and it.spent else [name]), (w.seed, name)
+                if ok:
+                    seen.add(it.spent)
+    assert seen == {True, False}
+
+
 def test_journal_remembers_every_hint_and_ticks_it_off(worlds):
     """Talk to everyone first, then play: every journal entry ends up done."""
     for w in worlds[:100]:
