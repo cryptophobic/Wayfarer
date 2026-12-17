@@ -275,3 +275,47 @@ def test_things_placed_by_hand_block_and_the_village_grows_round_them(tmp_path, 
     (tmp_path / "3_180x132_fat.json").write_text(json.dumps(doc), encoding="utf-8")
     with pytest.raises(ValueError, match="long side"):
         generate(3, 180, 132, fat=True)
+
+
+def test_fat_worlds_keep_the_rules_of_the_usual_ones(fat_worlds):
+    for rule in (test_every_world_is_solvable, test_every_puzzle_matters_and_every_item_is_reachable,
+                 test_shortcuts_never_skip_a_puzzle, test_doors_are_real_gaps,
+                 test_tiles_only_connect_regions_through_doors,
+                 test_every_door_item_and_npc_is_reachable_inside_its_region, test_door_cells_are_unique):
+        rule(fat_worlds)
+
+
+def test_a_fat_village_s_oak_wood_is_a_region_of_its_own(fat_worlds):
+    """graph.split_oakwood: the wood at the village gate cut in two, the oak wood at the gate and
+    the dark wood behind it, one door between; oaks only in the one, the woodcutters in the other.
+    (A world whose village has no wood through a door has none; the shipped seed 3 has one.)"""
+    from worldgen.terrain import M
+    for w in fat_worlds:
+        oak, dark = w.oakwood, w.darkwood
+        if oak is None:   # no wood through a door from the village: no oak wood either
+            assert w.seed != 3 and dark is None
+            continue
+        assert w.biomes[oak] == w.biomes[dark] == "forest" and w.names[oak] == "Acorn Grove"
+        tree = {(min(e.a, e.b), max(e.a, e.b)) for e in w.edges if e.kind == "tree"}
+        assert (min(w.start, oak), max(w.start, oak)) in tree and (min(oak, dark), max(oak, dark)) in tree
+        assert len(tree) == len(w.regions) - 1
+        oaks = {_tile_region(w, t) for t, m in enumerate(w.tiles) if m == M["oak"]}
+        assert oaks == {oak}, (w.seed, oaks)
+        pits = [p for p in w.props if p["kind"] == "charcoal pit"]
+        assert pits and all(_tile_region(w, p["y"] * w.tw + p["x"]) == dark for p in pits), w.seed
+
+
+def test_a_fat_world_has_no_ground_you_cannot_get_to(fat_worlds):
+    """terrain._open_pockets: with every door open, every walkable tile out of the village and the
+    tower can be walked to from where the player starts."""
+    for w in fat_worlds:
+        ok = [WALKABLE[m] for m in w.tiles]
+        seen, todo = {w.spawn}, [w.spawn]
+        for t in todo:
+            for n in (t - 1, t + 1, t - w.tw, t + w.tw):
+                if 0 <= n < len(ok) and ok[n] and n not in seen:
+                    seen.add(n)
+                    todo.append(n)
+        lost = [t for t, k in enumerate(ok) if k and t not in seen
+                and _tile_region(w, t) not in (w.start, w.finish)]
+        assert not lost, (w.seed, len(lost), lost[0] % w.tw, lost[0] // w.tw)

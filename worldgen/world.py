@@ -80,6 +80,8 @@ class World:
     anchors: dict = field(default_factory=dict)     # a fat village: kind -> tiles in front of it (village.py)
     props: list = field(default_factory=list)       # things, beasts and folk: dicts (village.py, places.py)
     buildings: list = field(default_factory=list)   # buildings with the way their fronts look (village.py, places.py)
+    oakwood: int | None = None                      # a fat village's oak wood: the region at its gate (graph.split_oakwood)
+    darkwood: int | None = None                     # and the dark wood cut off behind it
 
     def spot_of(self, item):
         """The spot an item is hidden in, or None."""

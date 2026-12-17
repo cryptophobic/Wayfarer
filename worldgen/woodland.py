@@ -16,10 +16,13 @@ RECIPE = json.loads((Path(__file__).parent / "data" / "woodland.json").read_text
 
 
 def plan_woodland(tb, materials, hubs, targets):
-    """tb.oakwood: (region, depth of each of its tiles from the gate, where the oaks end)."""
-    if not getattr(tb, "oakwood", None):
+    """In the dark wood (World.darkwood), some way in from the oak wood's door."""
+    w = tb.w
+    if w.darkwood is None:
         return
-    r, depth, reach = tb.oakwood
+    r = w.darkwood
+    door = next(e for e in w.edges if e.door is not None and {e.a, e.b} == {r, w.oakwood})
+    depth, reach = tb.from_door(door, r), 0
     tw, th = tb.tw, tb.th
     C = RECIPE["clearing"]
     least, best, most = C["beyond"]
@@ -40,7 +43,9 @@ def plan_woodland(tb, materials, hubs, targets):
                     return False
         return True
 
-    spots = sorted((abs(d - reach - best), t) for t, d in depth.items() if least <= d - reach <= most)
+    # best at `best` in from the door; failing anywhere in least..most, then anywhere it fits
+    spots = sorted((not least <= d - reach <= most, abs(d - reach - best), t) for t, d in depth.items())
+    spots = [(k, t) for _, k, t in spots]
     centre = next((t for _, t in spots if fits(t)), None)
     if centre is None:
         return

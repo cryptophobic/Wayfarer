@@ -8,7 +8,7 @@
 import random
 
 from .biomes import assign_biomes, assign_biomes_fat, name_regions
-from .graph import connect, find_edges, pick_start_finish, pick_start_finish_fat
+from .graph import connect, find_edges, pick_start_finish, pick_start_finish_fat, split_oakwood
 from .puzzle import PuzzleBuilder, fact_text
 from .regions import WALL, Partitioner
 from .spots import place_spots
@@ -46,6 +46,8 @@ def generate(seed, width=90, height=66, fat=False):
                 continue
             pick_start_finish_fat(world, rng)
             assign_biomes_fat(world, rng)
+            if not split_oakwood(world, rng):   # the oak wood at the village gate: a region of its own
+                continue
         else:
             pick_start_finish(world, rng)
             assign_biomes(world, rng)
@@ -53,9 +55,11 @@ def generate(seed, width=90, height=66, fat=False):
         builder.build(n_main=rng.randint(3, 5))
         builder.place_hints(solve(world, shortcuts=False).region_round)
         _orient_shortcuts(world)
-        name_regions(world, rng)
+        name_regions(world, random.Random(f"names {seed}") if fat else rng)   # (a fat world: see below)
         if solve(world).solvable:
-            build_terrain(world, rng)
+            # a fat world's ground and names draw from streams of their own, so a change to the
+            # doors or the puzzles leaves the woods, the waters and what they are called as they were
+            build_terrain(world, random.Random(f"terrain {seed}") if fat else rng)
             place_spots(world)
             for npc in world.npcs:   # after the spots: a hint names where an item lies
                 for fact in npc.facts:

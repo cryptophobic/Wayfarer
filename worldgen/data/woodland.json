@@ -9,7 +9,7 @@
     "each item dx dy from the group's corner as if it looks south; a villager facing \"spring\" looks",
     "at the clearing's middle."
   ],
-  "clearing": {"beyond": [6, 12, 24], "radius": 7, "stumps": 9},
+  "clearing": {"beyond": [10, 18, 30], "radius": 7, "stumps": 9},
   "groups": [
     {"name": "woodcutter", "distance": [2, 3, 5], "items": [
       {"kind": "woodpile", "dx": 0, "dy": 0, "w": 3, "h": 1, "facing": "s"},

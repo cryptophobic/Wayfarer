@@ -50,10 +50,15 @@ MATERIALS = [
 M = {m.name: i for i, m in enumerate(MATERIALS)}
 WALKABLE = [m.walkable for m in MATERIALS]
 
-# the oak wood at a fat village's gate: how much of the wood (by the way in from the gate), how
-# ragged its edge (tiles), oaks one in a square this many tiles across, none nearer the gate than
-# `gate`, how often a bush, and how deep the dark wood's trees thin out into it
-OAKWOOD = {"share": 0.45, "ragged": 10, "spacing": 7, "gate": 5, "bushes": 0.015, "thicket": 6}
+# the oak wood at a fat village's gate (a region of its own, graph.split_oakwood): oaks one in a
+# square this many tiles across, none nearer the gate than `gate`, how often a bush, and how deep
+# the dark wood's trees reach into it from the far side, how ragged that edge is (tiles)
+OAKWOOD = {"ragged": 6, "spacing": 7, "gate": 5, "bushes": 0.015, "thicket": 6}
+
+# a fat world's pockets of walkable ground no path reaches (TerrainBuilder._open_pockets): this
+# many tiles or more get a path, smaller ones are grown over (FILL, else the biome's BORDER)
+POCKET_MIN = 12
+FILL = {"swamp": "water", "lake": "water", "ruins": "rubble"}
 
 BORDER = {"meadow": "bush", "forest": "tree", "hills": "rock", "swamp": "dead tree",
           "lake": "bush", "ruins": "stone wall", "village": "fence", "tower": "stone wall"}
@@ -173,6 +178,8 @@ class TerrainBuilder:
         for r in range(len(w.regions)):
             self._carve_region(r, hubs[r], targets[r])
         self._houses()
+        if w.fat:
+            self._open_pockets(hubs)
         w.tw, w.th, w.tiles, w.door_tiles = self.tw, self.th, self.tiles, doors
 
     def _paint(self):
@@ -192,10 +199,9 @@ class TerrainBuilder:
         self._oakwood(n1)
 
     def _oakwood(self, n1):
-        """A fat world's wood at the village gate: its near part an oak wood, where the village's
-        swine fatten on acorns: broad oaks far apart over grass, now and then a hazel bush; the dark
-        wood beyond as it was, thinning out into the oaks. Its own random draws, so nothing else in
-        the world changes."""
+        """A fat world's oak wood at the village gate, where the village's swine fatten on acorns:
+        broad oaks far apart over grass, now and then a hazel bush; at its far side the dark wood's
+        trees reach into it. Its own random draws."""
         w, O = self.w, OAKWOOD
         if not w.fat:
             return
@@ -218,10 +224,10 @@ class TerrainBuilder:
                     q.append(n)
         if not dist:
             return
-        reach = max(dist.values()) * O["share"]
+        far = max(dist.values())
         depth = {t: d + (n1[t] - 0.5) * O["ragged"] for t, d in dist.items()}
-        zone = sorted(t for t, d in depth.items() if d < reach)
-        self.oakwood = (r, depth, reach)   # for the working wood behind it (woodland.py)
+        zone = sorted(dist)
+        reach = far
         rng = random.Random(w.seed * 7919 + r)
         trees = (M["tree"], M["pine"])
         for t in zone:
@@ -329,6 +335,69 @@ class TerrainBuilder:
         return doors
 
     # ------------------------------------------------------------------------
+    def _open_pockets(self, hubs):
+        """A fat world: walkable ground the paths never reached (mud behind water, a glade behind
+        trees) is either joined to its region's ways by a path of its own, when it is big enough
+        to be worth a walk, or grown over with the region's own blocker. The village and the
+        tower are laid out by hand and left alone."""
+        w, tw, reg, tiles = self.w, self.tw, self.region, self.tiles
+        for r, biome in enumerate(w.biomes):
+            if biome in ("village", "tower"):
+                continue
+            ground = {t for t in range(len(reg)) if reg[t] == r and WALKABLE[tiles[t]]}
+            reached = self._flood(hubs[r], ground)
+            while True:
+                left = ground - reached
+                if not left:
+                    break
+                pocket = self._flood(min(left), left)
+                route = None
+                if len(pocket) >= POCKET_MIN and not pocket & self.clear:
+                    try:
+                        route = self._dijkstra(r, reached, pocket)
+                    except RuntimeError:
+                        route = None
+                if route is not None:
+                    for t in route:
+                        self._lay(t, biome, r)
+                    ground = {t for t in range(len(reg)) if reg[t] == r and WALKABLE[tiles[t]]}
+                    reached = self._flood(hubs[r], ground)
+                    continue
+                fill = M[FILL.get(biome, BORDER.get(biome, "tree"))]
+                for t in pocket:
+                    if t not in self.clear and t not in self.reserved:
+                        tiles[t] = fill
+                ground -= pocket
+
+    def _flood(self, start, ground):
+        tw = self.tw
+        if start not in ground:
+            return set()
+        seen, q = {start}, [start]
+        for t in q:
+            for n in (t - 1, t + 1, t - tw, t + tw):
+                if n in ground and n not in seen:
+                    seen.add(n)
+                    q.append(n)
+        return seen
+
+    def from_door(self, edge, r):
+        """Every tile of region r by its walking distance (any ground) from the door `edge`."""
+        tw, reg = self.tw, self.region
+        dist, q = {}, deque()
+        for t in self.cell_tiles(edge.door):
+            for n in (t - 1, t + 1, t - tw, t + tw):
+                if reg[n] == r and n not in dist:
+                    dist[n] = 0
+                    q.append(n)
+        while q:
+            t = q.popleft()
+            for n in (t - 1, t + 1, t - tw, t + tw):
+                if 0 <= n < len(reg) and reg[n] == r and n not in dist:
+                    dist[n] = dist[t] + 1
+                    q.append(n)
+        return dist
+
     def _carve_region(self, r, hub, targets):
         biome = self.w.biomes[r]
         connected = {hub}
