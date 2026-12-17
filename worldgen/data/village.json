@@ -50,7 +50,7 @@
   "windmill": {"_about": "One windmill out past the fields (worldgen/village.py _windmill): size tiles square, from_edge tiles off the village's edge, nothing standing within open tiles of it, no building within apart tiles (Unity raises a knoll under it), a field within field_within tiles; a wagon of its load before the door, the miller by it.",
                "size": 4, "from_edge": 3, "open": 2, "apart": 8, "field_within": 6, "wagon_load": "sacks", "role": "miller"},
 
-  "groves": {"clear": 2, "apart": 7, "size": [2, 4],
+  "groves": {"clear": 2, "apart": 7, "size": [2, 4], "off_fair": 3,
              "kind": {"tree": 0.4, "bush": 0.45, "fruit tree": 0.15}},
   "furnish": {
     "inn": [
@@ -108,8 +108,8 @@
       {"kind": "water barrel", "spots": [[3, 4, "front", -1, 0], [-4, -3, "front", -1, 0], [1, 2, "front", -1, 0]], "look": "street"}
     ],
     "fair": {
-      "_about": "A small fair round the well: stalls (length in tiles, one deep) facing it from_well tiles off, on the broadest grass (on) first, a tile of room in front, a trader behind (or traders: two at its ends, man and wife), goods at one end (kind wares: Unity picks a crate, sack or barrel to suit the stall), now and then a buyer before it; apart: tiles between stalls.",
-      "from_well": [4, 11], "apart": 2, "on": ["grass", "flowers"],
+      "_about": "A small fair round the well: stalls (length in tiles, one deep) facing it from_well tiles off, on the broadest grass (on) first, a tile of room in front, a trader behind (or traders: two at its ends, man and wife), goods at one end (kind wares: Unity picks a crate, sack or barrel to suit the stall), now and then a buyer before it; apart: tiles between stalls; the first faces the well, the others stand in two rows facing each other across a lane of `lane` tiles (buyers turn from one to the other).",
+      "from_well": [4, 11], "apart": 2, "lane": 3, "on": ["grass", "flowers"],
       "stalls": [{"kind": "market stall", "length": 2}, {"kind": "market cart", "length": 3, "traders": ["stallholder", "stallholder's wife"]}, {"kind": "market stall", "length": 2}],
       "trader": "stallholder",
       "goods": "wares",

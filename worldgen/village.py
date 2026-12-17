@@ -78,6 +78,7 @@ class VillagePlanner:
         self.props = self.w.props           # what was placed by hand is there already
         self.buildings = self.w.buildings
         self.taken_by_props = set()
+        self.fair_tiles = set()             # the fair: its stalls, traders, goods and the room before them (groves keep off)
         self.field_wagons = []              # (x0, y0, x1, y1) of the fields that get a wagon at a corner
 
     # --- helpers ---------------------------------------------------------------
@@ -588,40 +589,74 @@ class VillagePlanner:
                        and self.tb.tiles[(y + dy) * tw + x + dx] in grass)
         ring.sort(key=lambda t: -room(*t))
         step = {"e": (1, 0), "w": (-1, 0), "n": (0, -1), "s": (0, 1)}
-        placed, buyers = [], list(R["buyers"])
+        back = {"e": "w", "w": "e", "n": "s", "s": "n"}
+        core, fronts, buyers = [], [], list(R["buyers"])   # the stalls' own tiles; the room before them
         rng.shuffle(buyers)
-        for stall in R["stalls"]:
+
+        def put(stall, x, y, look):
+            fx, fy = step[look]
+            ax, ay = (0, 1) if fx else (1, 0)                   # along the stall's length
             length = stall["length"]
-            for x, y in ring:
-                dx, dy = cx - x, cy - y
-                look = ("e" if dx > 0 else "w") if abs(dx) >= abs(dy) else ("s" if dy > 0 else "n")
-                fx, fy = step[look]
-                ax, ay = (0, 1) if fx else (1, 0)                   # along the stall's length
-                tiles = [(x + ax * i, y + ay * i) for i in range(length)]
-                # behind it the trader, or two (man and wife) at its two ends
-                traders = stall.get("traders", [R["trader"]])
-                at = [length // 2] if len(traders) == 1 else [0, length - 1]
-                behinds = [(x + ax * i - fx, y + ay * i - fy) for i in at]
-                end = (x + ax * length, y + ay * length)
-                front = [(tx + fx, ty + fy) for tx, ty in tiles]
-                need = tiles + behinds + [end] + front
-                if any(abs(tx - px) <= R["apart"] and abs(ty - py) <= R["apart"]
-                       for tx, ty in need for px, py in placed):
-                    continue
-                if not all(0 <= tx < tw and self._open(ty * tw + tx) for tx, ty in tiles + behinds + [end]):
-                    continue
-                if not all(0 <= tx < tw and (self._open(ty * tw + tx) or ty * tw + tx in self.tb.path) for tx, ty in front):
-                    continue   # room before it for the buyers: open ground, or the road
-                self._tiles_thing(stall["kind"], [ty * tw + tx for tx, ty in tiles], look)
-                for (bx, by), role in zip(behinds, traders):
-                    self._tiles_thing("villager", [by * tw + bx], look, role=role)
-                self._tiles_thing(self._draw(R["goods"]), [end[1] * tw + end[0]], look)
-                if buyers and rng.random() < R["buyer_chance"]:
-                    bx, by = front[length // 2]
-                    back = {"e": "w", "w": "e", "n": "s", "s": "n"}[look]
-                    self._tiles_thing("villager", [by * tw + bx], back, role=buyers.pop())
-                placed += need
-                break
+            tiles = [(x + ax * i, y + ay * i) for i in range(length)]
+            # behind it the trader, or two (man and wife) at its two ends
+            traders = stall.get("traders", [R["trader"]])
+            at = [length // 2] if len(traders) == 1 else [0, length - 1]
+            behinds = [(x + ax * i - fx, y + ay * i - fy) for i in at]
+            end = (x + ax * length, y + ay * length)
+            front = [(tx + fx, ty + fy) for tx, ty in tiles]
+            own = tiles + behinds + [end]
+            if any(abs(tx - px) <= R["apart"] and abs(ty - py) <= R["apart"] for tx, ty in own for px, py in core):
+                return False
+            if any(t in fronts for t in own) or any(t in core for t in front):
+                return False   # nothing on another stall's room for buyers
+            if not all(0 <= tx < tw and self._open(ty * tw + tx) for tx, ty in own):
+                return False
+            if not all(0 <= tx < tw and (self._open(ty * tw + tx) or ty * tw + tx in self.tb.path) for tx, ty in front):
+                return False   # room before it for the buyers: open ground, or the road
+            self._tiles_thing(stall["kind"], [ty * tw + tx for tx, ty in tiles], look)
+            for (bx, by), role in zip(behinds, traders):
+                self._tiles_thing("villager", [by * tw + bx], look, role=role)
+            self._tiles_thing(self._draw(R["goods"]), [end[1] * tw + end[0]], look)
+            if buyers and rng.random() < R["buyer_chance"]:
+                bx, by = front[length // 2]
+                self._tiles_thing("villager", [by * tw + bx], back[look], role=buyers.pop())
+            core.extend(own)
+            fronts.extend(front)
+            self.fair_tiles.update(ty * tw + tx for tx, ty in own + front)
+            return True
+
+        # the first stall where the green is broadest, facing the well; the others in two rows
+        # facing each other across a lane (`lane` tiles between their fronts' rows and theirs):
+        # one in its row beside it, one across, and so on (buyers turn from one to the other)
+        first, rows = None, {0: [], 1: []}
+        for stall in R["stalls"]:
+            if first is None:
+                for x, y in ring:
+                    dx, dy = cx - x, cy - y
+                    look = ("e" if dx > 0 else "w") if abs(dx) >= abs(dy) else ("s" if dy > 0 else "n")
+                    if put(stall, x, y, look):
+                        first = (x, y, look)
+                        rows[0].append(0)
+                        break
+                continue
+            x1, y1, look1 = first
+            fx, fy = step[look1]
+            ax, ay = (0, 1) if fx else (1, 0)
+            depth = R["lane"] + 1
+            done = False
+            # the row with fewer stalls first (the first row on a tie), then the other
+            for row in sorted(rows, key=lambda k: (len(rows[k]), k)):
+                taken = rows[row] or rows[0]
+                mid = sum(taken) / len(taken)
+                for shift in sorted(range(-10, 11), key=lambda k: (abs(k - mid), k)):
+                    x = x1 + fx * depth * row + ax * shift
+                    y = y1 + fy * depth * row + ay * shift
+                    if put(stall, x, y, back[look1] if row else look1):
+                        rows[row].append(shift)
+                        done = True
+                        break
+                if done:
+                    break
 
     def _herd(self, item, frame, lines, done):
         """Beasts loose in the yard: one, or two by `more_chance`; the first may be the village's
@@ -760,7 +795,8 @@ class VillagePlanner:
     def _groves(self):
         """Clumps of trees and bushes on the village's bare grass, the open stretches nothing else
         took: a clump's middle at least `clear` tiles from anything, clumps `apart` tiles apart,
-        each thing with all eight tiles round it free, so the way past it stays open."""
+        each thing with all eight tiles round it free, so the way past it stays open, and `off_fair`
+        tiles from the fair (nothing to hide a stall)."""
         G = self.R.get("groves")
         if not G:
             return
@@ -792,6 +828,8 @@ class VillagePlanner:
                 if n <= 0:
                     break
                 x, y = cx + rng.randint(-2, 2), cy + rng.randint(-2, 2)
+                if any(abs(x - f % tw) <= G["off_fair"] and abs(y - f // tw) <= G["off_fair"] for f in self.fair_tiles):
+                    continue   # the fair in sight: no tree or bush before a stall
                 if roomy(x, y, 1) and self._tiles_thing(self._draw(G["kind"]), [y * tw + x], rng.choice("nesw")):
                     n -= 1
 
