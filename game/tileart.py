@@ -62,10 +62,14 @@ def _draw(name):
         s.fill(WATER)
         for y, x in ((4, 2), (11, 8)):
             pygame.draw.line(s, WATER_L, (x, y), (x + 5, y))
-    elif name in ("tree", "pine", "dead tree"):
+    elif name in ("tree", "pine", "dead tree", "oak"):
         s.fill(GRASS if name != "dead tree" else MUD)
         s.fill(TRUNK, (6, 11, 4, 5))
-        if name == "tree":
+        if name == "oak":   # broader and darker than a common tree
+            pygame.draw.circle(s, TREE_D, (8, 7), 8)
+            pygame.draw.circle(s, (24, 112, 0), (6, 6), 4)
+            pygame.draw.circle(s, (24, 112, 0), (11, 7), 4)
+        elif name == "tree":
             pygame.draw.circle(s, TREE_D, (8, 7), 7)
             pygame.draw.circle(s, TREE, (7, 6), 5)
         elif name == "pine":

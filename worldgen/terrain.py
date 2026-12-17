@@ -14,9 +14,11 @@
 Walkability of everything that matters is guaranteed by step 4; tests check it.
 """
 import heapq
+import random
 from collections import deque
 from dataclasses import dataclass
 
+from .biomes import oakwood_region
 from .regions import WALL
 from .places import place_by_hand
 from .ruins import plan_ruins
@@ -42,9 +44,15 @@ MATERIALS = [
     Material("garden", True), Material("field", True), Material("well", False), Material("haystack", False),
     Material("barn", False), Material("byre", False), Material("shed", False), Material("smithy", False),
     Material("prop", False),   # a yard's thing, beast or villager stands here (world.props says which)
+    Material("oak", False),    # a fat world's oak wood at the village gate (TerrainBuilder._oakwood)
 ]
 M = {m.name: i for i, m in enumerate(MATERIALS)}
 WALKABLE = [m.walkable for m in MATERIALS]
+
+# the oak wood at a fat village's gate: how much of the wood (by the way in from the gate), how
+# ragged its edge (tiles), oaks one in a square this many tiles across, none nearer the gate than
+# `gate`, how often a bush, and how deep the dark wood's trees thin out into it
+OAKWOOD = {"share": 0.45, "ragged": 10, "spacing": 7, "gate": 5, "bushes": 0.015, "thicket": 6}
 
 BORDER = {"meadow": "bush", "forest": "tree", "hills": "rock", "swamp": "dead tree",
           "lake": "bush", "ruins": "stone wall", "village": "fence", "tower": "stone wall"}
@@ -179,6 +187,53 @@ class TerrainBuilder:
         for r, biome in enumerate(biomes):
             if biome == "lake":
                 self._lake(r, n1)
+        self._oakwood(n1)
+
+    def _oakwood(self, n1):
+        """A fat world's wood at the village gate: its near part an oak wood, where the village's
+        swine fatten on acorns: broad oaks far apart over grass, now and then a hazel bush; the dark
+        wood beyond as it was, thinning out into the oaks. Its own random draws, so nothing else in
+        the world changes."""
+        w, O = self.w, OAKWOOD
+        if not w.fat:
+            return
+        r = oakwood_region(w)
+        if r is None:
+            return
+        gate = min((e for e in w.edges if e.door is not None and {e.a, e.b} == {w.start, r}), key=lambda e: e.id)
+        tw, reg = self.tw, self.region
+        dist, q = {}, deque()
+        for t in self.cell_tiles(gate.door):
+            for n in (t - 1, t + 1, t - tw, t + tw):
+                if reg[n] == r and n not in dist:
+                    dist[n] = 0
+                    q.append(n)
+        while q:
+            t = q.popleft()
+            for n in (t - 1, t + 1, t - tw, t + tw):
+                if 0 <= n < len(reg) and reg[n] == r and n not in dist:
+                    dist[n] = dist[t] + 1
+                    q.append(n)
+        if not dist:
+            return
+        reach = max(dist.values()) * O["share"]
+        depth = {t: d + (n1[t] - 0.5) * O["ragged"] for t, d in dist.items()}
+        zone = sorted(t for t, d in depth.items() if d < reach)
+        rng = random.Random(w.seed * 7919 + r)
+        trees = (M["tree"], M["pine"])
+        for t in zone:
+            if depth[t] > reach - O["thicket"] and self.tiles[t] in trees and rng.random() < 0.5:
+                continue
+            self.tiles[t] = M["bush"] if rng.random() < O["bushes"] else M["flowers"] if n1[t] > 0.7 and rng.random() < 0.2 else M["grass"]
+        S, inside = O["spacing"], set(zone)
+        blocks = sorted({(t % tw // S, t // tw // S) for t in zone})
+        for bx, by in blocks:
+            x, y = bx * S + rng.randrange(S), by * S + rng.randrange(S)
+            t = y * tw + x
+            if t not in inside or dist[t] < O["gate"]:
+                continue
+            if all(n in dist for n in (t - 1, t + 1, t - tw, t + tw)):   # not against the wood's edge
+                self.tiles[t] = M["oak"]
 
     def _lake(self, r, n1):
         """Water in the middle, sand along the shore, a grass rim."""

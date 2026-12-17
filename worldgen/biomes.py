@@ -18,7 +18,21 @@ NAME_PARTS = {
               ["Ruins", "Keep", "Walls", "Abbey"]),
     "village": (["Millbrook", "Ashford", "Thornby", "Elmwick", "Oakhollow"], ["Village"]),
     "tower": (["Star", "Moon", "Sunken", "Crooked"], ["Tower"]),
+    # not drawn: the name of a fat village's oak wood (oakwood_region), whatever the wood's own draw
+    "oakwood": (["Acorn"], ["Grove"]),
 }
+
+
+def oakwood_region(world):
+    """A fat world's wood next to the village through a door: its near part is an oak wood
+    (terrain._oakwood) and it is called after it. None when there is no such wood."""
+    if not world.fat:
+        return None
+    gates = sorted((e for e in world.edges if e.door is not None and world.start in (e.a, e.b)
+                    and world.biomes[e.b if e.a == world.start else e.a] == "forest"), key=lambda e: e.id)
+    if not gates:
+        return None
+    return gates[0].b if gates[0].a == world.start else gates[0].a
 
 
 def assign_biomes(world, rng):
@@ -127,4 +141,7 @@ def name_regions(world, rng):
         used.add(name)
         names.append(name)
         parts.append((b, adjs.index(adj), nouns.index(noun)))
+    oak = oakwood_region(world)
+    if oak is not None:   # after the draws, so every other name stays as it was
+        names[oak], parts[oak] = "Acorn Grove", ("oakwood", 0, 0)
     world.names, world.name_parts = names, parts
