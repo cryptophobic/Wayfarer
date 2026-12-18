@@ -20,6 +20,12 @@ NAME_PARTS = {
     "tower": (["Star", "Moon", "Sunken", "Crooked"], ["Tower"]),
     # not drawn: the name of a fat village's oak wood (oakwood_region), whatever the wood's own draw
     "oakwood": (["Acorn"], ["Grove"]),
+    # not drawn either: the regions under the ground (dungeons.py)
+    "cave": (["Wolf", "Bear"], ["Den"]),
+    "tunnel": (["Hidden"], ["Passage"]),
+    "cellar": (["Old"], ["Cellar"]),
+    "crypt": (["Forgotten"], ["Vaults"]),
+    "mine": (["Old"], ["Mine"]),
 }
 
 

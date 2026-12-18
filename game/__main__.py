@@ -8,9 +8,19 @@
 
 Regions stay dark until you first step into them, in the game and on the map.
 
+Under the world lie a wolves' cave and a smugglers' passage (worldgen/dungeons.py): Space at
+a cave mouth, a hatch or a ladder takes you down or up. Walking into the wolves' den starts a
+battle (game/encounter.py): pick a hero pair, then the battle screen's own buttons.
+--at-cave / --at-hatch start the game standing at the way down.
+
+--land lowlands | kingless | marshes | borderland | orepass | highlands: one of the six lands
+(worldgen/data/lands.json), with its own kinds of region and its own dungeons; --fat: the big
+world with the laid-out settlement (it takes a few seconds and a lot of memory to draw).
+
 The game speaks Ukrainian by default; --lang en for English (see game/text.py).
 
-Headless screenshot:  .venv/bin/python -m game 42 --shot out.png [--at-lock | --at-npc] [--keys space,down,space]
+Headless screenshot:  .venv/bin/python -m game 42 --shot out.png [--at-lock | --at-npc | --at-cave | --at-hatch | --at-den] [--keys space,down,space]
+                      ... --at-den --fight cross,right --shot out.png   the den's battle after those buttons
 """
 import os
 import random
@@ -22,8 +32,11 @@ if "--shot" in sys.argv:
 import pygame  # noqa: E402
 
 from worldgen import generate, solve  # noqa: E402
+from worldgen.dungeons import sheet_of  # noqa: E402
 from worldgen.regions import WALL  # noqa: E402
 
+from .encounter import fight  # noqa: E402
+from .icons import icon  # noqa: E402
 from .sprites import item_icon, npc_sprite, obstacle_sprite, player_frames, spot_icon  # noqa: E402
 from .state import GameState  # noqa: E402
 from .text import DEFAULT  # noqa: E402
@@ -40,9 +53,9 @@ FOG = (0, 0, 0)            # unexplored regions
 
 
 class Game:
-    def __init__(self, seed, lang=DEFAULT):
-        self.seed, self.lang = seed, lang
-        self.world = generate(seed)
+    def __init__(self, seed, lang=DEFAULT, land=None, fat=False):
+        self.seed, self.lang, self.land, self.fat = seed, lang, land, fat
+        self.world = generate(seed, *((180, 132) if fat else (90, 66)), fat=fat, dungeons=True, land=land)
         self.state = GameState(self.world, lang)
         self.text = self.state.text
         tiles = make_tiles()
@@ -52,7 +65,9 @@ class Game:
         self.fog_map.fill(FOG)                                # regions are copied in on first visit
         self.seen = set()                                     # tiles revealed so far
         self.region_tiles = self.tiles_by_region()
-        self.overview = None
+        self.overview, self.overview_of = None, None
+        self.foe_icons = {}
+        self.ambushed = None             # the pack walked into: main() runs the fight
         sx, sy = w.spawn % w.tw * TILE, w.spawn // w.tw * TILE
         self.pos = pygame.Vector2(sx + (TILE - HIT_W) / 2, sy + TILE - HIT_H)
         self.facing = (0, 1)
@@ -109,6 +124,18 @@ class Game:
             self.reveal(region)
 
     # --- helpers -------------------------------------------------------------------
+    def foe_icon(self, kind):
+        """A foe on the map: its battle icon, or a red figure for a unit that has none yet."""
+        art = icon(kind)
+        if art is not None:
+            return pygame.transform.scale(art, (TILE, TILE))
+        s = pygame.Surface((TILE, TILE), pygame.SRCALPHA)
+        pygame.draw.circle(s, BLACK, (8, 5), 4)
+        pygame.draw.circle(s, (216, 96, 80), (8, 5), 3)
+        pygame.draw.rect(s, BLACK, (4, 8, 8, 8))
+        pygame.draw.rect(s, (168, 56, 48), (5, 9, 6, 6))
+        return s
+
     def say(self, text):
         self.toast, self.toast_t = text, 4.0
 
@@ -127,17 +154,37 @@ class Game:
     def center(self):
         return self.pos.x + HIT_W / 2, self.pos.y + HIT_H / 2
 
+    def sheet(self):
+        """The part of the map the player is on (the surface, or one dungeon), in pixels."""
+        return pygame.Rect(*(v * TILE for v in sheet_of(self.world, self.tile_at(*self.center()))))
+
     def target_cam(self):
+        """The camera stays on the player's sheet; a sheet smaller than the view is centred."""
         cx, cy = self.center()
-        w, h = self.map.get_size()
-        return pygame.Vector2(max(0, min(cx - VIEW[0] / 2, w - VIEW[0])),
-                              max(0, min(cy - VIEW[1] / 2 - 8, h - VIEW[1])))
+        s = self.sheet()
+
+        def along(c, lo, size, view):
+            if size <= view:
+                return lo - (view - size) / 2
+            return max(lo, min(c - view / 2, lo + size - view))
+
+        return pygame.Vector2(along(cx, s.x, s.w, VIEW[0]), along(cy - 8, s.y, s.h, VIEW[1]))
+
+    def stand(self, t, facing=(0, 1)):
+        """Put the player on tile t (a way down, a retreat, a debug warp)."""
+        tw = self.world.tw
+        self.pos.update(t % tw * TILE + (TILE - HIT_W) / 2, t // tw * TILE + (TILE - HIT_H) / 2)
+        self.facing = facing
+        r = self.state.region_at(t)
+        if r != WALL and (r != self.region or r not in self.state.visited):
+            self.enter(r)
+        self.cam = self.target_cam()
 
     # --- input ---------------------------------------------------------------------
     def key(self, k):
         if self.state.won:
             if k == pygame.K_RETURN:
-                self.__init__(random.randrange(10**6), self.lang)
+                self.__init__(random.randrange(10**6), self.lang, self.land, self.fat)
             return
         if self.dialog:
             if k in (pygame.K_SPACE, pygame.K_z, pygame.K_RETURN):
@@ -185,6 +232,12 @@ class Game:
         if t in st.npc_at:
             self.talking, self.menu = st.npc_at[t], 0
             self.journal_before_talk = len(st.journal)
+            return
+        landing = st.stairs(t)
+        if landing is not None:          # a cave mouth, a hatch, a ladder: the other end
+            down = sheet_of(self.world, landing) != self.world.sheets[0]
+            self.stand(landing, self.facing)
+            self.say(self.text.went_down() if down else self.text.came_up())
             return
         here = self.tile_at(cx, cy)
         for spot_tile in (t, here):   # the spot you face, or the one you stand on
@@ -246,6 +299,31 @@ class Game:
                 self.cam = self.target_cam()
                 return
 
+    def warp_to_dungeon(self, tunnel=False, below=False):
+        """Debug: stand before a way down, facing it: the smugglers' passage (`tunnel`) or the
+        first other dungeon; with `below`, a step short of the doorway of the first den that is
+        held. Nothing happens in a world that has no such dungeon."""
+        w = self.world
+        if below:
+            if w.foes:
+                self.stand(min(w.foes[0].trigger) - 2, (1, 0))
+            return
+        d = next((d for d in w.dungeons if (d.kind == "tunnel") == tunnel), None)
+        if d:
+            self.stand(w.stairs[d.ways[0][1]], (0, -1))
+
+    def fight(self, keys=(), shot=None):
+        """The pack walked into: pick a pair and fight; then back in the world."""
+        i, self.ambushed = self.ambushed, None
+        pack = self.world.foes[i]
+        result = fight(self.world, pack, self.lang, WINDOW, keys, shot)
+        if result == "won":
+            self.state.beat(i)
+            self.say(self.text.fight_won())
+        else:
+            self.stand(pack.retreat)
+            self.say(self.text.fight_lost() if result == "lost" else self.text.fight_fled())
+
     def warp_to_first_lock(self):
         """Debug: stand in front of the first puzzle, facing it."""
         w, st, tw = self.world, self.state, self.world.tw
@@ -292,6 +370,7 @@ class Game:
             self.enter(r)
         if t == w.goal:
             st.won = True
+        self.ambushed = st.ambush(t)
         self.cam += (self.target_cam() - self.cam) * min(1.0, dt * 8)
 
     def move(self, dx, dy):
@@ -329,7 +408,9 @@ class Game:
     def draw(self, screen, fonts):
         view = pygame.Surface(VIEW)
         cam = pygame.Vector2(round(self.cam.x), round(self.cam.y))
-        view.blit(self.fog_map, (0, 0), (cam.x, cam.y, *VIEW))
+        seen = self.sheet().clip(pygame.Rect(cam.x, cam.y, *VIEW))    # nothing of another sheet
+        view.fill(FOG)
+        view.blit(self.fog_map, (seen.x - cam.x, seen.y - cam.y), seen)
         st, w, tw = self.state, self.world, self.world.tw
 
         def at(t):
@@ -352,6 +433,12 @@ class Game:
         for t, npc in st.npc_at.items():
             if t in self.seen:
                 view.blit(self.npc_sprites[id(npc)], at(t))
+        for t, i in st.foes().items():
+            if t in self.seen:
+                kind = w.foes[i].kinds[w.foes[i].tiles.index(t)]
+                if kind not in self.foe_icons:
+                    self.foe_icons[kind] = self.foe_icon(kind)
+                view.blit(self.foe_icons[kind], at(t))
         px, py = self.pos.x - (TILE - HIT_W) / 2 - cam.x, self.pos.y + HIT_H - TILE - cam.y
         view.blit(self.frames[self.facing], (px, py))
         for x, y, t in self.poofs:
@@ -366,23 +453,26 @@ class Game:
         self.draw_hud(screen, fonts)
 
     def draw_map(self, screen, fonts):
-        if self.overview is None:
-            k = min((WINDOW[0] - 40) / self.map.get_width(), (WINDOW[1] - 120) / self.map.get_height())
-            self.overview = pygame.transform.smoothscale(
-                self.fog_map, (int(self.map.get_width() * k), int(self.map.get_height() * k)))
+        s = self.sheet()                               # the map of where you are: the world, or one dungeon
+        k = min((WINDOW[0] - 40) / s.w, (WINDOW[1] - 120) / s.h, SCALE)
+        if self.overview is None or self.overview_of != tuple(s):
+            self.overview_of = tuple(s)
+            self.overview = pygame.transform.smoothscale(self.fog_map.subsurface(s), (int(s.w * k), int(s.h * k)))
         ov = self.overview
         ox, oy = (WINDOW[0] - ov.get_width()) // 2, 30
         screen.fill(BLACK)
         screen.blit(ov, (ox, oy))
-        k = ov.get_width() / self.map.get_width()
         st = self.state
         for r in sorted(st.visited | st.heard):        # places you've been (white) or heard of (grey)
             cx, cy = self.world.centroid(r)
-            _text(screen, fonts[1], self.text.region(r), (ox + cx * 2 * TILE * k, oy + cy * 2 * TILE * k - 20),
-                  center=True, color=WHITE if r in st.visited else GREY)
+            cx, cy = cx * 2 * TILE, cy * 2 * TILE
+            if s.collidepoint(cx, cy):
+                _text(screen, fonts[1], self.text.region(r), (ox + (cx - s.x) * k, oy + (cy - s.y) * k - 20),
+                      center=True, color=WHITE if r in st.visited else GREY)
         cx, cy = self.center()
-        pygame.draw.circle(screen, (248, 56, 0), (ox + cx * k, oy + cy * k), 5)
-        pygame.draw.circle(screen, WHITE, (ox + cx * k, oy + cy * k), 5, 1)
+        at = (ox + (cx - s.x) * k, oy + (cy - s.y) * k)
+        pygame.draw.circle(screen, (248, 56, 0), at, 5)
+        pygame.draw.circle(screen, WHITE, at, 5, 1)
 
     def draw_journal(self, screen, fonts):
         """What people told you, oldest first; done things are greyed out."""
@@ -494,6 +584,16 @@ def _text(screen, font, text, pos, color=WHITE, center=False, right=False):
     screen.blit(img, (x, y))
 
 
+def warp(game):
+    if "--at-cave" in sys.argv:
+        game.warp_to_dungeon()
+    if "--at-hatch" in sys.argv:
+        game.warp_to_dungeon(tunnel=True)
+    if "--at-den" in sys.argv:
+        game.warp_to_dungeon(below=True)
+        game.move(2 * TILE, 0)        # into the doorway
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     seed = int(args[0]) if args and args[0].isdigit() else random.randrange(10**6)
@@ -501,9 +601,10 @@ def main():
     screen = pygame.display.set_mode(WINDOW)
     fonts = (pygame.font.Font(None, 44), pygame.font.Font(None, 26))
     lang = sys.argv[sys.argv.index("--lang") + 1] if "--lang" in sys.argv else DEFAULT
-    args = [a for a in args if a != lang]
+    land = sys.argv[sys.argv.index("--land") + 1] if "--land" in sys.argv else None
+    args = [a for a in args if a not in (lang, land)]
     seed = int(args[0]) if args and args[0].isdigit() else seed
-    game = Game(seed, lang)
+    game = Game(seed, lang, land, "--fat" in sys.argv)
 
     if "--shot" in sys.argv:          # headless screenshot, optionally standing at the first puzzle
         if "--at-lock" in sys.argv:
@@ -511,6 +612,13 @@ def main():
             game.key(pygame.K_SPACE)
         if "--at-npc" in sys.argv:
             game.warp_to_npc()
+        warp(game)
+        if "--fight" in sys.argv:     # the den's battle after these buttons
+            game.update(0.016, pygame.key.get_pressed())
+            if game.ambushed is None:
+                sys.exit("--fight: this world has no den that is held")
+            game.fight(sys.argv[sys.argv.index("--fight") + 1].split(","), sys.argv[sys.argv.index("--shot") + 1])
+            return
         if "--keys" in sys.argv:
             for name in sys.argv[sys.argv.index("--keys") + 1].split(","):
                 game.key(pygame.key.key_code(name))
@@ -519,9 +627,14 @@ def main():
         pygame.image.save(screen, sys.argv[sys.argv.index("--shot") + 1])
         return
 
+    warp(game)
     clock = pygame.time.Clock()
     while True:
         dt = min(clock.tick(60) / 1000, 0.05)
+        if game.ambushed is not None:
+            game.fight()
+            screen = pygame.display.get_surface()
+            clock.tick()
         for ev in pygame.event.get():
             if ev.type == pygame.QUIT or ev.type == pygame.KEYDOWN and ev.key == pygame.K_ESCAPE \
                     and not game.wants_escape():

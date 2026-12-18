@@ -43,8 +43,8 @@ from game.icons import SIZE as ICON_SIZE, icon
 from tactics import replay
 from tactics.agents import ALL_GUESSES, Planner, endure, scripted_action
 from tactics.mcts import MCTS
-from tactics.config import (apply_control, apply_params, build, load, load_arena, load_stats, parse_control,
-                            parse_params)
+from tactics.config import (add_arena, apply_control, apply_params, build, load, load_arena, load_stats,
+                            parse_control, parse_params)
 from tactics.core import (DIRS, STEPS, damage_factor, dist, free, legal, rear, stance_factor, step, strength,
                           ways)
 
@@ -108,7 +108,10 @@ PICK_ROWS = 16                                     # logs shown at once in the l
 class BattleScreen:
     def __init__(self, scenario, seed=0, watch=False, ai=(), depth=1, lang=DEFAULT, mcts=0,
                  arena=None, stats=None, control="", endure=False, replay_from=None, log_dir=None,
-                 sets="", playlist=()):
+                 sets="", playlist=(), board=None, once=False):
+        """board: an arena made on the spot (the arena file's format) under the name `arena`.
+        once: one battle and no next seed: Cross at its end sets `finished` (a fight in the world)."""
+        self.board, self.once, self.finished = board, once, False
         self.t = BATTLE_LANGUAGES[lang]()
         self.playlist, self.at, self.picking = list(playlist), 0, None   # logs to browse (--replay DIR)
         if self.playlist:
@@ -130,7 +133,9 @@ class BattleScreen:
         cfg, control = load(), []
         if self.stats and not self.arena:           # a preset knows the arena it was made for
             self.arena = load_stats(self.stats).get("arena")
-        if self.arena:
+        if self.board:
+            cfg, self.scenario, control = add_arena(cfg, self.arena, self.board)
+        elif self.arena:
             cfg, self.scenario, control = load_arena(cfg, self.arena, self.stats)
         elif self.stats:
             cfg = apply_params(cfg, load_stats(self.stats)["set"])
@@ -346,7 +351,9 @@ class BattleScreen:
         if self.tape is not None:
             return self.press_tape(button)
         if self.b.winner is not None or self.b.active is None:
-            if button == "cross":
+            if button == "cross" and self.once:
+                self.finished = True
+            elif button == "cross":
                 self.new(self.seed + 1)
             return
         if not self.human_turn():
@@ -778,7 +785,8 @@ class BattleScreen:
         if self.b.winner is not None:                # the end of the battle, where the notes go
             won = self.t.won[self.b.winner]
             _text(s, small, won, (x, y), TEAM[self.b.winner])
-            _text(s, small, self.t.playlist_end if self.playlist else self.t.new_battle,
+            _text(s, small, self.t.playlist_end if self.playlist else
+                  self.t.back_to_world if self.once else self.t.new_battle,
                   (x + small.size(won)[0] + 24, y), GREY)
         elif self.toast and self.clock - self.toast[1] < 3:
             _text(s, small, self.toast[0][:110], (x, y), WARN)
@@ -864,6 +872,68 @@ def _glyph(s, font, kind, center, r=8):
 
 
 # --- main -----------------------------------------------------------------------------------------
+class Buttons:
+    """Keyboard and pad events as the screen's logical buttons: `feed(event, screen)` presses
+    them on anything with `press(name)` and `chords()`. Triggers are axes and fire once per
+    pull; two directions held together are a diagonal step where the screen takes chords (a
+    single direction then steps when it is let go)."""
+
+    def __init__(self):
+        from pygame._sdl2 import controller
+        controller.init()
+        self.controller = controller
+        self.pads = [controller.Controller(i) for i in range(controller.get_count())
+                     if controller.is_controller(i)]
+        self.held = set()                          # triggers pulled
+        self.pressed, self.chorded = [], set()     # directions held; those spent on a diagonal
+
+    def clear(self):
+        self.pressed.clear()
+        self.chorded.clear()
+
+    def down(self, game, name):
+        if not game.chords():
+            return game.press(name)
+        other = next((d for d in self.pressed if (d in ("up", "down")) != (name in ("up", "down"))), None)
+        self.pressed.append(name)
+        if other:                                  # two at once: a diagonal step
+            v, h = (other, name) if other in ("up", "down") else (name, other)
+            self.chorded.update((other, name))
+            game.press(f"{v}_{h}")
+
+    def up(self, game, name):
+        if name not in self.pressed:
+            return
+        self.pressed.remove(name)
+        if name in self.chorded:
+            self.chorded.discard(name)
+        else:                                      # let go alone: a straight step
+            game.press(name)
+
+    def feed(self, e, game):
+        if e.type == pygame.KEYDOWN and e.key in KEYS and KEYS[e.key] in DIRS:
+            self.down(game, KEYS[e.key])
+        elif e.type == pygame.KEYUP and e.key in KEYS and KEYS[e.key] in DIRS:
+            self.up(game, KEYS[e.key])
+        elif e.type == pygame.KEYDOWN and e.key in KEYS:
+            game.press(KEYS[e.key])
+        elif e.type == pygame.CONTROLLERDEVICEADDED:
+            self.pads.append(self.controller.Controller(e.device_index))
+        elif e.type == pygame.CONTROLLERBUTTONDOWN and e.button in PAD and PAD[e.button] in DIRS:
+            self.down(game, PAD[e.button])
+        elif e.type == pygame.CONTROLLERBUTTONUP and e.button in PAD and PAD[e.button] in DIRS:
+            self.up(game, PAD[e.button])
+        elif e.type == pygame.CONTROLLERBUTTONDOWN and e.button in PAD:
+            game.press(PAD[e.button])
+        elif e.type == pygame.CONTROLLERAXISMOTION and e.axis in TRIGGERS:
+            name = TRIGGERS[e.axis]
+            if e.value > 16000 and name not in self.held:
+                self.held.add(name)
+                game.press(name)
+            elif e.value < 8000:
+                self.held.discard(name)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scenario", help="a scenario from tactics/data/; with no scenario, arena, preset or log "
@@ -928,30 +998,7 @@ def main():
         pygame.image.save(screen, args.shot)
         return
 
-    from pygame._sdl2 import controller
-    controller.init()
-    pads = [controller.Controller(i) for i in range(controller.get_count()) if controller.is_controller(i)]
-    held = set()                                   # triggers are axes: fire once per pull
-    pressed, chorded = [], set()                   # directions held; those spent on a diagonal
-
-    def direction_down(name):
-        if not game.chords():
-            return game.press(name)
-        other = next((d for d in pressed if (d in ("up", "down")) != (name in ("up", "down"))), None)
-        pressed.append(name)
-        if other:                                  # two at once: a diagonal step
-            v, h = (other, name) if other in ("up", "down") else (name, other)
-            chorded.update((other, name))
-            game.press(f"{v}_{h}")
-
-    def direction_up(name):
-        if name not in pressed:
-            return
-        pressed.remove(name)
-        if name in chorded:
-            chorded.discard(name)
-        else:                                      # let go alone: a straight step
-            game.press(name)
+    pad = Buttons()
 
     clock = pygame.time.Clock()
     while True:
@@ -962,34 +1009,13 @@ def main():
             if leave and menu and game is not menu:         # from a battle back to the menu
                 game.save_log()
                 game = menu
-                pressed.clear()
-                chorded.clear()
+                pad.clear()
                 continue
             if e.type == pygame.QUIT or leave and e.type == pygame.KEYDOWN:
                 game.save_log()
                 pygame.quit()
                 return
-            if e.type == pygame.KEYDOWN and e.key in KEYS and KEYS[e.key] in DIRS:
-                direction_down(KEYS[e.key])
-            elif e.type == pygame.KEYUP and e.key in KEYS and KEYS[e.key] in DIRS:
-                direction_up(KEYS[e.key])
-            elif e.type == pygame.KEYDOWN and e.key in KEYS:
-                game.press(KEYS[e.key])
-            elif e.type == pygame.CONTROLLERDEVICEADDED:
-                pads.append(controller.Controller(e.device_index))
-            elif e.type == pygame.CONTROLLERBUTTONDOWN and e.button in PAD and PAD[e.button] in DIRS:
-                direction_down(PAD[e.button])
-            elif e.type == pygame.CONTROLLERBUTTONUP and e.button in PAD and PAD[e.button] in DIRS:
-                direction_up(PAD[e.button])
-            elif e.type == pygame.CONTROLLERBUTTONDOWN and e.button in PAD:
-                game.press(PAD[e.button])
-            elif e.type == pygame.CONTROLLERAXISMOTION and e.axis in TRIGGERS:
-                name = TRIGGERS[e.axis]
-                if e.value > 16000 and name not in held:
-                    held.add(name)
-                    game.press(name)
-                elif e.value < 8000:
-                    held.discard(name)
+            pad.feed(e, game)
         game = chosen()
         game.update(dt)
         game.draw(screen, fonts)

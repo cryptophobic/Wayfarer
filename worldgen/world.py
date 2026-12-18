@@ -12,7 +12,7 @@ class Edge:
     a: int
     b: int
     candidates: list            # [(cell, 'h'|'v', score)] wall cells you could punch a door through
-    kind: str = "closed"        # 'tree' | 'shortcut' | 'closed'
+    kind: str = "closed"        # 'tree' | 'shortcut' | 'closed'; 'stairs': a way down to a dungeon, no door
     door: int | None = None     # the chosen wall cell
     obstacle: Obstacle | None = None
     opens_from: int | None = None   # shortcuts open only from this (later) side
@@ -82,6 +82,14 @@ class World:
     buildings: list = field(default_factory=list)   # buildings with the way their fronts look (village.py, places.py)
     oakwood: int | None = None                      # a fat village's oak wood: the region at its gate (graph.split_oakwood)
     darkwood: int | None = None                     # and the dark wood cut off behind it
+    # one of the six lands (lands.py, generate(land=...)): what each region really is; biomes keeps the base
+    land: str = ""
+    kinds: list = field(default_factory=list)
+    # dungeons (dungeons.py, generate(dungeons=True)): regions in rows added under the map
+    sheets: list = field(default_factory=list)      # [(x, y, w, h) in tiles]: the surface first; [] = one map
+    dungeons: list = field(default_factory=list)    # Dungeon: kind, region, sheet, ways
+    stairs: dict = field(default_factory=dict)      # a way's blocking tile -> the tile you land on at its other end
+    foes: list = field(default_factory=list)        # Pack: foes holding a place, fought when you step in
 
     def spot_of(self, item):
         """The spot an item is hidden in, or None."""

@@ -42,6 +42,7 @@ class GameState:
         self.made = set()                      # items you've crafted
         self.visited = {world.start}           # regions you've set foot in (the rest is hidden)
         self.heard = set()                     # regions someone has named to you (shown on the map)
+        self.beaten = set()                    # indices of world.foes you've won against
 
     # --- map queries ------------------------------------------------------------
     def cell_tile(self, cell):
@@ -55,7 +56,25 @@ class GameState:
     def barred(self, e):
         return e.id not in self.opened and (e.obstacle is not None or e.kind == "shortcut")
 
+    # --- dungeons: ways down and the foes that hold a place ---------------------------------
+    def stairs(self, t):
+        """The tile you land on if you take the way down or up at tile t, or None."""
+        return self.w.stairs.get(t)
+
+    def foes(self):
+        """{tile: index into world.foes} of the foes still standing."""
+        return {t: i for i, p in enumerate(self.w.foes) if i not in self.beaten for t in p.tiles}
+
+    def ambush(self, t):
+        """The index of the pack you walk into at tile t (its fight starts), or None."""
+        return next((i for i, p in enumerate(self.w.foes) if i not in self.beaten and t in p.trigger), None)
+
+    def beat(self, i):
+        self.beaten.add(i)
+
     def solid(self, t):
+        if any(t in p.tiles for i, p in enumerate(self.w.foes) if i not in self.beaten):
+            return True
         if not WALKABLE[self.w.tiles[t]] or t in self.npc_at:
             return True
         e = self.door_at.get(t)

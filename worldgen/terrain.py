@@ -25,6 +25,7 @@ from .ruins import plan_ruins
 from .village import plan_village
 from .woodland import plan_woodland
 from .fishery import plan_fishery
+from .lands import KINDS
 from .meadow import plan_meadow
 
 
@@ -49,6 +50,21 @@ MATERIALS = [
     Material("prop", False),   # a yard's thing, beast or villager stands here (world.props says which)
     Material("oak", False),    # a fat world's oak wood at the village gate (TerrainBuilder._oakwood)
     Material("hayfield", True),   # a meadow's mown ground, haymaking on it (meadow.py)
+    # dungeons (dungeons.py): the ground and the rock down there, and the ways down and up,
+    # which block and are used like a door (World.stairs)
+    Material("cave floor", True), Material("cave wall", False), Material("cave mouth", False),
+    Material("hatch", False), Material("ladder", False),
+    # the six lands (lands.py, data/lands.json): ground you walk on...
+    Material("tall grass", True), Material("dry grass", True), Material("barren", True), Material("peat", True),
+    Material("ash", True), Material("gravel", True), Material("scree", True), Material("heather", True),
+    Material("fern", True), Material("moss", True),
+    # ...and what stands in the way
+    Material("fruit tree", False), Material("burnt tree", False), Material("stump", False),
+    Material("cliff", False), Material("cut stone", False), Material("palisade", False), Material("tent", False),
+    Material("wreck", False), Material("grave", False), Material("standing stone", False), Material("spring", False),
+    # more dungeons: a cellar and the vaults under ruins are built (floor and wall); their ways down, and a mine's
+    Material("dungeon floor", True), Material("dungeon wall", False), Material("cellar door", False),
+    Material("stairs down", False), Material("mine entrance", False),
 ]
 M = {m.name: i for i, m in enumerate(MATERIALS)}
 WALKABLE = [m.walkable for m in MATERIALS]
@@ -105,6 +121,26 @@ def paint(biome, n1, n2, r):
     return "grass"   # lake: painted separately by distance from the shore
 
 
+def paint_kind(rules, n1, n2, r, x, y, rim):
+    """Material for one tile of a land's kind of region (lands.py): the first rule that fits.
+    rim: how many tiles from the region's edge."""
+    for rule in rules:
+        if "n1" in rule and not n1 > rule["n1"]:
+            continue
+        if "n2" in rule and not n2 > rule["n2"]:
+            continue
+        if "n2<" in rule and not n2 < rule["n2<"]:
+            continue
+        if "r" in rule and not r < rule["r"]:
+            continue
+        if "rim" in rule and not rule["rim"][0] <= rim <= rule["rim"][1]:
+            continue
+        if "grid" in rule and (x % rule["grid"][0] or y % rule["grid"][1]):
+            continue
+        return rule["is"]
+    return "grass"
+
+
 def value_noise(rng, w, h, scale):
     gw, gh = w // scale + 2, h // scale + 2
     g = [rng.random() for _ in range(gw * gh)]
@@ -139,6 +175,8 @@ class TerrainBuilder:
         self.reserved = set()    # tiles decoration must leave alone
         self.path = set()
         self.clear = set()       # tiles left alone by hand (places.py): nothing is put there
+        # each region's recipe, if the world is one of the six lands (lands.py): how it is painted
+        self.recipe = [KINDS[k] for k in world.kinds] if world.land else [{}] * len(world.regions)
         self.crops = {M["garden"], M["field"], M["hayfield"]}   # walkable, but a path goes round them
 
     def cell_tiles(self, c):
@@ -176,7 +214,7 @@ class TerrainBuilder:
         if w.fat:
             plan_village(self, w.start, M, doors)
             for r, biome in enumerate(w.biomes):
-                if biome == "ruins":
+                if biome == "ruins" and not self.recipe[r].get("bare"):
                     plan_ruins(self, r, M, hubs[r])
             plan_woodland(self, M, hubs, targets)
             plan_fishery(self, M, hubs, targets)
@@ -195,8 +233,14 @@ class TerrainBuilder:
         n2 = value_noise(rng, tw, th, 6)
         self.n2 = n2
         biomes = self.w.biomes
+        rules = [self.recipe[r].get("paint") if biomes[r] != "village" else None for r in range(len(biomes))]
+        rim = self._rim() if any(rule and any("rim" in x for x in rule) for rule in rules) else None
         for t, r in enumerate(self.region):
             if r != WALL:
+                if rules[r]:                 # a land's own kind of region (lands.py)
+                    self.tiles[t] = M[paint_kind(rules[r], n1[t], n2[t], rng.random(), t % tw, t // tw,
+                                                 rim[t] if rim else 0)]
+                    continue
                 biome = "village plot" if biomes[r] == "village" and self.w.fat else biomes[r]
                 self.tiles[t] = M[paint(biome, n1[t], n2[t], rng.random())]
         for r, biome in enumerate(biomes):
@@ -251,11 +295,33 @@ class TerrainBuilder:
                 self.tiles[t] = M["oak"]
 
     def _lake(self, r, n1):
-        """Water in the middle, sand along the shore, a grass rim."""
+        """Water in the middle, sand along the shore, a grass rim (a land's lake: its own shore)."""
+        deep, shore, edge = (M[m] for m in self.recipe[r].get("shore", ("water", "sand", "grass")))
         dist = self._shore_distance(r)
         for t, d in dist.items():
             depth = d + (n1[t] - 0.5) * 5
-            self.tiles[t] = M["water"] if depth >= 4 else M["sand"] if depth >= 2.5 else M["grass"]
+            self.tiles[t] = deep if depth >= 4 else shore if depth >= 2.5 else edge
+
+    def _rim(self):
+        """Every tile's distance (in tiles) from the edge of its own region."""
+        tw, reg = self.tw, self.region
+        dist, q = [0] * len(reg), deque()
+        seen = [False] * len(reg)
+        for t, r in enumerate(reg):
+            if r != WALL and any(reg[n] != r for n in (t - 1, t + 1, t - tw, t + tw)):
+                seen[t] = True
+                q.append(t)
+        while q:
+            t = q.popleft()
+            for n in (t - 1, t + 1, t - tw, t + tw):
+                if reg[n] == reg[t] and not seen[n]:
+                    seen[n], dist[n] = True, dist[t] + 1
+                    q.append(n)
+        return dist
+
+    def _border(self, r):
+        """What the wall on region r's side is made of."""
+        return M[self.recipe[r].get("border") or BORDER[self.w.biomes[r]]]
 
     def _shore_distance(self, r):
         tw, reg = self.tw, self.region
@@ -292,7 +358,7 @@ class TerrainBuilder:
             for n in (c + dx, c + dy * cw, c + dx + dy * cw, c - dx, c - dy * cw):
                 if 0 <= n < len(own) and own[n] != WALL:
                     near.append(own[n])
-            self.tiles[t] = M[BORDER[biomes[near[0]]]] if near else M["rock"]
+            self.tiles[t] = self._border(near[0]) if near else M["rock"]
 
     def _hub(self, r):
         cx, cy = self.w.centroid(r)
@@ -335,7 +401,7 @@ class TerrainBuilder:
             for t in ts:                   # seal any side that opens into a third region
                 for n in (t - 1, t + 1, t - tw, t + tw):
                     if reg[n] not in (WALL, e.a, e.b):
-                        self.tiles[n] = M[BORDER[w.biomes[reg[n]]]]
+                        self.tiles[n] = self._border(reg[n])
                         self.forbidden.add(n)
             doors[e.id] = ts
         return doors
@@ -369,7 +435,7 @@ class TerrainBuilder:
                     ground = {t for t in range(len(reg)) if reg[t] == r and WALKABLE[tiles[t]]}
                     reached = self._flood(hubs[r], ground)
                     continue
-                fill = M[FILL.get(biome, BORDER.get(biome, "tree"))]
+                fill = M[FILL[biome]] if biome in FILL else self._border(r)
                 for t in pocket:
                     if t not in self.clear and t not in self.reserved:
                         tiles[t] = fill
@@ -459,7 +525,7 @@ class TerrainBuilder:
             if self.region[n] != r or n in self.forbidden:
                 continue
             m = self.tiles[n]
-            land, blocked, water = PATH[biome]
+            land, blocked, water = self.recipe[r].get("path") or PATH[biome]
             if m == M["water"]:
                 self.tiles[n] = M[water]
             elif not WALKABLE[m]:

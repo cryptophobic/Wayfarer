@@ -1,0 +1,215 @@
+{
+ "_about": [
+  "The six lands of acts 1-3 (game_system/wayfarer_regions.md) and every kind of region in them: generate(seed, land=...).",
+  "A kind is a variation of one of the eight base biomes (`base`): the base decides everything the rules know (stations, obstacles, who lives there, find-spots, what the fat world lays out); the kind decides how the ground is painted and what the region is called.",
+  "paint: rules tried in order for each tile of the region, the first that fits gives the material (`is`). A rule fits when n1 / n2 (two smooth noises, 0..1) are above its `n1` / `n2` (below `n2<`), the tile's own random number is below `r`, the tile lies `rim` [from, to] tiles from the region's edge, and on a `grid` [dx, dy] lattice. No paint: the base biome's own painter (terrain.paint).",
+  "shore (a lake's kind): [deep water, the shore, the rim]. border: what the wall round the region is made of. path: [over ground or null = leave it, over a blocker, over water]. small: goes to the small regions of a fat world, once each. bare: the fat world's ruins layout is not put there. settlement: named like a village (a proper name after the word).",
+  "A land: start (the kind of its settlement), biomes (kind -> weight), adjectives (its regions are called adjective + one of the kind's names; Ukrainian and Russian forms in game/text.py, index-aligned), dungeons (worldgen/dungeons.py: kind, and `pack` to change who holds it)."
+ ],
+ "kinds": {
+  "meadow": {"base": "meadow", "names": [ "Meadow", "Pasture", "Lea" ]},
+  "forest": {"base": "forest", "names": [ "Woods", "Thicket", "Wood" ]},
+  "hills": {"base": "hills", "names": [ "Hills", "Downs" ]},
+  "lake": {"base": "lake", "names": [ "Lake", "Pond", "Mere" ]},
+  "swamp": {"base": "swamp", "names": [ "Marsh", "Mire", "Fen" ]},
+  "ruins": {"base": "ruins", "names": [ "Ruins", "Abbey" ]},
+  "tower": {"base": "tower", "names": [ "Tower" ]},
+  "village": {"base": "village", "names": [ "Village" ], "settlement": true},
+  "market_town": {"base": "village", "names": [ "Town" ], "settlement": true},
+  "abandoned_village": {"base": "village", "names": [ "Village" ], "settlement": true},
+  "swamp_village": {"base": "village", "names": [ "Hamlet" ], "settlement": true},
+  "burnt_village": {"base": "village", "names": [ "Village" ], "settlement": true},
+  "mining_village": {"base": "village", "names": [ "Camp" ], "settlement": true},
+  "oakwood": {"base": "forest", "names": [ "Oakwood", "Oaks" ], "paint": [ { "n1": 0.35, "r": 0.12, "is": "oak" }, { "r": 0.03, "is": "bush" }, { "is": "grass" } ], "border": "oak"},
+  "farmland": {"base": "meadow", "names": [ "Fields", "Acres", "Furlongs" ], "paint": [ { "n2": 0.47, "n2<": 0.5, "is": "bush" }, { "n1": 0.42, "is": "field" }, { "r": 0.004, "is": "haystack" }, { "n2": 0.7, "r": 0.3, "is": "flowers" }, { "is": "grass" } ]},
+  "orchard": {
+   "base": "forest",
+   "names": ["Orchard"],
+   "paint": [
+    {"grid": [ 3, 3 ], "n1": 0.25, "is": "fruit tree"},
+    {"n2": 0.65, "r": 0.3, "is": "flowers"},
+    {"is": "grass"}
+   ],
+   "border": "bush"
+  },
+  "dark_forest": {"base": "forest", "names": [ "Forest", "Thicket", "Wildwood" ], "paint": [ { "n1": 0.3, "n2": 0.5, "is": "pine" }, { "n1": 0.3, "is": "tree" }, { "r": 0.05, "is": "dead tree" }, { "r": 0.1, "is": "bush" }, { "is": "grass" } ]},
+  "rocky_hills": {"base": "hills", "names": [ "Crags", "Tors" ], "paint": [ { "n1": 0.5, "is": "rock" }, { "r": 0.08, "is": "rock" }, { "n2": 0.55, "is": "scree" }, { "is": "grass" } ]},
+  "overgrown_meadow": {"base": "meadow", "names": [ "Meadow", "Fallow", "Waste" ], "paint": [ { "n1": 0.62, "n2": 0.5, "is": "tree" }, { "n1": 0.62, "is": "bush" }, { "r": 0.06, "is": "bush" }, { "n2": 0.42, "is": "tall grass" }, { "is": "grass" } ]},
+  "manor_ruins": {"base": "ruins", "names": [ "Manor" ], "small": true},
+  "fortress_ruins": {
+   "base": "ruins",
+   "names": ["Keep", "Fortress"],
+   "paint": [
+    {"rim": [ 3, 5 ], "n2": 0.35, "is": "stone wall"},
+    {"n1": 0.6, "is": "rubble"},
+    {"n2": 0.6, "is": "grass"},
+    {"is": "floor"}
+   ],
+   "small": true
+  },
+  "barren_land": {"base": "meadow", "names": [ "Barrens", "Wasteland" ], "paint": [ { "r": 0.03, "is": "dead tree" }, { "n1": 0.72, "is": "rock" }, { "n2": 0.6, "is": "dry grass" }, { "is": "barren" } ], "border": "dead tree"},
+  "peat_bog": {"base": "swamp", "names": [ "Peatland", "Moor" ], "paint": [ { "n1": 0.62, "is": "water" }, { "r": 0.04, "is": "stump" }, { "n2": 0.62, "is": "mud" }, { "is": "peat" } ]},
+  "flooded_forest": {"base": "swamp", "names": [ "Carr", "Drowned Wood" ], "paint": [ { "n1": 0.45, "n2": 0.5, "is": "tree" }, { "n1": 0.45, "is": "water" }, { "r": 0.08, "is": "dead tree" }, { "n2": 0.6, "is": "reeds" }, { "is": "mud" } ], "border": "tree"},
+  "black_lake": {"base": "lake", "names": [ "Lake", "Water" ], "shore": [ "water", "mud", "reeds" ], "border": "dead tree"},
+  "sunken_ruins": {"base": "ruins", "names": [ "Ruins", "Abbey" ], "paint": [ { "n1": 0.6, "n2": 0.5, "is": "stone wall" }, { "n1": 0.6, "is": "rubble" }, { "n2": 0.6, "is": "water" }, { "n2": 0.45, "is": "reeds" }, { "is": "floor" } ], "small": true},
+  "reedbed": {"base": "swamp", "names": [ "Reeds", "Reedbeds" ], "paint": [ { "n1": 0.68, "is": "water" }, { "n2": 0.3, "is": "reeds" }, { "is": "mud" } ], "border": "bush"},
+  "grassland": {"base": "meadow", "names": [ "Steppe", "Plain", "Grassland" ], "paint": [ { "n1": 0.8, "is": "bush" }, { "n2": 0.68, "r": 0.2, "is": "flowers" }, { "n2": 0.5, "is": "dry grass" }, { "is": "grass" } ]},
+  "bare_hills": {"base": "hills", "names": [ "Hills", "Downs", "Heights" ], "paint": [ { "n1": 0.72, "is": "rock" }, { "n2": 0.62, "is": "dirt" }, { "n2": 0.4, "is": "dry grass" }, { "is": "grass" } ]},
+  "burnt_forest": {"base": "forest", "names": [ "Snags", "Wood" ], "paint": [ { "n1": 0.38, "n2": 0.45, "is": "burnt tree" }, { "n1": 0.38, "r": 0.5, "is": "stump" }, { "n1": 0.38, "is": "ash" }, { "r": 0.03, "is": "burnt tree" }, { "n2": 0.5, "is": "ash" }, { "is": "grass" } ], "border": "burnt tree"},
+  "battlefield": {"base": "meadow", "names": [ "Battlefield", "Fray" ], "paint": [ { "r": 0.012, "is": "wreck" }, { "n1": 0.6, "n2": 0.6, "r": 0.25, "is": "grave" }, { "n2": 0.62, "is": "mud" }, { "n1": 0.55, "is": "ash" }, { "n2": 0.35, "is": "dry grass" }, { "is": "grass" } ]},
+  "fortified_camp": {
+   "base": "ruins",
+   "names": ["Camp"],
+   "paint": [
+    {"rim": [ 3, 4 ], "is": "palisade"},
+    {"rim": [ 0, 2 ], "is": "grass"},
+    {"grid": [ 5, 4 ], "r": 0.6, "is": "tent"},
+    {"n2": 0.6, "is": "grass"},
+    {"is": "dirt"}
+   ],
+   "small": true,
+   "bare": true,
+   "border": "bush",
+   "path": ["dirt", "dirt", "boards"]
+  },
+  "outpost": {
+   "base": "ruins",
+   "names": ["Outpost"],
+   "paint": [
+    {"rim": [ 3, 4 ], "n2": 0.2, "is": "stone wall"},
+    {"rim": [ 0, 2 ], "is": "dry grass"},
+    {"grid": [ 6, 5 ], "r": 0.5, "is": "tent"},
+    {"n1": 0.75, "is": "rubble"},
+    {"is": "floor"}
+   ],
+   "small": true,
+   "bare": true,
+   "border": "bush"
+  },
+  "gorge": {
+   "base": "hills",
+   "names": ["Gorge", "Ravine"],
+   "paint": [
+    {"rim": [ 0, 4 ], "n1": 0.35, "is": "cliff"},
+    {"n1": 0.66, "is": "cliff"},
+    {"n2": 0.62, "is": "gravel"},
+    {"r": 0.04, "is": "rock"},
+    {"is": "scree"}
+   ],
+   "border": "cliff"
+  },
+  "quarry": {
+   "base": "hills",
+   "names": ["Quarry", "Pit"],
+   "paint": [
+    {"rim": [ 0, 2 ], "is": "cliff"},
+    {"n1": 0.55, "n2": 0.5, "is": "cut stone"},
+    {"n1": 0.55, "is": "gravel"},
+    {"r": 0.03, "is": "cut stone"},
+    {"n2": 0.7, "is": "scree"},
+    {"is": "gravel"}
+   ],
+   "border": "cliff"
+  },
+  "mountain_pass": {"base": "hills", "names": [ "Pass", "Saddle" ], "paint": [ { "n1": 0.6, "is": "rock" }, { "r": 0.03, "is": "pine" }, { "n2": 0.55, "is": "scree" }, { "n2": 0.35, "is": "gravel" }, { "is": "grass" } ]},
+  "pine_forest": {"base": "forest", "names": [ "Pinewood", "Pines" ], "paint": [ { "n1": 0.36, "is": "pine" }, { "r": 0.03, "is": "rock" }, { "r": 0.07, "is": "bush" }, { "is": "grass" } ], "border": "pine"},
+  "old_growth_forest": {"base": "forest", "names": [ "Wildwood", "Forest" ], "paint": [ { "n1": 0.34, "n2": 0.55, "is": "oak" }, { "n1": 0.34, "is": "tree" }, { "n2": 0.45, "is": "fern" }, { "r": 0.04, "is": "bush" }, { "is": "grass" } ]},
+  "heathland": {"base": "meadow", "names": [ "Heath", "Moor" ], "paint": [ { "n1": 0.75, "is": "rock" }, { "r": 0.03, "is": "bush" }, { "n2": 0.4, "is": "heather" }, { "is": "grass" } ], "border": "rock"},
+  "upland_meadow": {"base": "meadow", "names": [ "Alp", "Meadow" ], "paint": [ { "n1": 0.78, "is": "rock" }, { "n2": 0.5, "r": 0.6, "is": "flowers" }, { "is": "grass" } ], "border": "rock"},
+  "mountain_lake": {"base": "lake", "names": [ "Tarn", "Lake" ], "shore": [ "water", "gravel", "scree" ], "border": "rock"},
+  "moss_bog": {"base": "swamp", "names": [ "Bog", "Moss" ], "paint": [ { "n1": 0.66, "is": "water" }, { "n2": 0.62, "is": "reeds" }, { "r": 0.03, "is": "dead tree" }, { "is": "moss" } ]},
+  "spring_valley": {
+   "base": "meadow",
+   "names": ["Valley"],
+   "paint": [
+    {"grid": [ 9, 8 ], "n1": 0.3, "is": "spring"},
+    {"n2": 0.68, "is": "water"},
+    {"n2": 0.5, "r": 0.5, "is": "flowers"},
+    {"n2": 0.3, "is": "fern"},
+    {"is": "grass"}
+   ],
+   "small": true
+  },
+  "sacred_grove": {
+   "base": "forest",
+   "names": ["Grove"],
+   "paint": [
+    {"rim": [ 4, 4 ], "r": 0.35, "is": "standing stone"},
+    {"n1": 0.5, "r": 0.25, "is": "oak"},
+    {"n2": 0.55, "r": 0.5, "is": "flowers"},
+    {"is": "grass"}
+   ],
+   "small": true,
+   "border": "oak"
+  }
+ },
+ "lands": {
+  "lowlands": {
+   "title": "Trade Lowlands",
+   "pair": ["rogue", "monk"],
+   "start": "market_town",
+   "biomes": {"meadow": 3, "oakwood": 2, "lake": 1.5, "hills": 1.5, "farmland": 3, "orchard": 1.5},
+   "adjectives": ["Sunny", "Golden", "Quiet", "Long", "Mill", "Warm", "Broad", "Honey", "Wheat", "Church"],
+   "dungeons": [
+    {"kind": "cellar"},
+    {"kind": "tunnel"}
+   ]
+  },
+  "kingless": {
+   "title": "Kingless Land",
+   "pair": ["knight", "mage"],
+   "start": "abandoned_village",
+   "biomes": {"dark_forest": 3, "rocky_hills": 2.5, "overgrown_meadow": 3, "barren_land": 2, "manor_ruins": 1, "fortress_ruins": 1},
+   "adjectives": ["Old", "Fallen", "Forgotten", "Silent", "Grey", "Lost", "Empty", "Crown", "Thorn", "Cold"],
+   "dungeons": [
+    {"kind": "cave"},
+    {"kind": "crypt"}
+   ]
+  },
+  "marshes": {
+   "title": "Black Marshes",
+   "pair": ["rogue", "mage"],
+   "start": "swamp_village",
+   "biomes": {"swamp": 2.5, "peat_bog": 2.5, "flooded_forest": 2.5, "black_lake": 1.5, "reedbed": 2, "sunken_ruins": 1},
+   "adjectives": ["Black", "Misty", "Sour", "Still", "Rotten", "Drowned", "Smoky", "Hidden", "Reedy", "Bitter"],
+   "dungeons": [
+    {"kind": "cave"},
+    {"kind": "crypt"},
+    {"kind": "tunnel"}
+   ]
+  },
+  "borderland": {
+   "title": "Borderland",
+   "pair": ["knight", "monk"],
+   "start": "burnt_village",
+   "biomes": {"grassland": 3, "bare_hills": 2.5, "burnt_forest": 2.5, "battlefield": 2, "fortified_camp": 1, "outpost": 1},
+   "adjectives": ["Windy", "Faded", "Ashen", "Hushed", "Bare", "Burnt", "Watch", "Straw", "Far", "Bitter"],
+   "dungeons": [
+    {"kind": "crypt"},
+    {"kind": "tunnel"}
+   ]
+  },
+  "orepass": {
+   "title": "Ore Pass",
+   "pair": ["rogue", "knight"],
+   "start": "mining_village",
+   "biomes": {"rocky_hills": 2.5, "gorge": 2, "quarry": 2, "mountain_pass": 2, "pine_forest": 2.5},
+   "adjectives": ["Iron", "Rusty", "Stony", "Grey", "Cold", "Steep", "Smoky", "Narrow", "Copper", "Lonely"],
+   "dungeons": [
+    {"kind": "cave"},
+    {"kind": "mine"}
+   ]
+  },
+  "highlands": {
+   "title": "Wild Highlands",
+   "pair": ["monk", "mage"],
+   "start": "village",
+   "biomes": {"old_growth_forest": 3, "heathland": 2.5, "upland_meadow": 2.5, "mountain_lake": 1.5, "moss_bog": 2, "spring_valley": 1, "sacred_grove": 1},
+   "adjectives": ["Ancient", "Emerald", "Clear", "Mossy", "Quiet", "Heather", "High", "Cold", "Hidden", "Bright"],
+   "dungeons": [
+    {"kind": "cave"},
+    {"kind": "cave", "pack": [ "bear" ]}
+   ]
+  }
+ }
+}

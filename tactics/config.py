@@ -216,7 +216,12 @@ def load_arena(cfg, name, stats=None, demo=DEMO):
     own `stats`, or `stats` given here). Returns (config, scenario key, control): the config
     holds the arena as scenario 'arena:<name>'; control is the `control` of each entry in
     placement order (heroes, then enemies), None where the entry has none."""
-    a = _read(Path(demo) / "arenas", name)
+    return add_arena(cfg, name, _read(Path(demo) / "arenas", name), stats, demo)
+
+
+def add_arena(cfg, name, a, stats=None, demo=DEMO):
+    """load_arena for an arena made on the spot (a dict in the arena file's format): a fight in
+    the world, its board cut out of the map (game/encounter.py)."""
     where = f"arenas/{name}.json"
     _check(where, a, ARENA_KEYS)
     _check(f"{where} rules", a.get("rules", {}), RULE_KEYS)

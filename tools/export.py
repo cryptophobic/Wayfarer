@@ -32,7 +32,27 @@ geometry.json
    "materials": [{"id": 0, "name": "grass", "walkable": true}, ...],
    "tiles": [ material id per tile, tileWidth * tileHeight of them ],
    "cellRegion": [ region id per cell, -1 = wall between regions (doors are wall cells too) ],
-   "regions": [{"id", "biome", "nameEn", "nameUk", "cells", "centerX", "centerY"}]}
+   "land": "" | one of the six lands (worldgen/data/lands.json),
+   "regions": [{"id", "biome", "kind", "nameEn", "nameUk", "cells", "centerX", "centerY"}]}
+                    # biome: one of the eight the rules know (meadow, forest, hills, lake, swamp, ruins,
+                    # village, tower; under the ground: cave, crypt, mine, cellar, tunnel); kind: what the
+                    # region is in its land (peat_bog, quarry, burnt_forest...), the biome itself with no land.
+                    # Draw by kind, fall back to the biome.
+
+dungeons.json       only with --dungeons (optional: a reader that does not know it shows the world above)
+  {"format": "wayfarer-dungeons", "version": 1, "seed": 42,
+   "surface": {"x", "y", "w", "h"},        # the tiles that are the world above; the rows below it in
+                                           # geometry.json hold the dungeons, each in its own "sheet"
+   "dungeons": [{"kind": "cave" | "crypt" | "mine" | "cellar" | "tunnel", "region", "sheet": {x, y, w, h},
+                 "ways": [{"x", "y",              # the blocking tile above ("mouth": its material)
+                           "toX", "toY",          # where you stand after going down
+                           "footX", "footY",      # the blocking tile below ("foot")
+                           "upX", "upY",          # where you stand after coming up
+                           "region"}]}],          # the region above it stands in
+   "foes": [{"region", "units": [{"unit", "x", "y"}],   # who holds a place, standing on these tiles
+             "trigger": [{"x", "y"}],                    # stepping on one starts the battle
+             "board": {x, y, w, h},                      # the tiles that are the battle's board, one tile = one cell
+             "retreat": {"x", "y"}}]}                    # where a party that lost or fled finds itself
 
 entities.json
   {"format": "wayfarer-entities", "version": 1, "seed": 42,
@@ -106,6 +126,7 @@ from game.text import RU_SPOTS, RU_WAYS, UK_WAYS  # noqa: E402
 from worldgen.regions import WALL  # noqa: E402
 from worldgen.catalog import SPOTS  # noqa: E402
 from worldgen.terrain import MATERIALS  # noqa: E402
+from worldgen.lands import LANDS  # noqa: E402
 
 CELL = 2
 
@@ -115,7 +136,7 @@ EN_WAYS = {"FIRE": "burn", "CUT": "cut through", "CHOP": "chop", "LIGHT": "light
            "MUSIC": "lull to sleep", "GOLD": "bribe", "HIT": "hit"}
 UK_MORE = {"HIT": "вдарити"}
 RU_MORE = {"HIT": "ударить"}
-VERSIONS = {"manifest": 1, "geometry": 1, "entities": 1, "rules": 1, "dialogue": 1}
+VERSIONS = {"manifest": 1, "geometry": 1, "entities": 1, "rules": 1, "dialogue": 1, "dungeons": 1}
 # Russian came later as fields beside the Ukrainian ones ("nameRu", "ru"...): readers that don't
 # know them skip them, so the versions stay.
 
@@ -138,11 +159,12 @@ def export(w):
     for r, cells in enumerate(w.regions):
         xs = [c % w.width * CELL + 1 for c in cells]
         ys = [c // w.width * CELL + 1 for c in cells]
-        regions.append({"id": r, "biome": w.biomes[r], "nameEn": en.region(r), "nameUk": uk.region(r), "nameRu": ru.region(r),
+        regions.append({"id": r, "biome": w.biomes[r], "kind": w.kinds[r] if w.land else w.biomes[r], "nameEn": en.region(r), "nameUk": uk.region(r), "nameRu": ru.region(r),
                         "cells": len(cells), "centerX": round(sum(xs) / len(xs)),
                         "centerY": round(sum(ys) / len(ys))})
     geometry = {
         **header("geometry", w.seed),
+        "land": w.land,
         "tileWidth": w.tw, "tileHeight": w.th, "cellSize": CELL,
         "cellWidth": w.width, "cellHeight": w.height,
         "materials": [{"id": i, "name": m.name, "walkable": m.walkable} for i, m in enumerate(MATERIALS)],
@@ -190,8 +212,41 @@ def export(w):
                   {"kind": "rules", "path": "rules.json"},
                   {"kind": "dialogue", "path": "dialogue.json"}],
     }
-    return {"manifest": manifest, "geometry": geometry, "entities": entities,
+    docs = {"manifest": manifest, "geometry": geometry, "entities": entities,
             "rules": rules(w, en, uk, ru), "dialogue": dialogue(w, en, uk, ru)}
+    if w.dungeons:
+        manifest["files"].append({"kind": "dungeons", "path": "dungeons.json"})
+        docs["dungeons"] = dungeons(w)
+    return docs
+
+
+def dungeons(w):
+    """dungeons.json: what lies under the world (worldgen/dungeons.py)."""
+    def xy(t, a="x", b="y"):
+        return {a: t % w.tw, b: t // w.tw}
+
+    def rect(box):
+        return dict(zip(("x", "y", "w", "h"), box))
+
+    hosts = {}
+    for e in w.edges:
+        if e.kind == "stairs":
+            hosts.setdefault(e.b, []).append(e.a)
+    out = []
+    for d in w.dungeons:
+        ways = [{**xy(above), **xy(w.stairs[above], "toX", "toY"), **xy(below, "footX", "footY"),
+                 **xy(w.stairs[below], "upX", "upY"), "region": host,
+                 "mouth": MATERIALS[w.tiles[above]].name, "foot": MATERIALS[w.tiles[below]].name}
+                for (above, below), host in zip(d.ways, hosts[d.region])]
+        out.append({"kind": d.kind, "region": d.region, "sheet": rect(d.sheet), "ways": ways})
+    return {
+        **header("dungeons", w.seed),
+        "surface": rect(w.sheets[0]),
+        "dungeons": out,
+        "foes": [{"region": p.region, "units": [{"unit": u, **xy(t)} for u, t in zip(p.kinds, p.tiles)],
+                  "trigger": [xy(t) for t in sorted(p.trigger)], "board": rect(p.box), "retreat": xy(p.retreat)}
+                 for p in w.foes],
+    }
 
 
 def rules(w, en, uk, ru):
@@ -316,11 +371,14 @@ def main():
                     "tiles); 180x132 is four times the usual world: as many more regions, not bigger ones")
     ap.add_argument("--fat", action="store_true", help="big regions instead of more of them (the tower, "
                     "ruins and swamp stay the usual size), the village laid out with yards, fields and folk (village.py)")
+    ap.add_argument("--land", choices=sorted(LANDS), help="one of the six lands (worldgen/data/lands.json): "
+                    "its own kinds of region, names and dungeons")
+    ap.add_argument("--dungeons", action="store_true", help="with what lies under the world (dungeons.json)")
     args = ap.parse_args()
     width, height = map(int, args.size.split("x"))
     big = ("" if args.size == "90x66" else f"_{args.size}") + ("_fat" if args.fat else "")
-    out = Path(args.out or f"exports/world_{args.seed}{big}")
-    docs = export(generate(args.seed, width, height, fat=args.fat))
+    out = Path(args.out or f"exports/world_{args.seed}{big}{'_' + args.land if args.land else ''}")
+    docs = export(generate(args.seed, width, height, fat=args.fat, dungeons=args.dungeons, land=args.land))
     write(docs, out)
     g, e = docs["geometry"], docs["entities"]
     print(f"{out}/: {g['tileWidth']}x{g['tileHeight']} tiles, {len(g['regions'])} regions, "

@@ -25,7 +25,7 @@ class Solution:
 
 def solve(world, shortcuts=True):
     types = world.item_types
-    adj = world.adjacency(("tree", "shortcut") if shortcuts else ("tree",))
+    adj = world.adjacency(("tree", "shortcut", "stairs") if shortcuts else ("tree", "stairs"))
     have, spent, opened, events = set(), set(), set(), []
     reached = {world.start: 0}
     rnd = 0
