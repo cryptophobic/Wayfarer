@@ -104,7 +104,7 @@
       {"kind": "anvil", "spots": [[2, 3, "front", -1, 0]], "look": "street"},
       {"kind": "table", "use": "smithy", "spots": [[-3, -1, "front", -1, 0]], "look": "street"},
       {"kind": "barrel", "spots": [[-3, -2, "front", -2, -1]], "look": "street"},
-      {"role": "smith", "spots": [[1, 2, "front", -1, 0], [1, 2, "front", -2, -1], [0, 1, "front", -1, 0]], "look": "along"},
+      {"role": "smith", "spots": [[1, 2, "front", -1, 0], [1, 2, "front", -2, -1], [0, 1, "front", -1, 0], [2, 3, "front", -2, -1], [3, 4, "front", -2, -1], [3, 4, "front", -1, 0]], "look": "along"},
       {"kind": "water barrel", "spots": [[3, 4, "front", -1, 0], [-4, -3, "front", -1, 0], [1, 2, "front", -1, 0]], "look": "street"}
     ],
     "fair": {

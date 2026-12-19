@@ -141,3 +141,10 @@ def _hayfield(tb, r, gate, materials, hub):
     # the hives by the meadow's edge, near enough to be seen from the field
     cx, cy = at(long_ // 2, short // 2)
     plan_groups(tb, r, materials, hub, (cx + 0.5, cy + 0.5), RECIPE["groups"])
+    if w.land:
+        return
+    # where they all sit down to eat, and what the beekeeper has about him by his hives
+    plan_groups(tb, r, materials, hub, (cx + 0.5, cy + 0.5), RECIPE["meal"])
+    keeper = next((p for p in w.props if p.get("role") == "beekeeper"), None)
+    if keeper:
+        plan_groups(tb, r, materials, hub, (keeper["x"] + 0.5, keeper["y"] + 0.5), RECIPE["by_the_hives"])

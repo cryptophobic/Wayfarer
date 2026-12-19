@@ -168,6 +168,8 @@ def plan_groups(tb, r, materials, hub, spring, groups=None):
                 prop = {"kind": item["kind"], "x": x + ix, "y": y + iy, "w": iw, "h": ih, "facing": facing}
                 if "role" in item:
                     prop["role"] = item["role"]
+                if "load" in item:
+                    prop["load"] = item["load"]
                 for yy in range(prop["y"], prop["y"] + ih):
                     for xx in range(prop["x"], prop["x"] + iw):
                         t = yy * tw + xx

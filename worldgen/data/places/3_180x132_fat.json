@@ -4,5 +4,13 @@
   ],
   "npcs": [
     {"kind": "herb witch", "name": "Edda", "x": 264, "y": 238}
+  ],
+  "spots": [
+    {"none": true, "x": 282, "y": 52},
+    {"name": "garden", "x": 240, "y": 56},
+    {"name": "inn", "x": 242, "y": 74},
+    {"name": "tussock", "x": 202, "y": 252},
+    {"name": "walkway", "x": 208, "y": 244},
+    {"name": "cave", "x": 342, "y": 122}
   ]
 }

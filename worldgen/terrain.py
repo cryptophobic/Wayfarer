@@ -77,6 +77,7 @@ OAKWOOD = {"ragged": 6, "spacing": 7, "gate": 5, "bushes": 0.015, "thicket": 6}
 # a fat world's pockets of walkable ground no path reaches (TerrainBuilder._open_pockets): this
 # many tiles or more get a path, smaller ones are grown over (FILL, else the biome's BORDER)
 POCKET_MIN = 12
+SMALL_LAKE = 600   # tiles of water: fewer, and no boardwalk is laid across it
 FILL = {"swamp": "water", "lake": "water", "ruins": "rubble"}
 
 BORDER = {"meadow": "bush", "forest": "tree", "hills": "rock", "swamp": "dead tree",
@@ -360,9 +361,16 @@ class TerrainBuilder:
                     near.append(own[n])
             self.tiles[t] = self._border(near[0]) if near else M["rock"]
 
+    def _small_lake(self, r):
+        """A fat world's lake too small for a boardwalk across it."""
+        return (self.w.fat and not self.w.land and self.w.biomes[r] == "lake"
+                and sum(1 for t, m in enumerate(self.tiles) if m == M["water"] and self.region[t] == r) < SMALL_LAKE)
+
     def _hub(self, r):
         cx, cy = self.w.centroid(r)
         cells = self.w.interior_cells(r) or self.w.regions[r]
+        if self._small_lake(r):   # where its ways meet: on the shore, not out on the water
+            cells = [c for c in cells if all(self.tiles[t] != M["water"] for t in self.cell_tiles(c))] or cells
         cw = self.w.width
         c = min(cells, key=lambda c: ((c % cw - cx) ** 2 + (c // cw - cy) ** 2, c))
         return self.cell_tile(c)
@@ -497,6 +505,8 @@ class TerrainBuilder:
         heap = [(0.0, t) for t in sorted(sources)]
         heapq.heapify(heap)
         water = M["water"]
+        # a small lake's ways go round its shore, not over it on boards that cut it in two
+        wade = 14.0 if self._small_lake(r) else 3.0
         while heap:
             d, t = heapq.heappop(heap)
             if t in goal:
@@ -510,7 +520,7 @@ class TerrainBuilder:
                 if n not in goal and (reg[n] != r or n in forbidden):
                     continue
                 m = tiles[n]
-                step = (3.0 if m in self.crops else 1.0) if WALKABLE[m] else 3.0 if m == water else 5.0
+                step = (3.0 if m in self.crops else 1.0) if WALKABLE[m] else wade if m == water else 5.0
                 nd = d + step + self.n2[n]
                 if nd < dist.get(n, 1e18):
                     dist[n] = nd

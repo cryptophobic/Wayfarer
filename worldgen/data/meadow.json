@@ -10,7 +10,10 @@
     "between them; by each by turns a man pitching hay onto it or a woman raking it up.",
     "groups: as in ruins.json, laid round the field's middle (distance from it [least, best, most]),",
     "each item dx dy from the group's corner as if it looks south; `open`: nothing standing",
-    "within two tiles of it (the hives out on the open meadow, in sight of the field)."
+    "within two tiles of it (the hives out on the open meadow, in sight of the field).",
+    "meal: groups round the field where the workers eat: a cloth on the grass with bread, cheese,",
+    "onions and jugs, a small barrel of ale, rakes laid by. No fire: hay is near, the food came from the",
+    "village in baskets. by_the_hives: groups round the beekeeper: his table and stool, spare skeps."
   ],
   "field": {"size": [18, 11], "beyond": [22, 30, 48], "mown": 6, "mowers": 3, "swath": 2,
             "haystacks": 3, "apart": 4},
@@ -20,7 +23,22 @@
       {"kind": "beehive", "dx": 2, "dy": 0},
       {"kind": "beehive", "dx": 4, "dy": 0},
       {"kind": "beehive", "dx": 6, "dy": 0},
-      {"kind": "villager", "role": "beekeeper", "dx": 3, "dy": 2, "facing": "n"}
+      {"kind": "villager", "role": "beekeeper", "dx": 2, "dy": 1, "facing": "n"}
+    ]}
+  ],
+  "meal": [
+    {"name": "meal", "distance": [7, 9, 18], "items": [
+      {"kind": "field meal", "dx": 0, "dy": 0, "w": 3, "h": 2, "facing": "s"},
+      {"kind": "barrel", "dx": 3, "dy": 0}
+    ]}
+  ],
+  "by_the_hives": [
+    {"name": "table", "distance": [2, 3, 9], "items": [
+      {"kind": "bee table", "dx": 0, "dy": 0, "w": 2, "h": 1, "facing": "s"},
+      {"kind": "stool", "dx": 0, "dy": 1, "facing": "n"}
+    ]},
+    {"name": "spare skeps", "distance": [2, 4, 9], "items": [
+      {"kind": "spare skeps", "dx": 0, "dy": 0, "w": 2, "h": 1, "facing": "s"}
     ]}
   ]
 }

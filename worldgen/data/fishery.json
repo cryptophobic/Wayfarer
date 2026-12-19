@@ -4,9 +4,12 @@
     "jetty: `width` tiles wide, `length` [least, most] tiles out from the bank over the water, `open`",
     "tiles of water still ahead of its end and on both its sides; its root best `from_door` tiles in from the lake's door on",
     "the village's side. The fisherman stands at its end looking out, a rowboat lies along it.",
+    "pier: a landing pier on every lake of `least_water` tiles of water but the fisherman's and the next",
+    "nearest to the village (left quiet); measures as the jetty's. The find-spot 'pier' sits on it.",
     "groups: as in ruins.json, laid round the jetty's root on the bank (distance [least, best, most])."
   ],
   "jetty": {"width": 2, "length": [4, 6], "open": 5, "from_door": 14},
+  "pier": {"width": 3, "length": [6, 9], "open": 3, "from_door": 12, "least_water": 1000},
   "groups": [
     {"name": "nets", "distance": [2, 3, 5], "items": [
       {"kind": "net rack", "dx": 0, "dy": 0, "w": 3, "h": 1, "facing": "s"}
@@ -14,6 +17,9 @@
     {"name": "catch", "distance": [2, 3, 5], "items": [
       {"kind": "barrel", "dx": 0, "dy": 0},
       {"kind": "bucket", "dx": 1, "dy": 0}
+    ]},
+    {"name": "to the village", "distance": [4, 7, 13], "items": [
+      {"kind": "wagon", "load": "barrels", "dx": 0, "dy": 0, "w": 4, "h": 2, "facing": "e"}
     ]}
   ]
 }

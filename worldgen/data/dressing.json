@@ -1,0 +1,15 @@
+{
+  "_about": [
+    "Last touches round the find-spots and the lakes of a fat world (worldgen/dressing.py). Tiles are about a metre.",
+    "orchard: a meadow's spot 'orchard' stands among fruit trees: `rows` rows each side of it, `trees` trees",
+    "each way along a row, `every` tiles apart, every other row shifted by one.",
+    "net racks: by a spot 'net_racks', `count` racks `length` tiles long within `within` tiles.",
+    "willows: on the banks of the lakes, at most `most`, one to `one_to_water` tiles of water, `apart` tiles between.",
+    "village: garden beds (up to `mill_bed` tiles) within `mill_clear` tiles of the windmill go back to grass; a second",
+    "table with benches at the inn, shifted along by the first of `inn_table_at` there is room for."
+  ],
+  "orchard": {"rows": 3, "trees": 3, "every": 3},
+  "net racks": {"count": 2, "length": 3, "within": 5},
+  "willows": {"most": 18, "one_to_water": 90, "apart": 5},
+  "village": {"mill_clear": 3, "mill_bed": 40, "inn_table_at": [3, 4, -7, 5]}
+}

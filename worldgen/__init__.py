@@ -14,6 +14,8 @@ from .lands import assign_land, name_land, settle_kinds
 from .graph import connect, find_edges, pick_start_finish, pick_start_finish_fat, split_oakwood
 from .puzzle import PuzzleBuilder, fact_text
 from .regions import WALL, Partitioner
+from .dressing import dress
+from .places import spots_by_hand
 from .spots import place_spots
 from .terrain import build_terrain
 from .verify import solve
@@ -78,6 +80,9 @@ def generate(seed, width=90, height=66, fat=False, dungeons=False, land=None):
             # doors or the puzzles leaves the woods, the waters and what they are called as they were
             build_terrain(world, random.Random(f"terrain {seed}") if fat else rng)
             place_spots(world)
+            if fat and not land:
+                spots_by_hand(world)
+            dress(world)
             for npc in world.npcs:   # after the spots: a hint names where an item lies
                 for fact in npc.facts:
                     fact.text = fact_text(world, fact)

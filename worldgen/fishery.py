@@ -41,15 +41,107 @@ def plan_fishery(tb, materials, hubs, targets):
         return
     hops = _hops(w)
     lakes = sorted((hops[r][0], -len(w.regions[r]), r) for r, b in enumerate(w.biomes) if b == "lake" and r in hops)
+    fished = None
     for _, _, r in lakes:
         if _jetty(tb, r, hops[r][1], materials, hubs, targets):
-            return
+            fished = r
+            break
+    if w.land:
+        return
+    # a landing pier on every big lake but the fisherman's and the next nearest, left quiet;
+    # the find-spot "pier" is on it (spots.py), a lake without one has no such spot
+    P = RECIPE["pier"]
+    for _, _, r in [l for l in lakes if l[2] != fished][1:]:
+        wet = sum(1 for t, m in enumerate(tb.tiles) if m == materials["water"] and tb.region[t] == r)
+        if wet >= P["least_water"]:
+            _pier(tb, r, hops[r][1], materials, hubs, P)
+
+
+def _pier(tb, r, door, materials, hubs, P):
+    """A broad pier of boards out over open water, a boat moored along it; its outer end's cell is
+    an anchor for the find-spot. Posts, bollards and freight are the view's ("pier", no tile)."""
+    w, tw = tb.w, tb.tw
+    choice = _site(tb, r, door, materials, hubs, P)
+    if choice is None:
+        return
+    _, x, y, dx, dy, sx, sy, length, bs = choice
+    wide, boards = P["width"], set()
+    for i in range(wide):
+        tb.reserved.add((y + sy * i) * tw + x + sx * i)
+        for k in range(1, length + 1):
+            t = (y + sy * i + dy * k) * tw + x + sx * i + dx * k
+            tb.tiles[t] = materials["boards"]
+            tb.forbidden.add(t)
+            tb.reserved.add(t)
+            boards.add(t)
+    xs, ys = [t % tw for t in boards], [t // tw for t in boards]
+    facing = FACING[(dx, dy)]
+    w.props.append({"kind": "pier", "x": min(xs), "y": min(ys), "w": 0, "h": 0, "facing": facing,
+                    "length": length, "width": wide})
+    bx, by, k0 = x + sx * bs, y + sy * bs, max(2, length - 3)
+    far = 1 if bs > 0 else 0
+    for k in (k0, k0 + 1):
+        tb.reserved.add((by + dy * k) * tw + bx + dx * k)
+    w.props.append({"kind": "rowboat", "x": bx + dx * k0 + (1 if dx > 0 else 0) + (far if sx else 0),
+                    "y": by + dy * k0 + (1 if dy > 0 else 0) + (far if sy else 0), "w": 0, "h": 0, "facing": facing})
+    # whole cells (2 x 2 tiles) of it, the outermost first
+    cells = [t for t in boards if t % tw % 2 == 0 and t // tw % 2 == 0 and {t + 1, t + tw, t + tw + 1} <= boards]
+    cells.sort(key=lambda t: (-(t % tw * dx + t // tw * dy), t))
+    w.anchors.setdefault("pier", []).extend(cells[:1])
 
 
 def _jetty(tb, r, door, materials, hubs, targets):
-    from .terrain import WALKABLE
-    w, tw, th = tb.w, tb.tw, tb.th
+    w, tw = tb.w, tb.tw
     J = RECIPE["jetty"]
+    wide, water = J["width"], materials["water"]
+
+    def tile(x, y):
+        return y * tw + x if 0 <= x < tw and 0 <= y < tb.th else None
+
+    choice = _site(tb, r, door, materials, hubs, J)
+    if choice is None:
+        return False
+    _, x, y, dx, dy, sx, sy, length, bs = choice
+    facing = FACING[(dx, dy)]
+    roots = [tile(x + sx * i, y + sy * i) for i in range(wide)]
+    for i in range(wide):
+        for k in range(1, length + 1):
+            t = tile(x + sx * i + dx * k, y + sy * i + dy * k)
+            tb.tiles[t] = materials["boards"]
+            tb.forbidden.add(t)
+            tb.reserved.add(t)
+    tb.reserved.update(roots)   # no path carved to it: the bank is dry from the door already (a lake's
+                                # paths start in its middle, out on the water, and would lay boards)
+    # the fisherman: on the corner between the last two rows, in the middle across (no tile of his own)
+    ends = [(x + sx * i + dx * k, y + sy * i + dy * k) for i in range(wide) for k in (length - 1, length)]
+    fx = sum(px for px, _ in ends) / len(ends) + 0.5
+    fy = sum(py for _, py in ends) / len(ends) + 0.5
+    w.props.append({"kind": "villager", "role": "fisherman", "x": round(fx), "y": round(fy), "w": 0, "h": 0,
+                    "facing": facing})
+    # the boat along the jetty's outer end, its tiles left water: no tile of its own either, at
+    # the corner on the far side of its row of water (the view sets it in the middle of the row)
+    bx, by = x + sx * bs, y + sy * bs
+    k0 = max(2, length - 2)
+    for k in (k0, k0 + 1):
+        tb.reserved.add(tile(bx + dx * k, by + dy * k))
+    far = 1 if bs > 0 else 0   # the row's side away from the jetty
+    # along the jetty: the corner between its two tiles; across: the row's far edge
+    cx = bx + dx * k0 + (1 if dx > 0 else 0) + (far if sx else 0)
+    cy = by + dy * k0 + (1 if dy > 0 else 0) + (far if sy else 0)
+    w.props.append({"kind": "rowboat", "x": cx, "y": cy, "w": 0, "h": 0, "facing": facing})
+    # the nets and the catch on the bank, round the root (never on the water: kept off it for the while)
+    lake = {t for t in range(len(tb.tiles)) if tb.region[t] == r and tb.tiles[t] == water} - tb.clear
+    tb.clear |= lake
+    plan_groups(tb, r, materials, hubs[r], (x + sx * wide / 2 - dx * 0.5 + 0.5 * (1 - sx),
+                                            y + sy * wide / 2 - dy * 0.5 + 0.5 * (1 - sy)), RECIPE["groups"])
+    tb.clear -= lake
+    return True
+
+
+def _site(tb, r, door, materials, hubs, J):
+    """Where a jetty of this recipe fits best: (key, x, y, dx, dy, sx, sy, length, boat's side) or None."""
+    from .terrain import WALKABLE
+    tw, th = tb.tw, tb.th
     wide, (short, long_), ahead, best = J["width"], J["length"], J["open"], J["from_door"]
     water = materials["water"]
     # the bank one walks to from the lake's door without crossing water (a path over the water
@@ -111,40 +203,4 @@ def _jetty(tb, r, door, materials, hubs, targets):
                             choice = (key, x, y, dx, dy, sx, sy, length, bs)
                         break
                 break
-    if choice is None:
-        return False
-    _, x, y, dx, dy, sx, sy, length, bs = choice
-    facing = FACING[(dx, dy)]
-    roots = [tile(x + sx * i, y + sy * i) for i in range(wide)]
-    for i in range(wide):
-        for k in range(1, length + 1):
-            t = tile(x + sx * i + dx * k, y + sy * i + dy * k)
-            tb.tiles[t] = materials["boards"]
-            tb.forbidden.add(t)
-            tb.reserved.add(t)
-    tb.reserved.update(roots)   # no path carved to it: the bank is dry from the door already (a lake's
-                                # paths start in its middle, out on the water, and would lay boards)
-    # the fisherman: on the corner between the last two rows, in the middle across (no tile of his own)
-    ends = [(x + sx * i + dx * k, y + sy * i + dy * k) for i in range(wide) for k in (length - 1, length)]
-    fx = sum(px for px, _ in ends) / len(ends) + 0.5
-    fy = sum(py for _, py in ends) / len(ends) + 0.5
-    w.props.append({"kind": "villager", "role": "fisherman", "x": round(fx), "y": round(fy), "w": 0, "h": 0,
-                    "facing": facing})
-    # the boat along the jetty's outer end, its tiles left water: no tile of its own either, at
-    # the corner on the far side of its row of water (the view sets it in the middle of the row)
-    bx, by = x + sx * bs, y + sy * bs
-    k0 = max(2, length - 2)
-    for k in (k0, k0 + 1):
-        tb.reserved.add(tile(bx + dx * k, by + dy * k))
-    far = 1 if bs > 0 else 0   # the row's side away from the jetty
-    # along the jetty: the corner between its two tiles; across: the row's far edge
-    cx = bx + dx * k0 + (1 if dx > 0 else 0) + (far if sx else 0)
-    cy = by + dy * k0 + (1 if dy > 0 else 0) + (far if sy else 0)
-    w.props.append({"kind": "rowboat", "x": cx, "y": cy, "w": 0, "h": 0, "facing": facing})
-    # the nets and the catch on the bank, round the root (never on the water: kept off it for the while)
-    lake = {t for t in range(len(tb.tiles)) if tb.region[t] == r and tb.tiles[t] == water} - tb.clear
-    tb.clear |= lake
-    plan_groups(tb, r, materials, hubs[r], (x + sx * wide / 2 - dx * 0.5 + 0.5 * (1 - sx),
-                                            y + sy * wide / 2 - dy * 0.5 + 0.5 * (1 - sy)), RECIPE["groups"])
-    tb.clear -= lake
-    return True
+    return choice

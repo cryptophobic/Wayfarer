@@ -6,7 +6,8 @@ geometry has them: x east, y south, 0 0 the north-west corner).
      "props":     [{"kind": "bench", "x": 200, "y": 90, "w": 2, "h": 1, "facing": "n"},
                    {"kind": "villager", "role": "fiddler", "x": 204, "y": 91, "facing": "w"}],
      "clear":     [{"x": 180, "y": 80, "w": 10, "h": 6}],
-     "npcs":      [{"kind": "herb witch", "name": "Edda", "x": 264, "y": 238}]}
+     "npcs":      [{"kind": "herb witch", "name": "Edda", "x": 264, "y": 238}],
+     "spots":     [{"name": "tussock", "x": 202, "y": 252}]}
 
 buildings: a building's material on its tiles (house, barn, byre, shed, smithy, well, haystack),
            its front on a long side (a 6 x 4 house looks n or s); "use": "inn" makes a house the inn;
@@ -15,7 +16,10 @@ clear: tiles the generator leaves alone (it puts nothing there; paths may still 
 npcs: people who live there whatever the puzzles are (the herb witch at her fire): one you can
       talk to, with no hint of their own (the hints go to the puzzles' own people); a path is
       carved to them like to any other.
-Every one of them blocks the way, and they are laid before any path is carved: the paths go
+spots: find-spots with nothing in them, kept where they are whatever is drawn: a region named here
+       has these empty spots and no others (the ones with an item in them stay as drawn);
+       {"none": true, "x", "y"}: the region of that tile has none.
+Buildings, props and people block the way, and they are laid before any path is carved: the paths go
 round them, and if one would cut a door, an item or a person off, generation fails loudly here
 rather than a world coming out that can't be walked. Nothing else changes: a world without a
 places file is made exactly as before.
@@ -45,6 +49,34 @@ def residents_by_hand(world):
         if any(m.cell == cell for m in world.npcs):
             raise ValueError(f"{path.name}: npcs[{i}] {n['kind']} stands where someone else does")
         world.npcs.append(Npc(region, cell, n["kind"], n["name"], []))
+
+
+def spots_by_hand(world):
+    """The world's hand-kept empty find-spots, after the drawn ones (spots.py)."""
+    from .catalog import SPOTS
+    from .spots import AT
+    from .terrain import WALKABLE
+    from .world import PlacedSpot
+    path = places_path(world)
+    if not path.exists():
+        return
+    kept = json.loads(path.read_text(encoding="utf-8")).get("spots", [])
+    gone = [s for s in kept if s.get("none")]
+    kept = [s for s in kept if not s.get("none")]
+    here = [PlacedSpot(s["name"], world.owner[s["y"] // 2 * world.width + s["x"] // 2],
+                       s["y"] // 2 * world.width + s["x"] // 2) for s in kept]
+    regions = {s.region for s in here} | {world.owner[s["y"] // 2 * world.width + s["x"] // 2] for s in gone}
+    world.spots = [s for s in world.spots if s.item or s.region not in regions]
+    taken = {s.cell for s in world.spots} | {n.cell for n in world.npcs} | {c for _, c in world.items.values()}
+    for i, s in enumerate(here):
+        x, y = s.cell % world.width * 2, s.cell // world.width * 2
+        tiles = [(y + dy) * world.tw + x + dx for dy in (0, 1) for dx in (0, 1)]
+        if s.name not in SPOTS or s.cell in taken or not all(WALKABLE[world.tiles[t]] for t in tiles):
+            raise ValueError(f"{path.name}: spots[{i}] {s.name} can't be at ({x}, {y})")
+        taken.add(s.cell)
+        world.spots.append(s)
+        if s.name in AT:   # the hand knows where it belongs
+            world.anchors.setdefault(AT[s.name][0], []).append(tiles[0])
 
 
 def place_by_hand(tb, materials):

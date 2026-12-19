@@ -87,6 +87,24 @@ def place_spots(w):
             used.add(cell)
             free = [c for c in free if _apart(w, c, cell)]
             w.spots.append(PlacedSpot(spot.name, region, cell, ""))
+    if w.fat and not w.land:
+        _piers(w)
+
+
+def _piers(w):
+    """A spot called "pier" goes out on its lake's pier (fishery.py), with what lies in it; a lake
+    without one keeps the thing by the nets, and an empty spot there is dropped. Done last, so no
+    other spot is drawn anew."""
+    for s in [s for s in w.spots if s.name == "pier"]:
+        at = next((_cell_of(w, t) for t in w.anchors.get("pier", ()) if w.owner[_cell_of(w, t)] == s.region), None)
+        if at is not None:
+            s.cell = at
+            if s.item:
+                w.items[s.item] = (s.region, at)
+        elif s.item:
+            s.name = "net_racks"
+        else:
+            w.spots.remove(s)
 
 
 def _anchor_cells(w, name, used, region=None):
